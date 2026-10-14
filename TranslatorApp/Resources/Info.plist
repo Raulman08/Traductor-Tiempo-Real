@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Traductor</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+
+	<!-- Permisos: ambos se piden la primera vez que el usuario pulsa "Iniciar". -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>La app necesita el micrófono para escuchar a la persona que habla en inglés y traducirla al español.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>La app usa reconocimiento de voz para transcribir el inglés que capta el micrófono antes de traducirlo.</string>
+
+	<!-- Permite seguir reproduciendo el audio traducido con la pantalla bloqueada. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+
+	<key>UILaunchScreen</key>
+	<dict/>
+
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>arm64</string>
+		<string>microphone</string>
+	</array>
+
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+</dict>
+</plist>
