@@ -33,11 +33,25 @@ final class SessionViewModel {
     private func startSession() {
         state = .listening
         latency.reset()
+        do {
+            try AudioSessionConfigurator.activate()
+            // Fase 0: passthrough directo mic → auriculares, sin pasar por el motor de
+            // traducción todavía. `playback` no es main-actor, así que se captura directamente
+            // (no vía `self`) para no cruzar el aislamiento de actor desde el hilo de audio en
+            // tiempo real.
+            let playback = playback
+            capture.onBuffer = { buffer, _ in
+                playback.enqueue(buffer)
+            }
+            let format = try capture.start()
+            try playback.start(format: format)
+        } catch {
+            state = .error(error.localizedDescription)
+            return
+        }
         Task {
             do {
-                try AudioSessionConfigurator.activate()
                 try await engine.start()
-                try capture.start()
             } catch {
                 state = .error(error.localizedDescription)
             }

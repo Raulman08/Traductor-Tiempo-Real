@@ -9,23 +9,25 @@ import AVFoundation
 /// thread supplied by the system, not on the main thread. Callers that need to touch
 /// main-actor state from `onBuffer` must hop explicitly (e.g. `Task { @MainActor in … } `) and
 /// must not keep using the buffer afterwards — see docs/ARCHITECTURE.md.
-final class AudioCaptureManager {
+nonisolated final class AudioCaptureManager {
     private let engine = AVAudioEngine()
     private(set) var isCapturing = false
 
     /// Fires on a real-time audio thread, once per captured buffer.
     var onBuffer: ((AVAudioPCMBuffer, AVAudioTime) -> Void)?
 
-    func start() throws {
-        guard !isCapturing else { return }
+    @discardableResult
+    func start() throws -> AVAudioFormat {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
+        guard !isCapturing else { return format }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, time in
             self?.onBuffer?(buffer, time)
         }
         engine.prepare()
         try engine.start()
         isCapturing = true
+        return format
     }
 
     func stop() {

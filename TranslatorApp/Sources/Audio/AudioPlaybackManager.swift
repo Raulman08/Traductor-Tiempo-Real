@@ -5,7 +5,7 @@ import AVFoundation
 ///
 /// Common to every `TranslationEngine`: whichever engine produces the translated audio, it
 /// hands this manager a plain `AVAudioPCMBuffer`, so switching engines never touches playback.
-final class AudioPlaybackManager {
+nonisolated final class AudioPlaybackManager {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
     private(set) var isRunning = false
