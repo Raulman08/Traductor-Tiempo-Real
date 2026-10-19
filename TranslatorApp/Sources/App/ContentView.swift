@@ -2,45 +2,41 @@ import AVFoundation
 import SwiftUI
 @preconcurrency import Translation
 
-/// Minimal screen for Fase 0: start/stop button, status indicator and the per-stage latency
-/// breakdown. The real pipeline wiring (Fase 1) will populate `latency` as the engine runs.
+/// Pantalla principal: la traducción es la protagonista (texto grande, centrado); todo lo
+/// demás (transcripción, estado, latencia) queda deliberadamente en segundo plano. Las
+/// transiciones de estado usan springs críticamente amortiguados (sin rebote: esto no es un
+/// gesto con momentum, es una respuesta de la app) — ver docs/DECISIONS.md si se toca el motivo.
 struct ContentView: View {
     @State private var viewModel = SessionViewModel()
+    @State private var showLatencyDetail = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 24) {
-            statusLabel
+        ZStack {
+            backgroundGradient
 
-            Button(action: viewModel.toggle) {
-                Label(buttonTitle, systemImage: buttonSymbol)
-                    .font(.title2)
-                    .padding()
-            }
-            .buttonStyle(.borderedProminent)
+            VStack(spacing: 0) {
+                statusPill
+                    .padding(.top, 12)
 
-            transcriptView
+                Spacer(minLength: 24)
 
-            translationView
-
-            if viewModel.isTranslating {
-                HStack(spacing: 6) {
-                    ProgressView()
-                    Text("Traduciendo…")
+                VStack(spacing: 16) {
+                    transcriptView
+                    translationView
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
+                .padding(.horizontal, 28)
 
-            if let lastError = viewModel.lastError {
-                Text(lastError)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-            }
+                Spacer(minLength: 24)
 
-            latencyBreakdown
+                micButton
+                    .padding(.bottom, 8)
+
+                latencyDisclosure
+                    .padding(.bottom, 16)
+            }
+            .padding(.horizontal, 20)
         }
-        .padding()
         .background(TranslationSessionHost())
         .task {
             // Pide el permiso de micrófono en cuanto se abre la pantalla, no al pulsar
@@ -54,57 +50,168 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - Fondo
+
+    private var backgroundGradient: some View {
+        LinearGradient(
+            colors: [Color(.systemBackground), Color.accentColor.opacity(0.06)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .ignoresSafeArea()
+    }
+
+    // MARK: - Estado
+
+    private var statusPill: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(statusColor)
+                .frame(width: 8, height: 8)
+            Text(statusText)
+                .font(.subheadline.weight(.medium))
+                .contentTransition(.opacity)
+        }
+        .foregroundStyle(statusColor)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(statusColor.opacity(0.25)))
+        .animation(.spring(response: 0.35, dampingFraction: 1.0), value: statusText)
+    }
+
+    private var statusText: String {
+        switch viewModel.state {
+        case .idle: "Detenido"
+        case .listening: viewModel.isTranslating ? "Traduciendo…" : "Escuchando…"
+        case .error: "Necesita atención"
+        }
+    }
+
+    private var statusColor: Color {
+        switch viewModel.state {
+        case .idle: .secondary
+        case .listening: viewModel.isTranslating ? .orange : .green
+        case .error: .red
+        }
+    }
+
+    // MARK: - Contenido principal
+
     private var transcriptView: some View {
-        Text(viewModel.transcript.isEmpty ? "—" : viewModel.transcript)
-            .font(.body)
+        Text(viewModel.transcript.isEmpty ? " " : viewModel.transcript)
+            .font(.callout)
             .multilineTextAlignment(.center)
             .foregroundStyle(.secondary)
-            .frame(minHeight: 40)
+            .lineLimit(2)
+            .frame(minHeight: 36)
+            .contentTransition(.opacity)
+            .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.transcript)
     }
 
     private var translationView: some View {
-        Text(viewModel.translation.isEmpty ? "—" : viewModel.translation)
-            .font(.title3.weight(.medium))
-            .multilineTextAlignment(.center)
-            .foregroundStyle(.primary)
-            .frame(minHeight: 60)
-    }
-
-    private var statusLabel: some View {
-        switch viewModel.state {
-        case .idle:
-            Text("Detenido").foregroundStyle(.secondary)
-        case .listening:
-            Text("Escuchando…").foregroundStyle(.green)
-        case .error(let message):
-            Text(message).foregroundStyle(.red)
-        }
-    }
-
-    private var buttonTitle: String {
-        viewModel.state == .listening ? "Detener" : "Iniciar"
-    }
-
-    private var buttonSymbol: String {
-        viewModel.state == .listening ? "stop.circle.fill" : "play.circle.fill"
-    }
-
-    private var latencyBreakdown: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(PipelineStage.allCases, id: \.self) { stage in
-                HStack {
-                    Text(stage.rawValue.capitalized)
-                    Spacer()
-                    Text(latencyText(for: stage))
-                }
-                .font(.caption.monospaced())
+        Group {
+            if case .error(let message) = viewModel.state {
+                Text(message)
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(.red)
+            } else {
+                Text(viewModel.translation.isEmpty ? "Pulsa el micrófono para empezar" : viewModel.translation)
+                    .font(.system(size: 32, weight: .semibold, design: .rounded))
+                    .foregroundStyle(viewModel.translation.isEmpty ? .secondary : .primary)
             }
         }
+        .multilineTextAlignment(.center)
+        .minimumScaleFactor(0.6)
+        .contentTransition(.opacity)
+        .animation(.spring(response: 0.35, dampingFraction: 1.0), value: viewModel.translation)
+        .animation(.spring(response: 0.35, dampingFraction: 1.0), value: viewModel.state)
+        .frame(minHeight: 120)
+    }
+
+    // MARK: - Botón de micrófono
+
+    private var micButton: some View {
+        Button(action: viewModel.toggle) {
+            ZStack {
+                if viewModel.state == .listening && !reduceMotion {
+                    pulsingRing
+                }
+                Circle()
+                    .fill(micButtonColor.gradient)
+                    .frame(width: 84, height: 84)
+                    .shadow(color: micButtonColor.opacity(0.4), radius: 12, y: 4)
+                Image(systemName: micButtonSymbol)
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .buttonStyle(PressableButtonStyle())
+        .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.state)
+        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.state)
+    }
+
+    private var pulsingRing: some View {
+        TimelineView(.animation) { context in
+            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
+            Circle()
+                .stroke(Color.red.opacity(0.35 * (1 - phase)), lineWidth: 3)
+                .frame(width: 84 + phase * 46, height: 84 + phase * 46)
+        }
+    }
+
+    private var micButtonColor: Color {
+        switch viewModel.state {
+        case .idle: .accentColor
+        case .listening: .red
+        case .error: .accentColor
+        }
+    }
+
+    private var micButtonSymbol: String {
+        viewModel.state == .listening ? "stop.fill" : "mic.fill"
+    }
+
+    // MARK: - Latencia (info de depuración, oculta por defecto)
+
+    private var latencyDisclosure: some View {
+        DisclosureGroup(isExpanded: $showLatencyDetail) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(PipelineStage.allCases, id: \.self) { stage in
+                    HStack {
+                        Text(stage.rawValue.capitalized)
+                        Spacer()
+                        Text(latencyText(for: stage))
+                    }
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.top, 8)
+        } label: {
+            Text("Detalles técnicos")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 4)
+        .tint(.secondary)
     }
 
     private func latencyText(for stage: PipelineStage) -> String {
         guard let duration = viewModel.latency.lastDurations[stage] else { return "—" }
         return duration.formatted()
+    }
+}
+
+/// Feedback instantáneo al tocar (no al soltar): la escala cambia en cuanto `isPressed` pasa a
+/// `true`, con un spring crítico (sin rebote) — ver docs/apple-design sobre por qué la
+/// respuesta al tacto no puede esperar al gesto completo.
+private struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.92 : 1.0)
+            .animation(.spring(response: 0.2, dampingFraction: 1.0), value: configuration.isPressed)
     }
 }
 
