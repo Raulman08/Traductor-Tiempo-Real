@@ -18,6 +18,13 @@ enum AudioSessionConfigurator {
         try preferBuiltInMicrophone(on: session)
     }
 
+    /// Libera el micrófono/altavoz para otras apps al parar una sesión, en vez de dejar la
+    /// sesión de audio activa indefinidamente entre sesiones. `try?`: fallar aquí no debe
+    /// impedir que la app se detenga con normalidad.
+    static func deactivate() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
     private static func preferBuiltInMicrophone(on session: AVAudioSession) throws {
         guard let builtInMic = session.availableInputs?.first(where: { $0.portType == .builtInMic }) else {
             throw AudioSessionError.builtInMicUnavailable

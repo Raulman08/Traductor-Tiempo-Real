@@ -11,6 +11,11 @@ final class SessionViewModel {
     private(set) var translation: String = ""
     private(set) var lastError: String?
     private(set) var isTranslating = false
+    /// Traducciones anteriores de esta sesión, más reciente primero. `translation` sigue siendo
+    /// la actual/protagonista; esto es solo para repasar lo dicho antes, acotado a las últimas
+    /// `maxHistory` para no crecer sin límite en una conversación larga.
+    private(set) var history: [String] = []
+    private static let maxHistory = 5
     let latency = LatencyRecorder()
 
     // Motor, captura y reproducción se crean de cero en cada `startSession()` (no se reutilizan
@@ -53,6 +58,7 @@ final class SessionViewModel {
         translation = ""
         lastError = nil
         isTranslating = false
+        history = []
         latency.reset()
         playbackStarted = false
         let engine = makeEngine()
@@ -97,6 +103,12 @@ final class SessionViewModel {
         case .partialTranscript(let text), .finalTranscript(let text):
             transcript = text
         case .translatedText(let text):
+            if !translation.isEmpty {
+                history.insert(translation, at: 0)
+                if history.count > Self.maxHistory {
+                    history.removeLast()
+                }
+            }
             translation = text
             lastError = nil
             isTranslating = false
@@ -128,6 +140,7 @@ final class SessionViewModel {
         playback?.stop()
         capture = nil
         playback = nil
+        AudioSessionConfigurator.deactivate()
         state = .idle
         if let engine {
             Task { await engine.stop() }

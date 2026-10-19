@@ -24,6 +24,7 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     transcriptView
                     translationView
+                    historyView
                 }
                 .padding(.horizontal, 28)
 
@@ -129,6 +130,24 @@ struct ContentView: View {
         .frame(minHeight: 120)
     }
 
+    /// Traducciones anteriores de esta sesión, de más a menos reciente — deliberadamente en
+    /// texto pequeño y sin animación de layout (ya tuvimos un bug de interfaz "rebotando" por un
+    /// `.frame()` cambiando en bucle; esta vista no cambia de tamaño sola, solo cuando entra un
+    /// elemento nuevo en `history`, así que un fundido simple es seguro).
+    private var historyView: some View {
+        VStack(spacing: 6) {
+            ForEach(Array(viewModel.history.enumerated()), id: \.offset) { index, text in
+                Text(text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .opacity(1 - (Double(index) * 0.22))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.history)
+    }
+
     // MARK: - Botón de micrófono
 
     private var micButton: some View {
@@ -154,6 +173,12 @@ struct ContentView: View {
             .buttonStyle(PressableButtonStyle())
             .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.state)
             .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.state)
+            .accessibilityLabel(viewModel.state == .listening ? "Detener" : "Iniciar traducción")
+            .accessibilityHint(
+                viewModel.state == .listening
+                    ? "Detiene la escucha y la traducción"
+                    : "Empieza a escuchar y traducir en voz alta"
+            )
         }
     }
 
