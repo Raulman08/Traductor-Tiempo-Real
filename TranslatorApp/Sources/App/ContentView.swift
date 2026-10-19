@@ -158,11 +158,16 @@ struct ContentView: View {
     }
 
     private var pulsingRing: some View {
+        // Tamaño de layout FIJO (84x84, igual que el botón) y el crecimiento solo con
+        // `scaleEffect`, que es puramente visual y no afecta al layout. Cambiar el `.frame` en
+        // cada fotograma (como se hacía antes) hace que el `ZStack` se reajuste al hijo más
+        // grande sin parar, y toda la pantalla alrededor "rebota" para compensar.
         TimelineView(.animation) { context in
             let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
             Circle()
                 .stroke(Color.red.opacity(0.35 * (1 - phase)), lineWidth: 3)
-                .frame(width: 84 + phase * 46, height: 84 + phase * 46)
+                .frame(width: 84, height: 84)
+                .scaleEffect(1 + phase * 0.55)
         }
     }
 
