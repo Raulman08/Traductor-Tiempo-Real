@@ -132,24 +132,29 @@ struct ContentView: View {
     // MARK: - Botón de micrófono
 
     private var micButton: some View {
-        Button(action: viewModel.toggle) {
-            ZStack {
-                if viewModel.state == .listening && !reduceMotion {
-                    pulsingRing
-                }
-                Circle()
-                    .fill(micButtonColor.gradient)
-                    .frame(width: 84, height: 84)
-                    .shadow(color: micButtonColor.opacity(0.4), radius: 12, y: 4)
-                Image(systemName: micButtonSymbol)
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .contentTransition(.symbolEffect(.replace))
+        // El anillo pulsante (`TimelineView`, se redibuja sin parar mientras escucha) va fuera
+        // del botón a propósito: si comparte el mismo `.animation(value:)` que el botón, SwiftUI
+        // intenta animar ese redibujado continuo y el botón entero parece "rebotar" en bucle.
+        ZStack {
+            if viewModel.state == .listening && !reduceMotion {
+                pulsingRing
             }
+            Button(action: viewModel.toggle) {
+                ZStack {
+                    Circle()
+                        .fill(micButtonColor.gradient)
+                        .frame(width: 84, height: 84)
+                        .shadow(color: micButtonColor.opacity(0.4), radius: 12, y: 4)
+                    Image(systemName: micButtonSymbol)
+                        .font(.system(size: 30, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .buttonStyle(PressableButtonStyle())
+            .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.state)
+            .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.state)
         }
-        .buttonStyle(PressableButtonStyle())
-        .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.state)
-        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.state)
     }
 
     private var pulsingRing: some View {
