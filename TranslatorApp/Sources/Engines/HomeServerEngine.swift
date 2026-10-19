@@ -33,7 +33,7 @@ final class HomeServerEngine: TranslationEngine {
         // TODO(Fase 2): cerrar el WebSocket.
     }
 
-    func submit(_ buffer: AVAudioPCMBuffer) async {
+    nonisolated func submit(_ buffer: AVAudioPCMBuffer) {
         // TODO(Fase 2): codificar el buffer y enviarlo por el socket.
     }
 

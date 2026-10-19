@@ -3,22 +3,39 @@ import Observation
 
 /// Orchestrates one translation session: owns the active `TranslationEngine`, the audio capture
 /// and playback managers, and the latency breakdown shown in `ContentView`.
-///
-/// Fase 1 will wire `capture.onBuffer` to `engine.submit(_:)` and consume `engine.events` to
-/// call `playback.enqueue(_:)` and `latency.record(_:duration:)`. Both engines are stubs today,
-/// so this view model only exercises start/stop and surfaces configuration errors.
 @MainActor
 @Observable
 final class SessionViewModel {
     private(set) var state: SessionState = .idle
+    private(set) var transcript: String = ""
+    private(set) var translation: String = ""
+    private(set) var lastError: String?
+    private(set) var isTranslating = false
     let latency = LatencyRecorder()
 
-    private let engine: any TranslationEngine
-    private let capture = AudioCaptureManager()
-    private let playback = AudioPlaybackManager()
+    // Motor, captura y reproducción se crean de cero en cada `startSession()` (no se reutilizan
+    // entre sesiones): tanto `SFSpeechRecognizer` como `AVAudioEngine` se han mostrado poco
+    // fiables si se reutiliza la misma instancia a través de varios ciclos parar/iniciar — a
+    // veces la sesión se queda en "Escuchando" sin que el micrófono ni el reconocimiento lleguen
+    // a reactivarse de verdad. Recrearlos todos de cero es la misma solución que ya funcionó
+    // para `SFSpeechRecognizer`, aplicada de forma consistente al resto de la pila.
+    private let makeEngine: @MainActor () -> any TranslationEngine
+    private var engine: (any TranslationEngine)?
+    private var capture: AudioCaptureManager?
+    private var playback: AudioPlaybackManager?
+    private var eventsTask: Task<Void, Never>?
+    private var playbackStarted = false
 
-    init(engine: any TranslationEngine = EngineConfiguration.makeCurrentEngine()) {
-        self.engine = engine
+    init(makeEngine: @escaping @MainActor () -> any TranslationEngine = EngineConfiguration.makeCurrentEngine) {
+        self.makeEngine = makeEngine
+    }
+
+    /// Llamado desde `ContentView` en cuanto se abre la pantalla, si el usuario deniega el
+    /// permiso de micrófono. Avisa de inmediato en vez de dejar que falle más adelante de forma
+    /// menos clara al pulsar "Iniciar".
+    func reportMicrophonePermissionDenied() {
+        guard case .idle = state else { return }
+        state = .error("Permiso de micrófono denegado. Actívalo en Ajustes → Privacidad → Micrófono.")
     }
 
     func toggle() {
@@ -32,22 +49,39 @@ final class SessionViewModel {
 
     private func startSession() {
         state = .listening
+        transcript = ""
+        translation = ""
+        lastError = nil
+        isTranslating = false
         latency.reset()
+        playbackStarted = false
+        let engine = makeEngine()
+        self.engine = engine
+        let capture = AudioCaptureManager()
+        let playback = AudioPlaybackManager()
+        self.capture = capture
+        self.playback = playback
         do {
             try AudioSessionConfigurator.activate()
-            // Fase 0: passthrough directo mic → auriculares, sin pasar por el motor de
-            // traducción todavía. `playback` no es main-actor, así que se captura directamente
-            // (no vía `self`) para no cruzar el aislamiento de actor desde el hilo de audio en
-            // tiempo real.
-            let playback = playback
+            // `engine.submit` no es main-actor, así que se captura directamente (no vía `self`)
+            // para no cruzar el aislamiento de actor desde el hilo de audio en tiempo real. La
+            // reproducción (`playback`) arranca más abajo, en `handle(_:)`, con el primer buffer
+            // sintetizado — necesita el formato de audio de ese buffer, no el del micrófono.
             capture.onBuffer = { buffer, _ in
-                playback.enqueue(buffer)
+                engine.submit(buffer)
             }
-            let format = try capture.start()
-            try playback.start(format: format)
+            try capture.start()
         } catch {
             state = .error(error.localizedDescription)
+            self.engine = nil
+            self.capture = nil
+            self.playback = nil
             return
+        }
+        eventsTask = Task {
+            for await event in engine.events {
+                handle(event)
+            }
         }
         Task {
             do {
@@ -58,10 +92,46 @@ final class SessionViewModel {
         }
     }
 
+    private func handle(_ event: TranslationEngineEvent) {
+        switch event {
+        case .partialTranscript(let text), .finalTranscript(let text):
+            transcript = text
+        case .translatedText(let text):
+            translation = text
+            lastError = nil
+            isTranslating = false
+        case .synthesizedAudio(let buffer):
+            guard let playback else { return }
+            let start = ContinuousClock.now
+            if !playbackStarted {
+                playbackStarted = (try? playback.start(format: buffer.format)) != nil
+            }
+            playback.enqueue(buffer)
+            latency.record(.audioOutput, duration: start.duration(to: .now))
+        case .stageLatency(let stage, let duration):
+            latency.record(stage, duration: duration)
+            // El reconocimiento termina justo antes de lanzar la traducción — es la señal más
+            // cercana que hay a "empieza a traducir" sin añadir un evento nuevo solo para esto.
+            if stage == .speechRecognition {
+                isTranslating = true
+            }
+        case .failure(let error):
+            lastError = error.message
+            isTranslating = false
+        }
+    }
+
     private func stopSession() {
-        capture.stop()
-        playback.stop()
+        eventsTask?.cancel()
+        eventsTask = nil
+        capture?.stop()
+        playback?.stop()
+        capture = nil
+        playback = nil
         state = .idle
-        Task { await engine.stop() }
+        if let engine {
+            Task { await engine.stop() }
+        }
+        engine = nil
     }
 }

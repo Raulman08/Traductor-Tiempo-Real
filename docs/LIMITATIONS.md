@@ -18,31 +18,62 @@ cercano a quien habla.
 ## `SFSpeechRecognizer`
 
 - Las solicitudes basadas en buffer (`SFSpeechAudioBufferRecognitionRequest`) tienen un límite de
-  sesión de ~1 minuto; hay que reabrir la solicitud periódicamente durante una conversación larga.
+  sesión de ~1 minuto; `OnDeviceEngine` reabre la solicitud periódicamente (`scheduleRenewal()`,
+  cada 50 s) y también cada vez que se cierra una frase (`commitSegment()`).
 - El reconocimiento on-device (`requiresOnDeviceRecognition = true`, necesario por la restricción
   de coste cero) exige que el modelo del idioma esté descargado en el dispositivo; no está
   garantizado que lo esté justo tras instalar la app.
+- **Confirmado en Fase 1:** reutilizar la misma instancia de `SFSpeechRecognizer` a través de
+  varios ciclos de parar/iniciar la dejaba de invocar al `resultHandler` sin avisar de ningún
+  error. Arreglo: se crea una instancia nueva en cada `start()` (igual que `AudioCaptureManager`/
+  `AudioPlaybackManager`, con el mismo síntoma).
 - Fuente: ver [DECISIONS.md](DECISIONS.md) §SFSpeechRecognizer.
 
 ## Framework Translation
 
-Solo se ha encontrado una vía documentada para obtener una `TranslationSession`: el modificador
-SwiftUI `.translationTask`, desde iOS 18. No hay (a fecha de esta investigación, 2026-10-14) un
-inicializador puramente imperativo. Esto obliga a `OnDeviceEngine` a depender de una vista
-SwiftUI aunque el resto del motor sea imperativo. Reverificar en Fase 1 contra la documentación
-vigente en ese momento — ver [DECISIONS.md](DECISIONS.md).
+Confirmado en Fase 1: la única vía para obtener una `TranslationSession` sigue siendo el
+modificador SwiftUI `.translationTask` (iOS 18+); no hay inicializador imperativo. `OnDeviceEngine`
+depende de una vista SwiftUI oculta montada en `ContentView` (`TranslationSessionHost`) que drena
+peticiones a través de `TranslationBridge`, un puente `AsyncStream` + `CheckedContinuation` — ver
+[ENGINES.md](ENGINES.md).
+
+Bajo Swift 6 con comprobación estricta de concurrencia, `TranslationSession` no está auditado
+como `Sendable`; hubo que importar el framework con `@preconcurrency import Translation` para
+evitar errores de compilación ("Sending 'session' risks causing data races").
 
 ## `AVSpeechSynthesizer`
 
 Las voces en español "default" (sin descarga) suenan notablemente peor que las "enhanced" o
 "premium", que el usuario tiene que descargar a mano desde Ajustes — la app no puede forzar esa
-descarga ni empaquetarlas. La beta sonará robótica salvo que se documente ese paso al usuario.
+descarga ni empaquetarlas. `OnDeviceEngine` sí elige automáticamente la de mejor calidad **ya
+instalada** (`AVSpeechSynthesisVoice.speechVoices()`, filtrando por idioma y quedándose con la de
+mayor `.quality`), pero si el usuario no ha descargado ninguna "enhanced"/"premium" seguirá
+sonando robótica.
+
+## Traducción por frase, no simultánea
+
+`OnDeviceEngine` traduce por frase, no palabra a palabra mientras se habla: el reconocimiento en
+streaming reenvía el texto acumulado completo en cada actualización parcial (no solo la palabra
+nueva), así que traducir en cada actualización releía la frase entera desde el principio cada
+vez. La solución (`commitSegment()`/`scheduleSegmentCommit()`) espera una pausa breve (~700 ms)
+sin palabras nuevas y trata lo acumulado hasta ahí como una frase cerrada.
+
+Se probó también cortar por longitud (sin esperar pausa, para no tener que esperar a que termine
+una frase larga) y se descartó: el framework Translation traduce cada trozo sin el contexto del
+resto de la frase, y el resultado sale notablemente peor (casi palabra por palabra). Mejor algo
+más de espera que una traducción mala.
+
+Traducción realmente simultánea (sin esperar ninguna pausa, con corrección en caliente si el
+reconocimiento revisa palabras anteriores) necesitaría un motor de traducción simultánea de
+verdad — no es alcanzable con SFSpeechRecognizer + Translation framework sin perder calidad.
+Candidato natural para la Fase 2 (servidor propio con un modelo pensado para esto, p. ej.
+Seamless Streaming).
 
 ## Calidad de la Opción B (`OnDeviceEngine`)
 
 Voz robótica (salvo descarga manual de voces mejores) y traducción más básica que la del
 servidor. Su valor es validar el flujo de extremo a extremo con rapidez y funcionar sin conexión,
-no la calidad final.
+no la calidad final. Confirmado en Fase 1, probado en dispositivo real.
 
 ## Clonación de voz
 

@@ -17,7 +17,13 @@ protocol TranslationEngine: AnyObject {
     func stop() async
 
     /// Feeds one chunk of microphone audio captured in English.
-    func submit(_ buffer: AVAudioPCMBuffer) async
+    ///
+    /// `nonisolated` on purpose: called directly from `AudioCaptureManager`'s real-time audio
+    /// thread (see its doc comment) — hopping to the main actor first would risk the engine
+    /// missing its render deadline. Conformers must make their buffer sink safe to call from any
+    /// thread (e.g. `nonisolated(unsafe)` on a property that's only ever appended to, like
+    /// `SFSpeechAudioBufferRecognitionRequest.append(_:)` already is).
+    nonisolated func submit(_ buffer: AVAudioPCMBuffer)
 
     /// Pipeline events emitted as audio moves through ASR, translation and TTS.
     var events: AsyncStream<TranslationEngineEvent> { get }
@@ -51,4 +57,17 @@ enum TranslationEngineError: Error {
     case translationFailed(String)
     case synthesisFailed(String)
     case connectionLost
+}
+
+extension TranslationEngineError {
+    var message: String {
+        switch self {
+        case .notConfigured:
+            "El motor de traducción no está configurado todavía."
+        case .recognitionFailed(let reason), .translationFailed(let reason), .synthesisFailed(let reason):
+            reason
+        case .connectionLost:
+            "Se perdió la conexión con el servidor de traducción."
+        }
+    }
 }
