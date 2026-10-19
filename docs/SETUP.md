@@ -3,7 +3,17 @@
 Este repositorio se escribe y versiona desde un servidor Linux. Todo lo de esta página se hace
 en el Mac, nunca en el servidor.
 
-## 1. Instalar XcodeGen
+## 1. Clonar el repo
+
+```bash
+git clone https://github.com/Raulman08/Traductor-Tiempo-Real.git
+cd Traductor-Tiempo-Real
+```
+
+Si ya lo tenías clonado, `git pull` en vez de clonar de nuevo — los cambios hechos en el
+servidor se suben a este mismo repo.
+
+## 2. Instalar XcodeGen
 
 ```bash
 brew install xcodegen
@@ -17,13 +27,13 @@ cd TranslatorApp
 xcodegen generate
 ```
 
-## 2. Abrir el proyecto
+## 3. Abrir el proyecto
 
 ```bash
 open TranslatorApp.xcodeproj
 ```
 
-## 3. Firmar con una cuenta Apple gratuita
+## 4. Firmar con una cuenta Apple gratuita
 
 1. Xcode → Settings → Accounts → añade tu Apple ID si no está.
 2. En el proyecto, selecciona el target `TranslatorApp` → **Signing & Capabilities**.
@@ -32,7 +42,7 @@ open TranslatorApp.xcodeproj
    a pulsar Run para renovarla. Esto es una limitación de Apple, no de este proyecto (ver
    [LIMITATIONS.md](LIMITATIONS.md)).
 
-## 4. Instalar en el iPhone
+## 5. Instalar en el iPhone
 
 1. Conecta el iPhone por cable (o por red, con Xcode ya emparejado).
 2. Selecciónalo como destino en la barra superior de Xcode.
@@ -42,7 +52,7 @@ open TranslatorApp.xcodeproj
 5. La app pedirá permiso de micrófono y de reconocimiento de voz la primera vez que pulses
    "Iniciar" — hay que aceptar ambos para que la app funcione.
 
-## 5. (Opcional, Fase 1) Descargar una voz de español mejor
+## 6. (Opcional) Descargar una voz de español mejor
 
 Por defecto iOS usa una voz "default", con peor calidad que las "enhanced"/"premium" (ver
 [LIMITATIONS.md](LIMITATIONS.md)). Para probar con una mejor: en el iPhone, **Ajustes →

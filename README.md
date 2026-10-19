@@ -1,19 +1,24 @@
 # Traductor en tiempo real por auriculares
 
 App iOS que escucha a otra persona hablando en **inglés** por el micrófono integrado del
-iPhone y reproduce la traducción al **español** por los auriculares conectados, mientras la
-persona sigue hablando.
+iPhone, traduce al **español** y reproduce la traducción hablada por los auriculares
+conectados, mientras la persona sigue hablando.
 
 Meta a largo plazo (fuera del alcance actual): que la voz reproducida sea una clonación de la
 voz de quien habla.
 
+Repo: [github.com/Raulman08/Traductor-Tiempo-Real](https://github.com/Raulman08/Traductor-Tiempo-Real).
+
 ## Estado
 
-**Fase 0 — esqueleto.** La app compila, pide permisos, captura audio del micrófono integrado y
-lo reproduce por los auriculares, y tiene una pantalla de inicio/parada con latencia por etapa.
-**El pipeline de traducción todavía no está conectado**: `OnDeviceEngine` y `HomeServerEngine`
-son implementaciones vacías (stub) que compilan pero no transcriben ni traducen nada. Ver
-[docs/ROADMAP.md](docs/ROADMAP.md) para las fases siguientes.
+**Fase 1 (Opción B) — hecho y probado en dispositivo real.** Captura de audio → reconocimiento
+de voz en inglés (`SFSpeechRecognizer`) → traducción al español (framework Translation) →
+síntesis de voz (`AVSpeechSynthesizer`) → reproducción por los auriculares, con latencia real
+medida por etapa. La segmentación es por frase (pausas de ~700 ms), no palabra a palabra — ver
+[docs/LIMITATIONS.md](docs/LIMITATIONS.md). `HomeServerEngine` (Fase 2, servidor en casa) sigue
+siendo un stub sin implementar. Detalle completo del estado, arquitectura y backlog priorizado
+en [PROJECT_STATUS.md](PROJECT_STATUS.md). Ver [docs/ROADMAP.md](docs/ROADMAP.md) para las fases
+siguientes.
 
 ## Requisitos
 
@@ -30,10 +35,14 @@ son implementaciones vacías (stub) que compilan pero no transcriben ni traducen
 ## Compilar y ejecutar
 
 ```bash
-cd TranslatorApp
+git clone https://github.com/Raulman08/Traductor-Tiempo-Real.git
+cd Traductor-Tiempo-Real/TranslatorApp
 xcodegen generate
 open TranslatorApp.xcodeproj
 ```
+
+Si ya tienes el repo clonado de antes, basta con `git pull` en vez de clonar de nuevo (y
+`xcodegen generate` otra vez solo si cambió `project.yml` o la lista de archivos).
 
 En Xcode: selecciona tu iPhone como destino, cambia el *Team* de firma en **Signing &
 Capabilities** por tu Apple ID personal, y pulsa Run. Pasos detallados (primera vez, confianza
@@ -41,6 +50,8 @@ del certificado en el iPhone, etc.) en [docs/SETUP.md](docs/SETUP.md).
 
 ## Documentación
 
+- [PROJECT_STATUS.md](PROJECT_STATUS.md) — estado actual, arquitectura, deuda técnica y backlog
+  priorizado (el más completo y al día).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — módulos, flujo de audio, diagrama del pipeline.
 - [docs/ENGINES.md](docs/ENGINES.md) — contrato `TranslationEngine` y cómo añadir un motor nuevo.
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisiones de diseño, con fuentes verificadas.
