@@ -52,7 +52,23 @@ open TranslatorApp.xcodeproj
 5. La app pedirá permiso de micrófono y de reconocimiento de voz la primera vez que pulses
    "Iniciar" — hay que aceptar ambos para que la app funcione.
 
-## 6. (Opcional) Descargar una voz de español mejor
+## 6. Si la app crashea al abrirla o se ve con bandas negras
+
+Ambos síntomas apuntan a que Xcode ha instalado un build con un Info.plist incompleto (sin
+permisos ni `UILaunchScreen`). `project.yml` ya lo evita (genera el Info.plist con claves
+`INFOPLIST_KEY_*` y lo fusiona con `Resources/Info.plist`; detalle en
+[DEBUG_LOG.md](DEBUG_LOG.md)). Si aun así pasa, tras `git pull`:
+
+```bash
+cd TranslatorApp
+rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+Luego Product → Clean Build Folder, borra la app del iPhone y Run. `xcode-select -p` debe apuntar
+a `/Applications/Xcode.app/Contents/Developer`, no a las Command Line Tools. Al añadir un permiso
+nuevo, ponlo en `Resources/Info.plist` **y** como `INFOPLIST_KEY_*` en `project.yml`.
+
+## 7. (Opcional) Descargar una voz de español mejor
 
 Por defecto iOS usa una voz "default", con peor calidad que las "enhanced"/"premium" (ver
 [LIMITATIONS.md](LIMITATIONS.md)). Para probar con una mejor: en el iPhone, **Ajustes →

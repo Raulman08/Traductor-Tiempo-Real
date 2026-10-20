@@ -1,7 +1,33 @@
-# Log de depuración: app no arranca + pantalla cortada (sin resolver)
+# Log de depuración: app no arranca + pantalla cortada (RESUELTO 20/10/2026)
 
-Sesión larga (20/10/2026) que no llegó a cerrar dos problemas. Este documento es para que
-cualquier otro modelo/persona pueda retomarlo sin repetir todo lo ya descartado.
+> **Estado: resuelto y verificado en dispositivo real.** Causa y arreglo definitivos en el
+> resumen de abajo (commit `240f723`). El resto del documento se conserva como registro de lo que
+> se probó y descartó por el camino, por si vuelve a pasar algo parecido.
+
+## Resumen del arreglo (léelo primero)
+
+- **Causa raíz:** el `.app` instalado salía con un Info.plist mínimo, sin los permisos ni
+  `UILaunchScreen`, y con `UIDeviceFamily [1,2]`.
+  - Sin `NSMicrophoneUsageDescription` → crash al pedir el micrófono (problema 1).
+  - Sin `UILaunchScreen` → iOS ejecuta la app en modo de compatibilidad, con bandas negras
+    arriba y abajo (problema 2, "pantalla cortada"/"hueco negro"). **Era el mismo fallo, no un bug
+    de layout.**
+  - `TARGETED_DEVICE_FAMILY` puesto en `settings.base` del proyecto lo pisaba el preset de
+    XcodeGen para targets iOS (`"1,2"`).
+- **Arreglo (en `TranslatorApp/project.yml`):**
+  1. `TARGETED_DEVICE_FAMILY: "1"` a nivel de **target**.
+  2. `GENERATE_INFOPLIST_FILE: YES` + claves `INFOPLIST_KEY_*` (nombre visible, micrófono, voz,
+     `UILaunchScreen_Generation`, orientación) **y además** `INFOPLIST_FILE: Resources/Info.plist`.
+     Xcode fusiona ambos, así que las claves críticas llegan por los dos caminos.
+- **Regla a futuro:** un permiso o clave de Info.plist nuevo se añade en **los dos sitios**
+  (`Resources/Info.plist` e `INFOPLIST_KEY_*` en `project.yml`).
+- **Comprobación rápida de que el build es el bueno:** `plutil -p` sobre el `Info.plist` del
+  `.app` instalado (en `DerivedData`) debe mostrar `NSMicrophoneUsageDescription`,
+  `UILaunchScreen` y `UIDeviceFamily = [1]`.
+
+---
+
+# Registro original de la depuración (previo al arreglo)
 
 ## Problema 1 (bloqueante): la app crashea al pedir permiso de micrófono
 
@@ -167,7 +193,7 @@ en vez de por terminal, y considerar pedir ayuda específica de Xcode/XcodeGen f
 chat (p. ej. el issue tracker de XcodeGen, o Apple Developer Forums) con estos datos ya
 recopilados.
 
-## Actualización 20/10/2026: arreglo aplicado (pendiente de verificar en el Mac)
+## Actualización 20/10/2026: arreglo aplicado (verificado después en dispositivo real: funciona)
 
 - **Los dos problemas tienen la misma causa.** Sin `UILaunchScreen` en el Info.plist, iOS ejecuta
   la app en modo de compatibilidad (pantalla de iPhone antiguo con bandas negras arriba y

@@ -56,7 +56,7 @@ elegido en `EngineConfiguration`.
 
 ## Background audio
 
-`UIBackgroundModes = ["audio"]` en `Info.plist` permite seguir reproduciendo el audio traducido
+`UIBackgroundModes = ["audio"]` en `Resources/Info.plist` permite seguir reproduciendo el audio traducido
 con la pantalla bloqueada o la app en segundo plano (sin cerrarla). Para que la captura también
 siga activa en segundo plano, la sesión de `AVAudioSession` debe permanecer activa
 (`AudioSessionConfigurator.activate()`) mientras dura la conversación. Al parar la sesión,
@@ -104,7 +104,7 @@ glifo, nativo y accesible). El marco del iPhone, la isla dinámica, la barra de 
 indicador de inicio del mockup son maquetación de la herramienta de diseño, no de la app real —
 el dispositivo ya dibuja los suyos.
 
-### El "hueco negro" (resuelto)
+### El "hueco negro" (resuelto — causa real: falta de `UILaunchScreen`)
 
 Al pasar de texto flotando (que llenaba la pantalla con `Spacer()`, confirmado en dispositivo
 real — ver `git show 9bce23b:TranslatorApp/Sources/App/ContentView.swift`) a las tarjetas del
@@ -116,7 +116,14 @@ una franja negra real arriba y abajo en dispositivo real. Una prueba con `body` 
 pantalla (esquinas redondeadas y una barra de estado fantasma, firma del selector de apps) — pero
 spoiler: esa pista era un callejón sin salida.
 
-La causa real resultó doble:
+**Actualización final (commit `240f723`):** la causa real no era de layout. El `.app` instalado no
+tenía `UILaunchScreen` en su Info.plist, así que iOS lo ejecutaba en modo de compatibilidad
+(pantalla de iPhone antiguo, bandas negras arriba y abajo) — por eso ningún cambio de SwiftUI lo
+arreglaba. Se resolvió en `project.yml` (ver `docs/DEBUG_LOG.md`). El `VStack`+`Spacer` actual se
+mantiene porque está probado en dispositivo real, pero la explicación de abajo del "hueco negro"
+como bug de layout es histórica y no es la causa.
+
+La explicación original (previa al diagnóstico final) fue doble:
 
 1. **Build obsoleto/con caché crasheando.** El dispositivo tenía instalado un build cuyo
    `Info.plist` embebido no incluía `NSMicrophoneUsageDescription` (aunque el `Info.plist` del

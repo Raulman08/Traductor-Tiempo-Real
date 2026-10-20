@@ -1,7 +1,7 @@
 # Estado del proyecto — Traductor en tiempo real
 
-Última actualización: ronda 3 (GitHub remoto, rediseño visual, historial de conversación). Ver
-`git log` para el detalle commit a commit y las fechas exactas.
+Última actualización: ronda 4 (20/10/2026) — resuelto el crash de micrófono y la pantalla cortada
+(ver §1 "Arreglo del Info.plist"). Ver `git log` para el detalle commit a commit.
 
 ## 1. Resumen del estado actual
 
@@ -43,6 +43,19 @@ Lo que funciona hoy, de punta a punta, en un iPhone real con auriculares:
 - `AudioSessionConfigurator.deactivate()` libera el micrófono/altavoz al parar una sesión.
 - Accesibilidad básica: el botón de micrófono (antes solo un icono) tiene
   `accessibilityLabel`/`accessibilityHint` para VoiceOver.
+
+- Conversaciones guardadas: cada sesión se guarda al pulsar "Detener" (`ConversationStore`, JSON
+  en `Documents`) y se consulta/renombra/elimina desde `SavedConversationsView`.
+- Recuperación del audio tras llamadas o cambio de auriculares (`recoverPipeline()`; pendiente
+  de probar en real, ver `docs/ARCHITECTURE.md`).
+
+**Arreglo del Info.plist (ronda 4, verificado en dispositivo real):** la app crasheaba al pedir
+el micrófono y se veía con bandas negras arriba/abajo. Eran el mismo fallo: el `.app` salía con
+un Info.plist mínimo (sin `NSMicrophoneUsageDescription` ni `UILaunchScreen`, y con
+`UIDeviceFamily [1,2]`). Arreglo en `project.yml`: `TARGETED_DEVICE_FAMILY: "1"` a nivel de
+target (el preset de XcodeGen pisaba el del proyecto) y `GENERATE_INFOPLIST_FILE: YES` con
+`INFOPLIST_KEY_*` más `INFOPLIST_FILE`, que Xcode fusiona. Los permisos/claves nuevos van en los
+dos sitios. Historia completa en `docs/DEBUG_LOG.md`.
 
 **Repositorio en GitHub:** `https://github.com/Raulman08/Traductor-Tiempo-Real` — en
 el Mac, clonar una vez y luego `git pull` en vez de copiar archivos a mano.
@@ -106,6 +119,12 @@ petición del usuario — ver docs/LIMITATIONS.md §Micrófono).
   prueba.
 - **Energy Impact "High"** observado puntualmente en Xcode durante pruebas; no perfilado a fondo
   con Instruments todavía.
+- **Info.plist duplicado a propósito** (`Resources/Info.plist` + `INFOPLIST_KEY_*` en
+  `project.yml`): si se edita solo uno, puede volver el crash o las bandas negras. Mantener
+  ambos sincronizados.
+- **Lección de diagnóstico:** el "hueco negro" se persiguió durante horas como bug de SwiftUI y
+  era configuración de build (falta de `UILaunchScreen`). Ante síntomas de pantalla/arranque,
+  inspeccionar primero el Info.plist del `.app` instalado (`plutil -p`).
 - **Lección de SwiftUI (rediseño visual):** una animación continua (`TimelineView`, el anillo
   pulsante del botón mientras escucha) que cambia su `.frame()` en cada fotograma hace que el
   `ZStack` contenedor se reajuste al hijo más grande sin parar, y toda la pantalla "rebota" en
