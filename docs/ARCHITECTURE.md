@@ -106,13 +106,18 @@ el dispositivo ya dibuja los suyos.
 
 **`cardsArea` es un `ScrollView`, no un `VStack` con `.frame(maxHeight: .infinity)`.** La
 primera versión (texto flotando sin tarjetas) llenaba la pantalla con `Spacer()`; al pasar a
-tarjetas con fondo propio, pedirles que "llenaran todo lo disponible" vía `.frame(maxHeight:
-.infinity)` + padding se probó dos veces (orden padding/frame, luego quitar el doble frame
-anidado) y en real device seguía cortando la cabecera por arriba y el botón de micro por abajo
-en cuanto el contenido (transcripción larga, varias frases de historial) superaba lo que cabía
-en pantalla. La solución robusta — y la que además pidió el usuario para poder leer el historial
-completo — es dejar que el contenido se desplace: nunca puede desbordar lo que no cabe, el header
-y el botón de micro quedan siempre fijos y visibles.
+tarjetas con fondo propio, pedirles que "llenaran todo lo disponible" se probó de tres formas
+seguidas, todas confirmadas rotas en dispositivo real: (1) `.frame(maxHeight: .infinity)` con
+padding después en vez de antes (desbordaba lo que el padre proponía), (2) ya con el orden
+correcto pero con `ScrollView` anidado dentro de un `VStack` con `.frame(maxHeight: .infinity)`
+en `cardsArea` (el `ScrollView` no se expandía de forma fiable — se quedaba con una altura
+pequeña, la tarjeta de español se cortaba a media altura y quedaba un hueco sin usar antes del
+botón). La solución que quedó — y la que además pidió el usuario para poder leer el historial
+completo — es `body` anclando `header`/`micArea` con `.safeAreaInset(edge:)` sobre `cardsArea`
+como contenido raíz, en vez de los tres metidos en un `VStack`: así el `ScrollView` recibe
+directamente el tamaño completo del `ZStack`, sin pasar por ningún reparto de espacio ambiguo.
+Con esto, lo que no cabe se desplaza — nunca desborda — y el header/botón de micro quedan
+siempre fijos y visibles.
 
 **Conversaciones guardadas.** Cada sesión completa (inglés+español por frase, sin el límite de 5
 del historial en pantalla) se guarda sola en `ConversationStore` al pulsar "Detener"

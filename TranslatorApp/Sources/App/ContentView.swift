@@ -33,12 +33,16 @@ struct ContentView: View {
         ZStack {
             palette.background.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                header
-                cardsArea
-                micArea
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // `cardsArea` (el `ScrollView`) es el contenido raíz y header/micArea se "anclan"
+            // arriba/abajo con `.safeAreaInset`, en vez de los tres metidos en un `VStack` con
+            // `.frame(maxHeight: .infinity)` en cardsArea. Ese `VStack` anidando un `ScrollView`
+            // flexible no se expandía de forma fiable (confirmado en dispositivo real: la
+            // tarjeta de español se cortaba a media altura y quedaba un hueco sin usar antes del
+            // botón) — `.safeAreaInset` existe justo para "cabecera/pie fijos + contenido que se
+            // desplaza en medio" y no depende de ese reparto de espacio ambiguo.
+            cardsArea
+                .safeAreaInset(edge: .top, spacing: 0) { header }
+                .safeAreaInset(edge: .bottom, spacing: 0) { micArea }
         }
         .background(TranslationSessionHost())
         .task {
@@ -130,8 +134,10 @@ struct ContentView: View {
     // `ScrollView` en vez de un `VStack` con `.frame(maxHeight: .infinity)`: con contenido
     // largo (transcripción larga, varias frases en el historial) ya no hay forma de que el
     // contenido empuje la cabecera o el botón de micro fuera de la pantalla — lo que no cabe se
-    // desplaza, nunca desborda. Antes el "flex:1" del mockup se traducía a un frame que podía
-    // acabar pidiendo más alto de lo que había disponible de verdad.
+    // desplaza, nunca desborda. Sin `.frame(maxHeight: .infinity)` aquí: ahora es `body` quien
+    // ancla header/micArea con `.safeAreaInset`, así que este `ScrollView` recibe directamente
+    // el tamaño completo que le da el `ZStack`, sin pasar por el reparto de espacio de un
+    // `VStack` que no se expandía de forma fiable.
     private var cardsArea: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 12) {
@@ -140,8 +146,8 @@ struct ContentView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
+            .padding(.bottom, 4)
         }
-        .frame(maxHeight: .infinity)
     }
 
     private var englishCard: some View {
