@@ -21,9 +21,14 @@ targets:
     deploymentTarget: "18.0"
     sources:
       - path: Sources
-    info:
-      path: Resources/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.traductor
         PRODUCT_NAME: TranslatorApp
+        # `INFOPLIST_FILE` nativo de Xcode en vez de la clave `info:` de XcodeGen: confirmado en
+        # dispositivo real que `info:` generaba un Info.plist mínimo desde cero (sin ninguna de
+        # las claves de Resources/Info.plist — ni NSMicrophoneUsageDescription, ni
+        # UIBackgroundModes, nada), no usaba el archivo existente tal cual. Esto apunta
+        # directamente al archivo, sin la capa de abstracción de XcodeGen por medio.
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Resources/Info.plist
