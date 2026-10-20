@@ -166,3 +166,22 @@ Si eso tampoco lo arregla, inspeccionar desde la interfaz de Xcode (pestaña Inf
 en vez de por terminal, y considerar pedir ayuda específica de Xcode/XcodeGen fuera de este
 chat (p. ej. el issue tracker de XcodeGen, o Apple Developer Forums) con estos datos ya
 recopilados.
+
+## Actualización 20/10/2026: arreglo aplicado (pendiente de verificar en el Mac)
+
+- **Los dos problemas tienen la misma causa.** Sin `UILaunchScreen` en el Info.plist, iOS ejecuta
+  la app en modo de compatibilidad (pantalla de iPhone antiguo con bandas negras arriba y
+  abajo). Eso es la "pantalla cortada" del problema 2, y por eso ningún cambio de layout la
+  arreglaba.
+- **`UIDeviceFamily [1,2]`:** el preset de XcodeGen para targets iOS pone `TARGETED_DEVICE_FAMILY`
+  a `"1,2"` a nivel de target, y eso pisa el valor del proyecto. Ahora se fija en el target.
+- **Info.plist a prueba de fallos:** `GENERATE_INFOPLIST_FILE: YES` con claves `INFOPLIST_KEY_*`
+  (micrófono, voz, launch screen, nombre visible, orientación) **más** `INFOPLIST_FILE`, que
+  Xcode fusiona. Así las claves críticas llegan al `.app` por los dos caminos.
+- **Si sigue fallando con esto**, casi seguro Xcode está compilando OTRO proyecto (el
+  `CFBundleShortVersionString "1.0"` encaja con un proyecto creado desde la plantilla de Xcode).
+  Comprobar la ruta en la barra de título de Xcode, o con File → Show in Finder, y buscar copias
+  sueltas con `mdfind -name TranslatorApp.xcodeproj`.
+
+Pasos en el Mac: `git pull`, `cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate`,
+Product → Clean Build Folder, borrar la app del iPhone, Run.
