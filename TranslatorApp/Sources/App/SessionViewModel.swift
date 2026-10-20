@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Observation
 
@@ -30,6 +31,8 @@ final class SessionViewModel {
     private var playback: AudioPlaybackManager?
     private var eventsTask: Task<Void, Never>?
     private var playbackStarted = false
+    private var interruptionObserver: NSObjectProtocol?
+    private var routeChangeObserver: NSObjectProtocol?
 
     init(makeEngine: @escaping @MainActor () -> any TranslationEngine = EngineConfiguration.makeCurrentEngine) {
         self.makeEngine = makeEngine
@@ -61,6 +64,15 @@ final class SessionViewModel {
         history = []
         latency.reset()
         playbackStarted = false
+        beginPipeline()
+        observeAudioSessionNotifications()
+    }
+
+    /// Crea motor, captura y reproducción desde cero y los arranca. Lo usa tanto
+    /// `startSession()` (sesión nueva, con el estado reseteado) como `recoverPipeline()` (misma
+    /// sesión, tras una interrupción de audio o un cambio de ruta) — la diferencia la pone el
+    /// caller, no este método.
+    private func beginPipeline() {
         let engine = makeEngine()
         self.engine = engine
         let capture = AudioCaptureManager()
@@ -96,6 +108,77 @@ final class SessionViewModel {
                 state = .error(error.localizedDescription)
             }
         }
+    }
+
+    /// Llamado cuando una llamada/Siri interrumpe el audio y el sistema avisa de que se puede
+    /// reanudar, o cuando cambia la ruta a mitad de sesión (auriculares Bluetooth
+    /// conectados/desconectados) — los dos casos típicos de una sesión larga en segundo plano
+    /// (pantalla bloqueada o app no visible, pero no cerrada). Recrea motor/captura/reproducción
+    /// igual que `beginPipeline()` — la misma solución que ya usa el resto del proyecto para
+    /// `AVAudioEngine`/`SFSpeechRecognizer` poco fiables tras un cambio de estado, ver
+    /// PROJECT_STATUS.md — pero sin tocar `state` ni el transcript/historial: para el usuario la
+    /// conversación sigue siendo la misma, solo se reconecta el audio por debajo.
+    private func recoverPipeline() {
+        guard case .listening = state else { return }
+        eventsTask?.cancel()
+        eventsTask = nil
+        capture?.stop()
+        playback?.stop()
+        capture = nil
+        playback = nil
+        playbackStarted = false
+        if let oldEngine = engine {
+            Task { await oldEngine.stop() }
+        }
+        engine = nil
+        beginPipeline()
+    }
+
+    /// Sin esto, una sesión en segundo plano se queda "escuchando" en la UI sin que el micrófono
+    /// ni la síntesis vuelvan a funcionar de verdad en cuanto entra una llamada o se desconectan
+    /// los auriculares — ver docs/ARCHITECTURE.md §Background audio.
+    private func observeAudioSessionNotifications() {
+        let center = NotificationCenter.default
+        interruptionObserver = center.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            guard let info = notification.userInfo,
+                  let typeValue = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: typeValue) == .ended else { return }
+            // La clave de opciones solo viene en notificaciones de tipo `.ended`; que falte (el
+            // `?? 0`) se trata como "no reanudar", el mismo criterio que recomienda Apple.
+            let optionsValue = info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            guard AVAudioSession.InterruptionOptions(rawValue: optionsValue).contains(.shouldResume) else { return }
+            Task { @MainActor in
+                self?.recoverPipeline()
+            }
+        }
+        routeChangeObserver = center.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            guard let info = notification.userInfo,
+                  let reasonValue = info[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue) else { return }
+            guard reason == .oldDeviceUnavailable || reason == .newDeviceAvailable else { return }
+            Task { @MainActor in
+                self?.recoverPipeline()
+            }
+        }
+    }
+
+    private func stopObservingAudioSessionNotifications() {
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+        }
+        if let routeChangeObserver {
+            NotificationCenter.default.removeObserver(routeChangeObserver)
+        }
+        interruptionObserver = nil
+        routeChangeObserver = nil
     }
 
     private func handle(_ event: TranslationEngineEvent) {
@@ -134,6 +217,7 @@ final class SessionViewModel {
     }
 
     private func stopSession() {
+        stopObservingAudioSessionNotifications()
         eventsTask?.cancel()
         eventsTask = nil
         capture?.stop()

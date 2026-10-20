@@ -54,11 +54,34 @@ elegido en `EngineConfiguration`.
 ## Background audio
 
 `UIBackgroundModes = ["audio"]` en `Info.plist` permite seguir reproduciendo el audio traducido
-con la pantalla bloqueada. Para que la captura también siga activa en segundo plano, la sesión
-de `AVAudioSession` debe permanecer activa (`AudioSessionConfigurator.activate()`) mientras dura
-la conversación. Al parar la sesión, `AudioSessionConfigurator.deactivate()` libera el
-micrófono/altavoz para otras apps — la sesión de audio solo está activa mientras se está
-escuchando, no de forma continua entre usos de la app.
+con la pantalla bloqueada o la app en segundo plano (sin cerrarla). Para que la captura también
+siga activa en segundo plano, la sesión de `AVAudioSession` debe permanecer activa
+(`AudioSessionConfigurator.activate()`) mientras dura la conversación. Al parar la sesión,
+`AudioSessionConfigurator.deactivate()` libera el micrófono/altavoz para otras apps — la sesión
+de audio solo está activa mientras se está escuchando, no de forma continua entre usos de la app.
+
+Esto no cubre cerrar la app del todo (deslizarla en el selector) ni apagar el iPhone — iOS no
+permite seguir ejecutando código en ninguno de los dos casos, para ninguna app.
+
+### Recuperación tras interrupción o cambio de ruta
+
+Una sesión larga en segundo plano puede verse interrumpida por una llamada, Siri, u otra app que
+tome el audio (`AVAudioSession.interruptionNotification`), o por conectar/desconectar los
+auriculares Bluetooth a mitad de conversación (`AVAudioSession.routeChangeNotification`). Sin
+gestionarlo, el motor de captura/reproducción se queda colgado en silencio y la sesión no se
+recupera sola al volver.
+
+`SessionViewModel` escucha ambas notificaciones (`observeAudioSessionNotifications()`) mientras
+hay una sesión activa y, si el sistema avisa de que se puede reanudar (interrupción) o el cambio
+de ruta es relevante (`.oldDeviceUnavailable`/`.newDeviceAvailable`), llama a
+`recoverPipeline()`: recrea motor, captura y reproducción desde cero (misma solución que ya usa
+el resto del proyecto para `AVAudioEngine`/`SFSpeechRecognizer` poco fiables tras un cambio de
+estado) sin tocar `state` ni el transcript/historial — para el usuario la conversación sigue
+siendo la misma, solo se reconecta el audio por debajo.
+
+**No confirmado en dispositivo real todavía** (a diferencia del resto de la Fase 1, que sí lo
+está): falta probar una sesión larga en segundo plano con una llamada entrante real y con
+conectar/desconectar los auriculares a mitad de conversación.
 
 ## Interfaz
 
