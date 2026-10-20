@@ -1,6 +1,7 @@
 # Estado del proyecto — Traductor en tiempo real
 
-Última actualización: 2026-10-19 (ronda 2: arreglos de fiabilidad + backlog de prioridad alta).
+Última actualización: ronda 3 (GitHub remoto, rediseño visual, historial de conversación). Ver
+`git log` para el detalle commit a commit y las fechas exactas.
 
 ## 1. Resumen del estado actual
 
@@ -34,10 +35,23 @@ Lo que funciona hoy, de punta a punta, en un iPhone real con auriculares:
   explícito si se deniega — evita que la primera sesión falle en silencio por una carrera con el
   permiso de reconocimiento de voz, que sí se esperaba explícitamente.
 
+- Interfaz rediseñada aplicando las guías de diseño de Apple (traducción como contenido
+  protagonista, botón circular con feedback háptico e instantáneo al tacto, estado como píldora
+  con material translúcido, latencia escondida en un desplegable).
+- Historial de las últimas 5 traducciones de la sesión, visible en texto pequeño debajo de la
+  traducción actual.
+- `AudioSessionConfigurator.deactivate()` libera el micrófono/altavoz al parar una sesión.
+- Accesibilidad básica: el botón de micrófono (antes solo un icono) tiene
+  `accessibilityLabel`/`accessibilityHint` para VoiceOver.
+
+**Repositorio en GitHub:** `https://github.com/Raulman08/Traductor-Tiempo-Real` — en
+el Mac, clonar una vez y luego `git pull` en vez de copiar archivos a mano.
+
 Lo que **no** está hecho: traducción verdaderamente simultánea (se traduce por frase, segmentada
 por pausas de ~700 ms — ver docs/LIMITATIONS.md §Traducción por frase), `HomeServerEngine` (Fase
 2, sigue siendo un stub que lanza `notConfigured`), más idiomas de entrada, clonación de voz,
-distribución vía TestFlight, historial de conversación.
+distribución vía TestFlight, micrófono direccional (se evaluó y se aparcó explícitamente a
+petición del usuario — ver docs/LIMITATIONS.md §Micrófono).
 
 ## 2. Arquitectura y stack
 
@@ -92,8 +106,12 @@ distribución vía TestFlight, historial de conversación.
   prueba.
 - **Energy Impact "High"** observado puntualmente en Xcode durante pruebas; no perfilado a fondo
   con Instruments todavía.
-- **Sin historial de conversación.** Cada frase traducida sustituye a la anterior en pantalla; no
-  queda registro de lo hablado en la sesión. (Prioridad media, backlog abierto.)
-- **`AVAudioSession` nunca se desactiva** (`setActive(false)`) al parar una sesión — se deja
-  activa de forma continua entre sesiones. No ha dado problemas pero no es la forma más limpia de
-  liberar el hardware. (Prioridad media, backlog abierto.)
+- **Lección de SwiftUI (rediseño visual):** una animación continua (`TimelineView`, el anillo
+  pulsante del botón mientras escucha) que cambia su `.frame()` en cada fotograma hace que el
+  `ZStack` contenedor se reajuste al hijo más grande sin parar, y toda la pantalla "rebota" en
+  bucle. Arreglo: tamaño de layout fijo + `scaleEffect` (puramente visual, no participa en
+  layout) para cualquier animación de tamaño continua. Si se añade otra animación "viva" (no
+  disparada por un cambio de estado puntual), revisar esto primero.
+- **Historial de conversación limitado a la sesión actual** (últimas 5, en memoria) — no
+  persiste entre sesiones ni se puede exportar/compartir. Suficiente para repasar lo dicho hace
+  un momento, no para guardar una conversación completa.
