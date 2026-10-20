@@ -40,9 +40,17 @@ struct ContentView: View {
             // tarjeta de español se cortaba a media altura y quedaba un hueco sin usar antes del
             // botón) — `.safeAreaInset` existe justo para "cabecera/pie fijos + contenido que se
             // desplaza en medio" y no depende de ese reparto de espacio ambiguo.
+            //
+            // El `.frame(maxWidth:/maxHeight: .infinity)` final es necesario: confirmado en
+            // dispositivo real que, sin él, el conjunto `cardsArea` + sus dos `.safeAreaInset`
+            // se queda con el tamaño ideal de su contenido (cabecera + tarjetas + botón), no con
+            // el de toda la pantalla — el `ZStack` lo centraba entonces en un hueco más pequeño
+            // que su propio fondo, dejando negro de verdad (no el fondo oscuro de la app)
+            // arriba y abajo.
             cardsArea
                 .safeAreaInset(edge: .top, spacing: 0) { header }
                 .safeAreaInset(edge: .bottom, spacing: 0) { micArea }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(TranslationSessionHost())
         .task {
