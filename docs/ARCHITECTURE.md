@@ -104,31 +104,36 @@ glifo, nativo y accesible). El marco del iPhone, la isla dinámica, la barra de 
 indicador de inicio del mockup son maquetación de la herramienta de diseño, no de la app real —
 el dispositivo ya dibuja los suyos.
 
-**`cardsArea` es un `ScrollView`, no un `VStack` con `.frame(maxHeight: .infinity)`.** La
-primera versión (texto flotando sin tarjetas) llenaba la pantalla con `Spacer()`; al pasar a
-tarjetas con fondo propio, pedirles que "llenaran todo lo disponible" se probó de tres formas
-seguidas, todas confirmadas rotas en dispositivo real: (1) `.frame(maxHeight: .infinity)` con
-padding después en vez de antes (desbordaba lo que el padre proponía), (2) ya con el orden
-correcto pero con `ScrollView` anidado dentro de un `VStack` con `.frame(maxHeight: .infinity)`
-en `cardsArea` (el `ScrollView` no se expandía de forma fiable — se quedaba con una altura
-pequeña, la tarjeta de español se cortaba a media altura y quedaba un hueco sin usar antes del
-botón). La solución que quedó — y la que además pidió el usuario para poder leer el historial
-completo — es `body` anclando `header`/`micArea` con `.safeAreaInset(edge:)` sobre `cardsArea`
-como contenido raíz, en vez de los tres metidos en un `VStack`: así el `ScrollView` recibe
-directamente el tamaño completo del `ZStack`, sin pasar por ningún reparto de espacio ambiguo.
-Con esto, lo que no cabe se desplaza — nunca desborda — y el header/botón de micro quedan
-siempre fijos y visibles.
+### El "hueco negro" (resuelto)
 
-### El "hueco negro" nunca fue un bug de layout
+Al pasar de texto flotando (que llenaba la pantalla con `Spacer()`, confirmado en dispositivo
+real — ver `git show 9bce23b:TranslatorApp/Sources/App/ContentView.swift`) a las tarjetas del
+mockup, pedirles que "llenaran todo lo disponible" se probó de varias formas — `.frame(maxHeight:
+.infinity)` con padding en el orden equivocado, `ScrollView` anidado en un `VStack` flexible,
+`.safeAreaInset` con frame explícito a pantalla completa — y en cada intento seguía apareciendo
+una franja negra real arriba y abajo en dispositivo real. Una prueba con `body` reducido a un
+`Color.red.ignoresSafeArea()` sin nada más pareció al principio confirmar que ni eso llenaba la
+pantalla (esquinas redondeadas y una barra de estado fantasma, firma del selector de apps) — pero
+spoiler: esa pista era un callejón sin salida.
 
-Tras varias rondas de capturas (todas mostrando el mismo hueco negro arriba/abajo, inmune a
-cuatro arreglos de layout distintos), la prueba definitiva fue sustituir `body` por un simple
-`Color.red.ignoresSafeArea()` sin tarjetas ni nada — y el hueco seguía ahí. Pero el rectángulo
-rojo salió con **esquinas redondeadas** y una segunda barra de estado fantasma debajo: la firma
-inconfundible del **selector de apps multitarea de iOS** (doble clic / deslizar y mantener),
-donde cada app se ve como una tarjeta con esquinas redondeadas sobre el fondo del sistema — no
-la app abierta en primer plano. Las capturas se habían tomado todas desde ahí, no desde la app
-en uso real. `diagnosticMode` se quitó de `ContentView.swift` tras confirmarlo.
+La causa real resultó doble:
+
+1. **Build obsoleto/con caché crasheando.** El dispositivo tenía instalado un build cuyo
+   `Info.plist` embebido no incluía `NSMicrophoneUsageDescription` (aunque el `Info.plist` del
+   repo sí la tiene) — la app crasheaba nada más pedir permiso de micrófono, lo que explicaba que
+   no respondiera al tacto. Arreglo: borrar la app del dispositivo, borrar `DerivedData`, volver
+   a generar y compilar desde cero.
+2. **El hueco negro, con la app ya funcionando de verdad, seguía ahí — y sí era un bug real**,
+   introducido justo al rediseñar con tarjetas (confirmado: no estaba en el `VStack`+`Spacer`
+   original). La solución fue volver exactamente a ese patrón original — `VStack(spacing: 0) {
+   header; Spacer(minLength:); cardsArea; Spacer(minLength:); micArea }`, sin ningún
+   `.frame(maxWidth:/maxHeight: .infinity)` ni `ScrollView`/`.safeAreaInset` a nivel de toda la
+   pantalla — en vez de seguir intentando variantes de "que esto llene el espacio disponible",
+   que nunca se comportaron como cabría esperar en este proyecto pese a ser el patrón
+   recomendado por Apple. El coste: la pantalla completa ya no se desplaza si el contenido es muy
+   largo — por eso `historyView` tiene su propio `ScrollView` acotado a una altura fija
+   (`.frame(maxHeight: 130)`) en vez de dejar crecer toda la pantalla sin límite, y el transcript/
+   traducción en vivo llevan `.lineLimit(4)` defensivo.
 
 **Conversaciones guardadas.** Cada sesión completa (inglés+español por frase, sin el límite de 5
 del historial en pantalla) se guarda sola en `ConversationStore` al pulsar "Detener"

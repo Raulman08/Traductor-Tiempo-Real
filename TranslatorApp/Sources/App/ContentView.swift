@@ -33,24 +33,22 @@ struct ContentView: View {
         ZStack {
             palette.background.ignoresSafeArea()
 
-            // `cardsArea` (el `ScrollView`) es el contenido raíz y header/micArea se "anclan"
-            // arriba/abajo con `.safeAreaInset`, en vez de los tres metidos en un `VStack` con
-            // `.frame(maxHeight: .infinity)` en cardsArea. Ese `VStack` anidando un `ScrollView`
-            // flexible no se expandía de forma fiable (confirmado en dispositivo real: la
-            // tarjeta de español se cortaba a media altura y quedaba un hueco sin usar antes del
-            // botón) — `.safeAreaInset` existe justo para "cabecera/pie fijos + contenido que se
-            // desplaza en medio" y no depende de ese reparto de espacio ambiguo.
-            //
-            // El `.frame(maxWidth:/maxHeight: .infinity)` final es necesario: confirmado en
-            // dispositivo real que, sin él, el conjunto `cardsArea` + sus dos `.safeAreaInset`
-            // se queda con el tamaño ideal de su contenido (cabecera + tarjetas + botón), no con
-            // el de toda la pantalla — el `ZStack` lo centraba entonces en un hueco más pequeño
-            // que su propio fondo, dejando negro de verdad (no el fondo oscuro de la app)
-            // arriba y abajo.
-            cardsArea
-                .safeAreaInset(edge: .top, spacing: 0) { header }
-                .safeAreaInset(edge: .bottom, spacing: 0) { micArea }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Vuelta a la estructura confirmada en dispositivo real antes del rediseño (ver
+            // `git show 9bce23b:.../ContentView.swift`): `VStack` sin ningún `.frame(maxWidth:/
+            // maxHeight: .infinity)` ni `.safeAreaInset`, solo `Spacer(minLength:)` repartiendo
+            // el hueco. Las versiones con `ScrollView`+`.safeAreaInset`+frame explícito a
+            // pantalla completa se probaron todas y ninguna llenaba la pantalla en real device
+            // (quedaba una franja negra arriba/abajo, inmune a los cuatro intentos) — este
+            // `VStack` con `Spacer` es el único patrón confirmado que sí la llena. El coste es
+            // que el contenido ya no se desplaza si es muy largo; por eso `historyView` tiene su
+            // propio `ScrollView` acotado en vez de dejar crecer toda la pantalla sin límite.
+            VStack(spacing: 0) {
+                header
+                Spacer(minLength: 12)
+                cardsArea
+                Spacer(minLength: 12)
+                micArea
+            }
         }
         .background(TranslationSessionHost())
         .task {
@@ -139,23 +137,12 @@ struct ContentView: View {
 
     // MARK: - Tarjetas
 
-    // `ScrollView` en vez de un `VStack` con `.frame(maxHeight: .infinity)`: con contenido
-    // largo (transcripción larga, varias frases en el historial) ya no hay forma de que el
-    // contenido empuje la cabecera o el botón de micro fuera de la pantalla — lo que no cabe se
-    // desplaza, nunca desborda. Sin `.frame(maxHeight: .infinity)` aquí: ahora es `body` quien
-    // ancla header/micArea con `.safeAreaInset`, así que este `ScrollView` recibe directamente
-    // el tamaño completo que le da el `ZStack`, sin pasar por el reparto de espacio de un
-    // `VStack` que no se expandía de forma fiable.
     private var cardsArea: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 12) {
-                englishCard
-                spanishCard
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 4)
+        VStack(spacing: 12) {
+            englishCard
+            spanishCard
         }
+        .padding(.horizontal, 16)
     }
 
     private var englishCard: some View {
@@ -188,6 +175,10 @@ struct ContentView: View {
                 Text(viewModel.transcript)
                     .font(.system(size: 19))
                     .foregroundStyle(palette.inInk)
+                    // Límite defensivo: sin esto, una frase muy larga podría crecer sin tope y
+                    // empujar el resto de la pantalla — ver nota en `body` sobre por qué ya no
+                    // hay ningún `ScrollView`/`.frame(maxHeight: .infinity)` que absorba eso.
+                    .lineLimit(4)
                 if viewModel.state == .listening {
                     BlinkingCaret(color: Palette.accent)
                 }
@@ -216,10 +207,6 @@ struct ContentView: View {
                 historyView
             }
         }
-        // Sin `maxHeight: .infinity` aquí: dentro de un `ScrollView` no hay una altura fija que
-        // "rellenar" — la tarjeta debe medir lo que pida su contenido (incluido el historial
-        // completo) y dejar que sea el `ScrollView` quien se desplace, no esta tarjeta quien se
-        // estire sin límite.
         .padding(.horizontal, 24)
         .padding(.vertical, 24)
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -273,6 +260,7 @@ struct ContentView: View {
                     Text(viewModel.translation)
                         .font(.system(size: 28, weight: .semibold))
                         .foregroundStyle(palette.outInk)
+                        .lineLimit(4)
                 }
                 if viewModel.isTranslating {
                     TypingDots(color: Palette.accent)
@@ -281,20 +269,26 @@ struct ContentView: View {
         }
     }
 
-    /// Traducciones anteriores de esta sesión, de más a menos reciente, sin límite de líneas —
-    /// la tarjeta ahora vive dentro de un `ScrollView`, así que una frase larga simplemente
-    /// ocupa más alto en vez de truncarse; para volver a verla entera basta con bajar. El
-    /// desvanecido por antigüedad es sutil a propósito (antes era casi ilegible a partir de la
-    /// 3ª entrada) para que las frases más atrás se puedan seguir leyendo.
+    /// Traducciones anteriores de esta sesión, de más a menos reciente, sin límite de líneas por
+    /// frase — para leerlas enteras basta con bajar. `ScrollView` acotado a una altura fija (no
+    /// toda la pantalla, como se probó antes y no funcionaba en real device): esto es lo único
+    /// de la tarjeta que puede crecer sin límite (hasta 5 frases, cada una potencialmente larga),
+    /// así que es lo único con su propio scroll — el resto de la pantalla usa `Spacer`, igual
+    /// que la versión confirmada en dispositivo real antes del rediseño. El desvanecido por
+    /// antigüedad es sutil a propósito (antes era casi ilegible a partir de la 3ª entrada) para
+    /// que las frases más atrás se puedan seguir leyendo.
     private var historyView: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(viewModel.previousExchanges.enumerated()), id: \.element.id) { index, exchange in
-                Text(exchange.spanish)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(palette.outMuted)
-                    .opacity(1 - (Double(index) * 0.08))
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(viewModel.previousExchanges.enumerated()), id: \.element.id) { index, exchange in
+                    Text(exchange.spanish)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(palette.outMuted)
+                        .opacity(1 - (Double(index) * 0.08))
+                }
             }
         }
+        .frame(maxHeight: 130)
         .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.previousExchanges)
     }
 
