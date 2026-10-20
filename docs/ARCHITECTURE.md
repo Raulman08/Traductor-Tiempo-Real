@@ -38,6 +38,9 @@ flowchart LR
 | `TranslationBridge` | Puente `AsyncStream` + `CheckedContinuation` entre `OnDeviceEngine` (imperativo) y la `TranslationSession` de SwiftUI | No (lo usa `OnDeviceEngine`; `HomeServerEngine` no lo necesita) |
 | `LatencyRecorder` | Guarda la duración de cada `PipelineStage` de la última sesión | No |
 | `SessionViewModel` / `ContentView` | Orquesta capture + engine + playback + UI | No |
+| `ConversationExchange` | Una frase en inglés emparejada con su traducción al español (la unidad mínima tanto del historial en vivo como de una conversación guardada) | No |
+| `ConversationStore` | Persiste las conversaciones guardadas en un JSON en `Documents`; guarda/renombra/elimina | No |
+| `SavedConversationsView` | Pantalla (lista nativa de iOS) para ver, renombrar y eliminar conversaciones guardadas | No |
 
 El resto de la app solo conoce el protocolo `TranslationEngine`: ni la UI ni los módulos de
 audio importan `OnDeviceEngine` o `HomeServerEngine` directamente. Cambiar de motor es cambiar
@@ -92,14 +95,33 @@ traducción destaque como contenido protagonista). Paleta exacta (claro/oscuro) 
 (anillos pulsantes dobles tras el botón, cursor parpadeante en la transcripción, puntos
 "escribiendo" mientras se espera traducción, botón "Copiar") en `Palette`/`PulsingRings`/
 `BlinkingCaret`/`TypingDots`, privados al final de `ContentView.swift`. El historial de hasta 5
-traducciones anteriores (`SessionViewModel.history`) se mantuvo — el mockup solo mostraba 1,
+frases anteriores (`SessionViewModel.previousExchanges`) se mantuvo — el mockup solo mostraba 1,
 decisión explícita del usuario de conservar las 5 ya validadas en vez de seguir el mockup al pie
-de la letra en ese punto.
+de la letra en ese punto; sin límite de líneas (antes se truncaban a medias con `lineLimit(1)`).
 
 El icono del micrófono usa el SF Symbol `mic` en vez de copiar a mano el SVG del mockup (mismo
 glifo, nativo y accesible). El marco del iPhone, la isla dinámica, la barra de estado falsa y el
 indicador de inicio del mockup son maquetación de la herramienta de diseño, no de la app real —
 el dispositivo ya dibuja los suyos.
+
+**`cardsArea` es un `ScrollView`, no un `VStack` con `.frame(maxHeight: .infinity)`.** La
+primera versión (texto flotando sin tarjetas) llenaba la pantalla con `Spacer()`; al pasar a
+tarjetas con fondo propio, pedirles que "llenaran todo lo disponible" vía `.frame(maxHeight:
+.infinity)` + padding se probó dos veces (orden padding/frame, luego quitar el doble frame
+anidado) y en real device seguía cortando la cabecera por arriba y el botón de micro por abajo
+en cuanto el contenido (transcripción larga, varias frases de historial) superaba lo que cabía
+en pantalla. La solución robusta — y la que además pidió el usuario para poder leer el historial
+completo — es dejar que el contenido se desplace: nunca puede desbordar lo que no cabe, el header
+y el botón de micro quedan siempre fijos y visibles.
+
+**Conversaciones guardadas.** Cada sesión completa (inglés+español por frase, sin el límite de 5
+del historial en pantalla) se guarda sola en `ConversationStore` al pulsar "Detener"
+(`SessionViewModel.stopSession()`), como JSON en `Documents` — sin SwiftData ni servidor, acorde
+a "cero dependencias de pago". Se accede desde un icono en la cabecera (`SavedConversationsView`,
+lista nativa de iOS, deliberadamente sin la paleta a medida del traductor en vivo) con renombrar
+y eliminar por deslizar. El emparejamiento inglés↔español no se reconstruye a partir del
+transcript en vivo (ya puede ir por la frase siguiente cuando llega la traducción): viaja junto
+en el propio evento, `TranslationEngineEvent.translatedText(source:target:)`.
 
 Transiciones de estado con springs críticamente amortiguados (sin rebote — no son gestos con
 momentum, son respuesta de la app), botón de micrófono con feedback instantáneo al tacto y
