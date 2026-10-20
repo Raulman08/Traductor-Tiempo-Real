@@ -8,17 +8,19 @@
 2. **ASR** (reconocimiento de voz) en streaming, en inglés.
 3. **Traducción** en streaming, inglés → español.
 4. **TTS** (síntesis de voz) en español.
-5. El audio sale por los **auriculares Bluetooth** (`AudioPlaybackManager`), o por el altavoz si
-   no hay ninguno conectado.
+5. El audio sale por los **auriculares Bluetooth**, o por el altavoz si no hay ninguno conectado.
+   Captura y reproducción comparten un único `AVAudioEngine` (`AudioEngineManager`) con el
+   procesado de voz de Apple activado, para que el altavoz no se cuele de vuelta en el micrófono
+   (cancelación de eco).
 
 ```mermaid
 flowchart LR
-    Mic["Micrófono integrado"] --> Capture["AudioCaptureManager"]
+    Mic["Micrófono integrado"] --> Capture["AudioEngineManager\n(tap de entrada + cancelación de eco)"]
     Capture -- "AVAudioPCMBuffer" --> Engine["TranslationEngine\n(OnDeviceEngine u HomeServerEngine)"]
     Engine -- "ASR" --> Transcript["Texto en inglés"]
     Transcript -- "Traducción" --> Translated["Texto en español"]
     Translated -- "TTS" --> Synth["AVAudioPCMBuffer traducido"]
-    Synth --> Playback["AudioPlaybackManager"]
+    Synth --> Playback["AudioEngineManager\n(reproductor, mismo motor)"]
     Playback --> Headphones["Auriculares Bluetooth"]
     Engine -. "evento de latencia por etapa" .-> Latency["LatencyRecorder"]
     Latency --> UI["ContentView"]
@@ -29,8 +31,7 @@ flowchart LR
 | Módulo | Qué hace | Cambia al cambiar de motor |
 |---|---|---|
 | `AudioSessionConfigurator` | Configura `AVAudioSession` (categoría, ruta de entrada forzada al mic integrado, modo background) | No |
-| `AudioCaptureManager` | Captura buffers de audio con `AVAudioEngine` | No |
-| `AudioPlaybackManager` | Reproduce buffers de audio traducido con `AVAudioEngine` | No |
+| `AudioEngineManager` | Un único `AVAudioEngine`: captura el micrófono (tap) y reproduce el audio traducido (`AVAudioPlayerNode`), con procesado de voz activado (cancelación de eco y supresión de ruido). Convierte a 22.050 Hz mono si una voz entrega otro formato | No |
 | `TranslationEngine` (protocolo) | Contrato ASR → traducción → TTS | — |
 | `OnDeviceEngine` | Implementación con frameworks de Apple, 100% en el iPhone | Sí (es una implementación) |
 | `HomeServerEngine` | Implementación que delega en el servidor de casa vía Tailscale | Sí (es una implementación) |

@@ -2,8 +2,8 @@ import AVFoundation
 import Foundation
 import Observation
 
-/// Orchestrates one translation session: owns the active `TranslationEngine`, the audio capture
-/// and playback managers, and the latency breakdown shown in `ContentView`.
+/// Orchestrates one translation session: owns the active `TranslationEngine`, the audio engine
+/// (capture + playback, `AudioEngineManager`), and the latency breakdown shown in `ContentView`.
 @MainActor
 @Observable
 final class SessionViewModel {
@@ -26,7 +26,7 @@ final class SessionViewModel {
         Array(exchanges.dropLast().suffix(Self.maxHistoryDisplay).reversed())
     }
 
-    // Motor, captura y reproducción se crean de cero en cada `startSession()` (no se reutilizan
+    // Motor y audio (captura + reproducción) se crean de cero en cada `startSession()` (no se reutilizan
     // entre sesiones): tanto `SFSpeechRecognizer` como `AVAudioEngine` se han mostrado poco
     // fiables si se reutiliza la misma instancia a través de varios ciclos parar/iniciar — a
     // veces la sesión se queda en "Escuchando" sin que el micrófono ni el reconocimiento lleguen
@@ -35,10 +35,8 @@ final class SessionViewModel {
     private let makeEngine: @MainActor () -> any TranslationEngine
     private let conversationStore: ConversationStore
     private var engine: (any TranslationEngine)?
-    private var capture: AudioCaptureManager?
-    private var playback: AudioPlaybackManager?
+    private var audio: AudioEngineManager?
     private var eventsTask: Task<Void, Never>?
-    private var playbackStarted = false
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
 
@@ -75,37 +73,33 @@ final class SessionViewModel {
         isTranslating = false
         exchanges = []
         latency.reset()
-        playbackStarted = false
         beginPipeline()
         observeAudioSessionNotifications()
     }
 
-    /// Crea motor, captura y reproducción desde cero y los arranca. Lo usa tanto
+    /// Crea motor y audio (captura + reproducción) desde cero y los arranca. Lo usa tanto
     /// `startSession()` (sesión nueva, con el estado reseteado) como `recoverPipeline()` (misma
     /// sesión, tras una interrupción de audio o un cambio de ruta) — la diferencia la pone el
     /// caller, no este método.
     private func beginPipeline() {
         let engine = makeEngine()
         self.engine = engine
-        let capture = AudioCaptureManager()
-        let playback = AudioPlaybackManager()
-        self.capture = capture
-        self.playback = playback
+        let audio = AudioEngineManager()
+        self.audio = audio
         do {
             try AudioSessionConfigurator.activate()
             // `engine.submit` no es main-actor, así que se captura directamente (no vía `self`)
-            // para no cruzar el aislamiento de actor desde el hilo de audio en tiempo real. La
-            // reproducción (`playback`) arranca más abajo, en `handle(_:)`, con el primer buffer
-            // sintetizado — necesita el formato de audio de ese buffer, no el del micrófono.
-            capture.onBuffer = { buffer, _ in
+            // para no cruzar el aislamiento de actor desde el hilo de audio en tiempo real.
+            audio.onBuffer = { buffer, _ in
                 engine.submit(buffer)
             }
-            try capture.start()
+            // Arranca captura y reproducción a la vez, en el mismo motor: la cancelación de eco
+            // necesita los dos lados juntos — ver `AudioEngineManager`.
+            try audio.start()
         } catch {
             state = .error(error.localizedDescription)
             self.engine = nil
-            self.capture = nil
-            self.playback = nil
+            self.audio = nil
             return
         }
         eventsTask = Task {
@@ -134,11 +128,8 @@ final class SessionViewModel {
         guard case .listening = state else { return }
         eventsTask?.cancel()
         eventsTask = nil
-        capture?.stop()
-        playback?.stop()
-        capture = nil
-        playback = nil
-        playbackStarted = false
+        audio?.stop()
+        audio = nil
         if let oldEngine = engine {
             Task { await oldEngine.stop() }
         }
@@ -203,12 +194,9 @@ final class SessionViewModel {
             lastError = nil
             isTranslating = false
         case .synthesizedAudio(let buffer):
-            guard let playback else { return }
+            guard let audio else { return }
             let start = ContinuousClock.now
-            if !playbackStarted {
-                playbackStarted = (try? playback.start(format: buffer.format)) != nil
-            }
-            playback.enqueue(buffer)
+            audio.enqueue(buffer)
             latency.record(.audioOutput, duration: start.duration(to: .now))
         case .stageLatency(let stage, let duration):
             latency.record(stage, duration: duration)
@@ -228,10 +216,8 @@ final class SessionViewModel {
         stopObservingAudioSessionNotifications()
         eventsTask?.cancel()
         eventsTask = nil
-        capture?.stop()
-        playback?.stop()
-        capture = nil
-        playback = nil
+        audio?.stop()
+        audio = nil
         AudioSessionConfigurator.deactivate()
         state = .idle
         if let engine {

@@ -18,12 +18,12 @@ protocol TranslationEngine: AnyObject {
   servidor.
 - `submit(_:)` recibe un buffer de audio capturado del micrófono integrado, en inglés.
   **`nonisolated` a propósito:** se llama directamente desde el hilo de audio en tiempo real de
-  `AudioCaptureManager` (ver su doc comment), nunca desde el main actor. Conformar este método
+  `AudioEngineManager` (ver su doc comment), nunca desde el main actor. Conformar este método
   requiere que el "sumidero" del buffer sea seguro desde cualquier hilo — ver más abajo cómo lo
   resuelve `OnDeviceEngine`.
 - `events` es un único `AsyncStream` con todo lo que el motor va produciendo: transcripciones
   parciales y finales, texto traducido, audio ya sintetizado en español
-  (`AVAudioPCMBuffer`, para que `AudioPlaybackManager` no necesite saber qué motor lo generó) y
+  (`AVAudioPCMBuffer`, para que `AudioEngineManager` no necesite saber qué motor lo generó) y
   la latencia de cada `PipelineStage`.
 - `PipelineStage` (`capture`, `speechRecognition`, `translation`, `speechSynthesis`,
   `audioOutput`) es el mismo enum para los dos motores, para que `LatencyRecorder` no distinga
@@ -38,7 +38,7 @@ vez que un callback de un framework de Apple que se invoca desde un hilo propio 
 actor) intentaba tocar código que había heredado el aislamiento por defecto sin que nadie lo
 hubiera pedido explícitamente. Pasó con:
 
-- El tap de `AVAudioEngine` en `AudioCaptureManager` (hilo de audio en tiempo real).
+- El tap de `AVAudioEngine` en `AudioEngineManager` (antes `AudioCaptureManager`) (hilo de audio en tiempo real).
 - El `completionHandler` de `SFSpeechRecognizer.requestAuthorization` (hilo de TCC).
 - El `toBufferCallback` de `AVSpeechSynthesizer.write(_:toBufferCallback:)` (hilo propio de
   AVSpeechSynthesis).
@@ -75,7 +75,7 @@ Frameworks de Apple, sin red, probado en dispositivo real:
   Requiere `@preconcurrency import Translation` para evitar errores de Sendable bajo concurrencia
   estricta.
 - **TTS:** `AVSpeechSynthesizer.write(_:toBufferCallback:)` (no `.speak(_:)` — así se obtiene un
-  `AVAudioPCMBuffer` para reproducirlo por `AudioPlaybackManager` en vez de que el sistema lo
+  `AVAudioPCMBuffer` para reproducirlo por `AudioEngineManager` en vez de que el sistema lo
   reproduzca directamente). La voz se elige automáticamente entre las instaladas en español,
   quedándose con la de mayor `.quality` disponible (`bestSpanishVoice`).
 - **Frases que se cruzan:** no se cancela la frase anterior si llega una nueva antes de que

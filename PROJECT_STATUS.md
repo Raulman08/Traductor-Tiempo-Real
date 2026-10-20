@@ -1,7 +1,8 @@
 # Estado del proyecto — Traductor en tiempo real
 
-Última actualización: ronda 4 (20/10/2026) — resuelto el crash de micrófono y la pantalla cortada
-(ver §1 "Arreglo del Info.plist"). Ver `git log` para el detalle commit a commit.
+Última actualización: ronda 5 (20/10/2026) — empieza el plan de mejoras de rendimiento y
+funcionalidades; **el seguimiento paso a paso está en [docs/MEJORAS.md](docs/MEJORAS.md)**. Ver
+`git log` para el detalle commit a commit.
 
 ## 1. Resumen del estado actual
 
@@ -76,7 +77,7 @@ petición del usuario — ver docs/LIMITATIONS.md §Micrófono).
   veces durante el desarrollo (ver §3).
 - **Módulos principales** (sin cambios desde `docs/ARCHITECTURE.md`, sigue siendo la fuente de
   verdad para el diagrama de flujo de audio):
-  - `AudioSessionConfigurator` / `AudioCaptureManager` / `AudioPlaybackManager` — capa de audio,
+  - `AudioSessionConfigurator` / `AudioEngineManager` (captura + reproducción en un solo motor) — capa de audio,
     agnóstica al motor de traducción.
   - `TranslationEngine` (protocolo) — contrato ASR → traducción → TTS. `submit(_:)` es
     `nonisolated` a propósito (se llama desde el hilo de audio en tiempo real).
@@ -96,7 +97,7 @@ petición del usuario — ver docs/LIMITATIONS.md §Micrófono).
 - **Sin tests automatizados.** Sería buen candidato: `LatencyRecorder`, `TranslationEngineError.message`,
   y la lógica de segmentación por pausas (hoy vive inline en `OnDeviceEngine`, no está extraída a
   una función pura fácil de testear).
-- **`nonisolated(unsafe)` repetido en varios sitios** (`AudioCaptureManager`, `AudioPlaybackManager`,
+- **`nonisolated(unsafe)` repetido en varios sitios** (`AudioEngineManager`,
   `OnDeviceEngine.request`/`.continuation`/`.synthesizer`/`.bestSpanishVoice`). Es necesario y
   correcto dado el aislamiento por defecto del proyecto, pero es fácil de romper: cualquiera que
   edite estas clases sin conocer el motivo puede reintroducir los crashes de aislamiento de actor

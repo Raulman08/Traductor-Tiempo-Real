@@ -18,7 +18,7 @@ protocol TranslationEngine: AnyObject {
 
     /// Feeds one chunk of microphone audio captured in English.
     ///
-    /// `nonisolated` on purpose: called directly from `AudioCaptureManager`'s real-time audio
+    /// `nonisolated` on purpose: called directly from `AudioEngineManager`'s real-time audio
     /// thread (see its doc comment) — hopping to the main actor first would risk the engine
     /// missing its render deadline. Conformers must make their buffer sink safe to call from any
     /// thread (e.g. `nonisolated(unsafe)` on a property that's only ever appended to, like

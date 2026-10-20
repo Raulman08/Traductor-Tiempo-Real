@@ -52,6 +52,8 @@ del certificado en el iPhone, etc.) en [docs/SETUP.md](docs/SETUP.md).
 
 - [PROJECT_STATUS.md](PROJECT_STATUS.md) — estado actual, arquitectura, deuda técnica y backlog
   priorizado (el más completo y al día).
+- [docs/MEJORAS.md](docs/MEJORAS.md) — plan de mejoras en curso: qué está hecho, qué falta y
+  cómo probar cada paso. **Empieza aquí para continuar el trabajo.**
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — módulos, flujo de audio, diagrama del pipeline.
 - [docs/ENGINES.md](docs/ENGINES.md) — contrato `TranslationEngine` y cómo añadir un motor nuevo.
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisiones de diseño, con fuentes verificadas.

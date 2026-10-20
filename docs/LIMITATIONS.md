@@ -13,7 +13,9 @@ iOS tiende a usar el micrófono de los auriculares Bluetooth en cuanto se conect
 forzar el micrófono integrado con `AVAudioSession.setPreferredInput` (`AudioSessionConfigurator`)
 o la app acabaría escuchando al usuario en vez de a la otra persona. El ruido ambiente empeora
 mucho el reconocimiento de voz, sobre todo porque se depende del mic integrado y no de uno más
-cercano a quien habla.
+cercano a quien habla. Mitigado (sin verificar todavía en dispositivo) con el procesado de voz de
+Apple — cancelación de eco y supresión de ruido — en `AudioEngineManager`; ver
+[MEJORAS.md](MEJORAS.md) §1.
 
 ## `SFSpeechRecognizer`
 
@@ -25,8 +27,8 @@ cercano a quien habla.
   garantizado que lo esté justo tras instalar la app.
 - **Confirmado en Fase 1:** reutilizar la misma instancia de `SFSpeechRecognizer` a través de
   varios ciclos de parar/iniciar la dejaba de invocar al `resultHandler` sin avisar de ningún
-  error. Arreglo: se crea una instancia nueva en cada `start()` (igual que `AudioCaptureManager`/
-  `AudioPlaybackManager`, con el mismo síntoma).
+  error. Arreglo: se crea una instancia nueva en cada `start()` (igual que el
+  `AVAudioEngine` de `AudioEngineManager`, con el mismo síntoma).
 - Fuente: ver [DECISIONS.md](DECISIONS.md) §SFSpeechRecognizer.
 
 ## Framework Translation
