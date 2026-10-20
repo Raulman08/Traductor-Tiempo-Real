@@ -74,12 +74,36 @@ struct ContentView: View {
             Spacer()
             HStack(spacing: 14) {
                 languageChip
+                if viewModel.state != .listening && viewModel.hasConversationOnScreen {
+                    clearConversationButton
+                        .transition(.opacity)
+                }
                 savedConversationsButton
+            }
+            .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.hasConversationOnScreen)
+            // Vibración al limpiar. Va en el contenedor y no en el botón, porque el botón
+            // desaparece en el mismo instante en que se pulsa.
+            .sensoryFeedback(.impact(weight: .light), trigger: viewModel.hasConversationOnScreen) { old, new in
+                old && !new
             }
         }
         .padding(.horizontal, 24)
         .padding(.top, 18)
         .padding(.bottom, 8)
+    }
+
+    /// Solo aparece con la sesión parada y algo en pantalla. No pide confirmación: lo que borra
+    /// ya está guardado en "Conversaciones guardadas".
+    private var clearConversationButton: some View {
+        Button {
+            viewModel.clearConversation()
+        } label: {
+            Image(systemName: "eraser")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.muted)
+        }
+        .accessibilityLabel("Limpiar pantalla")
+        .accessibilityHint("Quita la última conversación de la pantalla. Sigue disponible en Conversaciones guardadas.")
     }
 
     private var savedConversationsButton: some View {

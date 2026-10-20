@@ -56,6 +56,26 @@ final class SessionViewModel {
         state = .error("Permiso de micrófono denegado. Actívalo en Ajustes → Privacidad → Micrófono.")
     }
 
+    /// Si hay algo de la última conversación todavía en pantalla — decide si se muestra el botón
+    /// de limpiar.
+    var hasConversationOnScreen: Bool {
+        !transcript.isEmpty || !translation.isEmpty || !exchanges.isEmpty
+    }
+
+    /// Quita de la pantalla la última conversación al terminar. No borra nada guardado: la
+    /// conversación ya se guardó entera en `ConversationStore` al pulsar "Detener". Solo con la
+    /// sesión parada, para no vaciar `exchanges` a mitad de una conversación que aún se va a
+    /// guardar.
+    func clearConversation() {
+        guard state != .listening else { return }
+        transcript = ""
+        translation = ""
+        exchanges = []
+        lastError = nil
+        isTranslating = false
+        latency.reset()
+    }
+
     func toggle() {
         switch state {
         case .idle, .error:

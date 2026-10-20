@@ -12,7 +12,8 @@ hasta que se confirme en el Mac/iPhone.**
 
 | # | Mejora | Tipo | Estado |
 |---|---|---|---|
-| 1 | Protección contra eco + un solo `AVAudioEngine` | Rendimiento / fiabilidad | **2º intento en código — pendiente de probar** (el 1º dejó el micro muerto) |
+| 1 | Protección contra eco + un solo `AVAudioEngine` | Rendimiento / fiabilidad | **Hecho — funciona en el iPhone (intento 2, 20/10/2026)** |
+| — | Extra: botón para limpiar la pantalla al terminar | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
 | 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | Pendiente |
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | Pendiente |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | Pendiente |
@@ -70,7 +71,7 @@ hace que iOS reconfigure la E/S de audio, y iOS **para el motor por su cuenta**
 (`AVAudioEngineConfigurationChange`). El código no escuchaba esa notificación, así que el
 motor se quedaba parado sin ningún error visible.
 
-### Intento 2 (20/10/2026) — pendiente de probar
+### Intento 2 (20/10/2026) — FUNCIONA (confirmado por el usuario)
 
 - `AudioEngineManager.voiceProcessingEnabled = false`: procesado de voz de Apple desactivado.
 - **Eco por software en su lugar:** si la salida es el altavoz del iPhone (sin auriculares),
@@ -120,6 +121,37 @@ Run.
   `buffer.format` en `enqueue`).
 - **Silencio total al reproducir:** revisar que `audio.start()` no lance.
 - **El micro sigue muriendo al hablar:** plan B de arriba (volver a dos motores).
+
+---
+
+## Extra: botón para limpiar la pantalla
+
+### Problema
+
+Al pulsar "Detener", la última frase en inglés, su traducción y el historial de 5 frases se
+quedaban en pantalla hasta la siguiente sesión.
+
+### Qué se ha hecho
+
+- `SessionViewModel.clearConversation()`: vacía transcript, traducción, historial en pantalla
+  y latencias. Solo con la sesión parada (si se llamara escuchando, vaciaría `exchanges` antes de
+  que se guarde la conversación al parar).
+- `SessionViewModel.hasConversationOnScreen`: si queda algo que limpiar.
+- `ContentView`: icono `eraser` en la cabecera, entre "EN → ES" y el reloj de conversaciones
+  guardadas. Solo aparece con la sesión parada y algo en pantalla; vibración ligera al limpiar.
+- **No pide confirmación** a propósito: no borra nada guardado. La conversación ya se guardó
+  entera en `ConversationStore` al pulsar "Detener" y sigue en "Conversaciones guardadas".
+  Si hay un aviso de error (p. ej. permiso de micrófono denegado), se mantiene: el botón limpia
+  la conversación, no el estado de error.
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos, no hace falta regenerar).
+
+1. Iniciar, hablar un par de frases, Detener → aparece el icono de la goma en la cabecera.
+2. Pulsarlo → las tarjetas quedan vacías, el icono desaparece y vibra.
+3. Abrir el reloj (conversaciones guardadas) → la conversación sigue ahí.
+4. Mientras escucha, el icono no debe aparecer.
 
 ---
 
