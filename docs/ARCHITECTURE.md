@@ -85,12 +85,26 @@ conectar/desconectar los auriculares a mitad de conversación.
 
 ## Interfaz
 
-`ContentView` sigue las guías de diseño de Apple (Human Interface Guidelines):
-la traducción en español es el contenido protagonista (texto grande, centrado), todo lo demás
-(transcripción en inglés, estado, historial, latencia) queda en segundo plano. Transiciones de
-estado con springs críticamente amortiguados (sin rebote — no son gestos con momentum, son
-respuesta de la app), botón de micrófono con feedback instantáneo al tacto y vibración háptica,
-latencia escondida en un desplegable (`DisclosureGroup`) en vez de ocupar pantalla siempre.
+`ContentView` implementa el mockup de diseño (`voice-translator-mobile-interface`,
+handoff recibido como `.dc.html`): dos tarjetas, inglés arriba (fondo sutil) y español abajo
+(fondo con la luminosidad OPUESTA al tema — claro sobre oscuro, oscuro sobre claro — para que la
+traducción destaque como contenido protagonista). Paleta exacta (claro/oscuro) y animaciones
+(anillos pulsantes dobles tras el botón, cursor parpadeante en la transcripción, puntos
+"escribiendo" mientras se espera traducción, botón "Copiar") en `Palette`/`PulsingRings`/
+`BlinkingCaret`/`TypingDots`, privados al final de `ContentView.swift`. El historial de hasta 5
+traducciones anteriores (`SessionViewModel.history`) se mantuvo — el mockup solo mostraba 1,
+decisión explícita del usuario de conservar las 5 ya validadas en vez de seguir el mockup al pie
+de la letra en ese punto.
+
+El icono del micrófono usa el SF Symbol `mic` en vez de copiar a mano el SVG del mockup (mismo
+glifo, nativo y accesible). El marco del iPhone, la isla dinámica, la barra de estado falsa y el
+indicador de inicio del mockup son maquetación de la herramienta de diseño, no de la app real —
+el dispositivo ya dibuja los suyos.
+
+Transiciones de estado con springs críticamente amortiguados (sin rebote — no son gestos con
+momentum, son respuesta de la app), botón de micrófono con feedback instantáneo al tacto y
+vibración háptica, latencia escondida en un desplegable (`DisclosureGroup`) en vez de ocupar
+pantalla siempre.
 
 **Cuidado si se añade otra animación continua** (tipo el anillo pulsante mientras escucha,
 `TimelineView`): tiene que crecer solo con `scaleEffect` sobre un `.frame()` fijo, nunca cambiar

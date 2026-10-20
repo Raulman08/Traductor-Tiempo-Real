@@ -1,42 +1,33 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 @preconcurrency import Translation
 
-/// Pantalla principal: la traducción es la protagonista (texto grande, centrado); todo lo
-/// demás (transcripción, estado, latencia) queda deliberadamente en segundo plano. Las
-/// transiciones de estado usan springs críticamente amortiguados (sin rebote: esto no es un
+/// Pantalla principal: dos tarjetas (inglés/español), con la de español en color invertido
+/// respecto al tema para que la traducción destaque. Paleta y animaciones (anillos del botón,
+/// cursor parpadeante, puntos de "traduciendo") replican el mockup de diseño
+/// (`voice-translator-mobile-interface`) — ver `Palette` más abajo para los valores exactos.
+/// Transiciones de estado con springs críticamente amortiguados (sin rebote: esto no es un
 /// gesto con momentum, es una respuesta de la app) — ver docs/DECISIONS.md si se toca el motivo.
 struct ContentView: View {
     @State private var viewModel = SessionViewModel()
     @State private var showLatencyDetail = false
+    @State private var justCopied = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: Palette { Palette.current(for: colorScheme) }
 
     var body: some View {
         ZStack {
-            backgroundGradient
+            palette.background.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                statusPill
-                    .padding(.top, 12)
-
-                Spacer(minLength: 24)
-
-                VStack(spacing: 16) {
-                    transcriptView
-                    translationView
-                    historyView
-                }
-                .padding(.horizontal, 28)
-
-                Spacer(minLength: 24)
-
-                micButton
-                    .padding(.bottom, 8)
-
-                latencyDisclosure
-                    .padding(.bottom, 16)
+                header
+                cardsArea
+                micArea
             }
-            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(TranslationSessionHost())
         .task {
@@ -51,34 +42,43 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Fondo
+    // MARK: - Cabecera
 
-    private var backgroundGradient: some View {
-        LinearGradient(
-            colors: [Color(.systemBackground), Color.accentColor.opacity(0.06)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea()
+    private var header: some View {
+        HStack {
+            statusChip
+            Spacer()
+            languageChip
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 18)
+        .padding(.bottom, 8)
     }
 
-    // MARK: - Estado
-
-    private var statusPill: some View {
-        HStack(spacing: 6) {
+    private var statusChip: some View {
+        HStack(spacing: 10) {
             Circle()
                 .fill(statusColor)
-                .frame(width: 8, height: 8)
+                .frame(width: 10, height: 10)
             Text(statusText)
-                .font(.subheadline.weight(.medium))
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(statusColor)
                 .contentTransition(.opacity)
         }
-        .foregroundStyle(statusColor)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(statusColor.opacity(0.25)))
-        .animation(.spring(response: 0.35, dampingFraction: 1.0), value: statusText)
+        .padding(.leading, 12)
+        .padding(.trailing, 14)
+        .padding(.vertical, 8)
+        .background(palette.chip, in: Capsule())
+        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: statusText)
+    }
+
+    private var languageChip: some View {
+        HStack(spacing: 8) {
+            Text("EN").font(.system(size: 13, weight: .semibold)).tracking(0.4)
+            Text("→").opacity(0.6)
+            Text("ES").font(.system(size: 13, weight: .semibold)).tracking(0.4)
+        }
+        .foregroundStyle(palette.muted)
     }
 
     private var statusText: String {
@@ -91,43 +91,138 @@ struct ContentView: View {
 
     private var statusColor: Color {
         switch viewModel.state {
-        case .idle: .secondary
-        case .listening: viewModel.isTranslating ? .orange : .green
+        case .idle: palette.muted
+        case .listening: viewModel.isTranslating ? .orange : Palette.accent
         case .error: .red
         }
     }
 
-    // MARK: - Contenido principal
+    // MARK: - Tarjetas
 
-    private var transcriptView: some View {
-        Text(viewModel.transcript.isEmpty ? " " : viewModel.transcript)
-            .font(.callout)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(.secondary)
-            .lineLimit(2)
-            .frame(minHeight: 36)
-            .contentTransition(.opacity)
-            .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.transcript)
+    private var cardsArea: some View {
+        VStack(spacing: 12) {
+            englishCard
+            spanishCard
+                .frame(maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(maxHeight: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
     }
 
-    private var translationView: some View {
-        Group {
-            if case .error(let message) = viewModel.state {
-                Text(message)
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(.red)
-            } else {
-                Text(viewModel.translation.isEmpty ? "Pulsa el micrófono para empezar" : viewModel.translation)
-                    .font(.system(size: 32, weight: .semibold, design: .rounded))
-                    .foregroundStyle(viewModel.translation.isEmpty ? .secondary : .primary)
+    private var englishCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("ENGLISH")
+                .font(.system(size: 12, weight: .semibold))
+                .tracking(1)
+                .foregroundStyle(palette.muted)
+            englishBody
+        }
+        .frame(minHeight: 150, maxWidth: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 22)
+        .background(palette.inCard, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.transcript)
+    }
+
+    @ViewBuilder
+    private var englishBody: some View {
+        if viewModel.transcript.isEmpty {
+            Text("Pulsa el micrófono para empezar a hablar.")
+                .font(.system(size: 19))
+                .foregroundStyle(palette.muted)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(viewModel.transcript)
+                    .font(.system(size: 19))
+                    .foregroundStyle(palette.inInk)
+                if viewModel.state == .listening {
+                    BlinkingCaret(color: Palette.accent)
+                }
             }
         }
-        .multilineTextAlignment(.center)
-        .minimumScaleFactor(0.6)
-        .contentTransition(.opacity)
+    }
+
+    private var spanishCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                HStack(spacing: 8) {
+                    Circle().fill(Palette.accent).frame(width: 6, height: 6)
+                    Text("ESPAÑOL")
+                        .font(.system(size: 12, weight: .semibold))
+                        .tracking(1)
+                        .foregroundStyle(palette.outMuted)
+                }
+                Spacer()
+                if showCopyButton {
+                    copyButton
+                }
+            }
+            translationBody
+            if !viewModel.history.isEmpty {
+                Divider().overlay(palette.outChip)
+                historyView
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 24)
+        .background(palette.outCard, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .shadow(color: palette.outShadow, radius: palette.outShadowRadius, y: palette.outShadowY)
         .animation(.spring(response: 0.35, dampingFraction: 1.0), value: viewModel.translation)
         .animation(.spring(response: 0.35, dampingFraction: 1.0), value: viewModel.state)
-        .frame(minHeight: 120)
+    }
+
+    private var showCopyButton: Bool {
+        guard case .error = viewModel.state else {
+            return !viewModel.translation.isEmpty
+        }
+        return false
+    }
+
+    private var copyButton: some View {
+        Button {
+            UIPasteboard.general.string = viewModel.translation
+            justCopied = true
+            Task {
+                try? await Task.sleep(for: .milliseconds(1400))
+                justCopied = false
+            }
+        } label: {
+            Text(justCopied ? "Copiado" : "Copiar")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(palette.outInk)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(palette.outChip, in: Capsule())
+        }
+        .buttonStyle(PressableButtonStyle())
+        .contentTransition(.opacity)
+        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: justCopied)
+    }
+
+    @ViewBuilder
+    private var translationBody: some View {
+        if case .error(let message) = viewModel.state {
+            Text(message)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.red)
+        } else if viewModel.translation.isEmpty && !viewModel.isTranslating {
+            Text("La traducción aparecerá aquí.")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(palette.outMuted)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                if !viewModel.translation.isEmpty {
+                    Text(viewModel.translation)
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(palette.outInk)
+                }
+                if viewModel.isTranslating {
+                    TypingDots(color: Palette.accent)
+                }
+            }
+        }
     }
 
     /// Traducciones anteriores de esta sesión, de más a menos reciente — deliberadamente en
@@ -135,13 +230,12 @@ struct ContentView: View {
     /// `.frame()` cambiando en bucle; esta vista no cambia de tamaño sola, solo cuando entra un
     /// elemento nuevo en `history`, así que un fundido simple es seguro).
     private var historyView: some View {
-        VStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(viewModel.history.enumerated()), id: \.offset) { index, text in
                 Text(text)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(palette.outMuted)
                     .opacity(1 - (Double(index) * 0.22))
-                    .multilineTextAlignment(.center)
                     .lineLimit(1)
             }
         }
@@ -150,63 +244,81 @@ struct ContentView: View {
 
     // MARK: - Botón de micrófono
 
-    private var micButton: some View {
-        // El anillo pulsante (`TimelineView`, se redibuja sin parar mientras escucha) va fuera
-        // del botón a propósito: si comparte el mismo `.animation(value:)` que el botón, SwiftUI
-        // intenta animar ese redibujado continuo y el botón entero parece "rebotar" en bucle.
-        ZStack {
-            if viewModel.state == .listening && !reduceMotion {
-                pulsingRing
+    private var micArea: some View {
+        VStack(spacing: 14) {
+            ZStack {
+                if viewModel.state == .listening && !reduceMotion {
+                    PulsingRings(color: Palette.accent, diameter: 88, duration: 2, maxScale: 1.9)
+                }
+                micButton
             }
-            Button(action: viewModel.toggle) {
-                ZStack {
-                    Circle()
-                        .fill(micButtonColor.gradient)
-                        .frame(width: 84, height: 84)
-                        .shadow(color: micButtonColor.opacity(0.4), radius: 12, y: 4)
-                    Image(systemName: micButtonSymbol)
-                        .font(.system(size: 30, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .contentTransition(.symbolEffect(.replace))
+            .frame(width: 88, height: 88)
+
+            Text(micLabel)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(micLabelColor)
+                .contentTransition(.opacity)
+                .animation(.spring(response: 0.3, dampingFraction: 1.0), value: micLabel)
+
+            latencyDisclosure
+        }
+        .padding(.top, 34)
+        .padding(.bottom, 24)
+    }
+
+    private var micButton: some View {
+        Button(action: viewModel.toggle) {
+            ZStack {
+                Circle()
+                    .fill(micButtonBackground)
+                    .frame(width: 88, height: 88)
+                    .shadow(color: micGlowColor, radius: micGlowRadius, y: micGlowY)
+                if viewModel.state == .listening {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(micButtonInk)
+                        .frame(width: 26, height: 26)
+                } else {
+                    // SF Symbol en vez de copiar el SVG a mano del mockup: Apple ya envía este
+                    // mismo glifo (cápsula + arco) de forma nativa y accesible.
+                    Image(systemName: "mic")
+                        .font(.system(size: 26, weight: .medium))
+                        .foregroundStyle(micButtonInk)
                 }
             }
-            .buttonStyle(PressableButtonStyle())
-            .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.state)
-            .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.state)
-            .accessibilityLabel(viewModel.state == .listening ? "Detener" : "Iniciar traducción")
-            .accessibilityHint(
-                viewModel.state == .listening
-                    ? "Detiene la escucha y la traducción"
-                    : "Empieza a escuchar y traducir en voz alta"
-            )
         }
+        .buttonStyle(PressableButtonStyle())
+        .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.state)
+        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.state)
+        .accessibilityLabel(viewModel.state == .listening ? "Detener" : "Iniciar traducción")
+        .accessibilityHint(
+            viewModel.state == .listening
+                ? "Detiene la escucha y la traducción"
+                : "Empieza a escuchar y traducir en voz alta"
+        )
     }
 
-    private var pulsingRing: some View {
-        // Tamaño de layout FIJO (84x84, igual que el botón) y el crecimiento solo con
-        // `scaleEffect`, que es puramente visual y no afecta al layout. Cambiar el `.frame` en
-        // cada fotograma (como se hacía antes) hace que el `ZStack` se reajuste al hijo más
-        // grande sin parar, y toda la pantalla alrededor "rebota" para compensar.
-        TimelineView(.animation) { context in
-            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
-            Circle()
-                .stroke(Color.red.opacity(0.35 * (1 - phase)), lineWidth: 3)
-                .frame(width: 84, height: 84)
-                .scaleEffect(1 + phase * 0.55)
-        }
+    private var micLabel: String {
+        viewModel.state == .listening ? "Detener" : "Iniciar"
     }
 
-    private var micButtonColor: Color {
-        switch viewModel.state {
-        case .idle: .accentColor
-        case .listening: .red
-        case .error: .accentColor
-        }
+    private var micLabelColor: Color {
+        viewModel.state == .listening ? Palette.accent : palette.ink
     }
 
-    private var micButtonSymbol: String {
-        viewModel.state == .listening ? "stop.fill" : "mic.fill"
+    private var micButtonBackground: Color {
+        viewModel.state == .listening ? Palette.accent : palette.idleButton
     }
+
+    private var micButtonInk: Color {
+        viewModel.state == .listening ? Color(hex: 0x06210f) : palette.idleButtonInk
+    }
+
+    private var micGlowColor: Color {
+        viewModel.state == .listening ? Palette.accent.opacity(0.45) : .black.opacity(0.25)
+    }
+
+    private var micGlowRadius: CGFloat { viewModel.state == .listening ? 18 : 12 }
+    private var micGlowY: CGFloat { viewModel.state == .listening ? 6 : 5 }
 
     // MARK: - Latencia (info de depuración, oculta por defecto)
 
@@ -220,22 +332,174 @@ struct ContentView: View {
                         Text(latencyText(for: stage))
                     }
                     .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.muted)
                 }
             }
             .padding(.top, 8)
         } label: {
             Text("Detalles técnicos")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.muted)
         }
-        .padding(.horizontal, 4)
-        .tint(.secondary)
+        .padding(.horizontal, 20)
+        .tint(palette.muted)
     }
 
     private func latencyText(for stage: PipelineStage) -> String {
         guard let duration = viewModel.latency.lastDurations[stage] else { return "—" }
         return duration.formatted()
+    }
+}
+
+/// Paleta exacta del mockup de diseño (`voice-translator-mobile-interface`): la tarjeta
+/// de español usa SIEMPRE la luminosidad opuesta a la del resto de la pantalla (clara sobre
+/// fondo oscuro, oscura sobre fondo claro) para que la traducción destaque como contenido
+/// protagonista — no es un accidente de diseño, hay que preservarlo si se retoca cualquier color.
+private struct Palette {
+    let background: Color
+    let ink: Color
+    let muted: Color
+    let chip: Color
+    let inCard: Color
+    let inInk: Color
+    let outCard: Color
+    let outInk: Color
+    let outMuted: Color
+    let outChip: Color
+    let outShadow: Color
+    let outShadowRadius: CGFloat
+    let outShadowY: CGFloat
+    let idleButton: Color
+    let idleButtonInk: Color
+
+    static let accent = Color(hex: 0x34d17a)
+
+    static func current(for scheme: ColorScheme) -> Palette {
+        scheme == .light ? .light : .dark
+    }
+
+    static let dark = Palette(
+        background: Color(hex: 0x0e0f10),
+        ink: Color(hex: 0xf3f4f1),
+        muted: Color(hex: 0x7d817c),
+        chip: Color(hex: 0x1a1c1d),
+        inCard: Color(hex: 0x18191b),
+        inInk: Color(hex: 0xe6e8e4),
+        outCard: Color(hex: 0xf3f4f0),
+        outInk: Color(hex: 0x0e0f10),
+        outMuted: Color(hex: 0x6f746e),
+        outChip: Color(hex: 0xe2e4df),
+        outShadow: .clear,
+        outShadowRadius: 0,
+        outShadowY: 0,
+        idleButton: Color(hex: 0xf3f4f1),
+        idleButtonInk: Color(hex: 0x0e0f10)
+    )
+
+    static let light = Palette(
+        background: Color(hex: 0xfafaf8),
+        ink: Color(hex: 0x121313),
+        muted: Color(hex: 0x8a8d88),
+        chip: Color(hex: 0xefefec),
+        inCard: Color(hex: 0xf0f1ed),
+        inInk: Color(hex: 0x262826),
+        outCard: Color(hex: 0x141515),
+        outInk: Color(hex: 0xf6f7f4),
+        outMuted: Color(hex: 0x8f948d),
+        outChip: Color(hex: 0x262828),
+        outShadow: .black.opacity(0.18),
+        outShadowRadius: 30,
+        outShadowY: 12,
+        idleButton: Color(hex: 0x141515),
+        idleButtonInk: Color(hex: 0xfafaf8)
+    )
+}
+
+private extension Color {
+    init(hex: UInt32) {
+        self.init(
+            red: Double((hex >> 16) & 0xff) / 255,
+            green: Double((hex >> 8) & 0xff) / 255,
+            blue: Double(hex & 0xff) / 255
+        )
+    }
+}
+
+/// Dos círculos rellenos que crecen desde el tamaño del botón hasta `maxScale` mientras se
+/// desvanecen, desfasados entre sí — igual que el mockup (`@keyframes vt-ring`). Marco fijo
+/// (`diameter`) y solo `scaleEffect`/`opacity` cambian por fotograma: cambiar el `.frame()` en
+/// cada tick hace que el contenedor se reajuste sin parar y la pantalla alrededor "rebote" — ver
+/// PROJECT_STATUS.md §3.
+private struct PulsingRings: View {
+    let color: Color
+    let diameter: CGFloat
+    let duration: Double
+    let maxScale: CGFloat
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            ZStack {
+                ForEach(0..<2, id: \.self) { index in
+                    let phase = phase(at: context.date, index: index)
+                    Circle()
+                        .fill(color)
+                        .frame(width: diameter, height: diameter)
+                        .scaleEffect(1 + phase * (maxScale - 1))
+                        .opacity(0.55 * (1 - phase))
+                }
+            }
+        }
+    }
+
+    private func phase(at date: Date, index: Int) -> Double {
+        let offset = duration / 2 * Double(index)
+        let t = (date.timeIntervalSinceReferenceDate + offset) / duration
+        return t - t.rounded(.down)
+    }
+}
+
+/// Cursor parpadeante tras la transcripción en vivo (`@keyframes vt-blink` del mockup).
+private struct BlinkingCaret: View {
+    let color: Color
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            Rectangle()
+                .fill(color)
+                .frame(width: 2, height: 18)
+                .opacity(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) < 0.5 ? 1 : 0)
+        }
+    }
+}
+
+/// Los tres puntos "escribiendo" mientras se espera la traducción de la frase ya capturada
+/// (`@keyframes vt-type` del mockup): suben y se iluminan en cascada, con marco fijo por punto.
+private struct TypingDots: View {
+    let color: Color
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { index in
+                    let phase = bouncePhase(at: context.date, index: index)
+                    Circle()
+                        .fill(color)
+                        .frame(width: 8, height: 8)
+                        .opacity(0.25 + 0.75 * phase)
+                        .offset(y: -3 * phase)
+                }
+            }
+        }
+    }
+
+    private func bouncePhase(at date: Date, index: Int) -> Double {
+        let period = 1.2
+        let delay = Double(index) * 0.15
+        let raw = (date.timeIntervalSinceReferenceDate - delay) / period
+        let t = raw - raw.rounded(.down)
+        if t < 0.4 { return t / 0.4 }
+        if t < 0.8 { return 1 - (t - 0.4) / 0.4 }
+        return 0
     }
 }
 
