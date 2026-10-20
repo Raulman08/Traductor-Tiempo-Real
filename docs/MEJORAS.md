@@ -79,6 +79,10 @@ Run.
 
 ### Si no funciona
 
+- **"Build input files cannot be found: …/AudioCaptureManager.swift" (o `AudioPlaybackManager`)**
+  (visto el 20/10/2026): el `.xcodeproj` es anterior al `git pull` y sigue apuntando a los
+  archivos borrados. Cerrar Xcode, `cd TranslatorApp && rm -rf TranslatorApp.xcodeproj &&
+  xcodegen generate`, reabrir y Run. Pasa siempre que se añaden o quitan archivos `.swift`.
 - **Sigue habiendo eco por el altavoz:** añadir una red de seguridad por software: descartar lo
   que llegue al reconocedor mientras el reproductor está sonando y la salida es el altavoz.
 - **Se oye cortado o con clics:** el formato de la voz no es 22.050 Hz mono y la conversión por
