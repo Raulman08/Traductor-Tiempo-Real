@@ -10,13 +10,24 @@ import UIKit
 /// Transiciones de estado con springs críticamente amortiguados (sin rebote: esto no es un
 /// gesto con momentum, es una respuesta de la app) — ver docs/DECISIONS.md si se toca el motivo.
 struct ContentView: View {
-    @State private var viewModel = SessionViewModel()
+    @State private var conversationStore: ConversationStore
+    @State private var viewModel: SessionViewModel
     @State private var showLatencyDetail = false
     @State private var justCopied = false
+    @State private var showSavedConversations = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
     private var palette: Palette { Palette.current(for: colorScheme) }
+
+    init() {
+        // `viewModel` necesita el mismo `conversationStore` para poder guardar la sesión al
+        // parar — se construyen juntos aquí en vez de dar un valor por defecto a `viewModel`,
+        // que no podría capturar una instancia que todavía no existe.
+        let store = ConversationStore()
+        _conversationStore = State(initialValue: store)
+        _viewModel = State(initialValue: SessionViewModel(conversationStore: store))
+    }
 
     var body: some View {
         ZStack {
@@ -40,6 +51,9 @@ struct ContentView: View {
                 viewModel.reportMicrophonePermissionDenied()
             }
         }
+        .sheet(isPresented: $showSavedConversations) {
+            SavedConversationsView(store: conversationStore)
+        }
     }
 
     // MARK: - Cabecera
@@ -48,11 +62,25 @@ struct ContentView: View {
         HStack {
             statusChip
             Spacer()
-            languageChip
+            HStack(spacing: 14) {
+                languageChip
+                savedConversationsButton
+            }
         }
         .padding(.horizontal, 24)
         .padding(.top, 18)
         .padding(.bottom, 8)
+    }
+
+    private var savedConversationsButton: some View {
+        Button {
+            showSavedConversations = true
+        } label: {
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.muted)
+        }
+        .accessibilityLabel("Conversaciones guardadas")
     }
 
     private var statusChip: some View {
@@ -99,13 +127,20 @@ struct ContentView: View {
 
     // MARK: - Tarjetas
 
+    // `ScrollView` en vez de un `VStack` con `.frame(maxHeight: .infinity)`: con contenido
+    // largo (transcripción larga, varias frases en el historial) ya no hay forma de que el
+    // contenido empuje la cabecera o el botón de micro fuera de la pantalla — lo que no cabe se
+    // desplaza, nunca desborda. Antes el "flex:1" del mockup se traducía a un frame que podía
+    // acabar pidiendo más alto de lo que había disponible de verdad.
     private var cardsArea: some View {
-        VStack(spacing: 12) {
-            englishCard
-            spanishCard
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 12) {
+                englishCard
+                spanishCard
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
         .frame(maxHeight: .infinity)
     }
 
@@ -162,16 +197,18 @@ struct ContentView: View {
                 }
             }
             translationBody
-            if !viewModel.history.isEmpty {
+            if !viewModel.previousExchanges.isEmpty {
                 Divider().overlay(palette.outChip)
                 historyView
             }
         }
-        // Mismo motivo que en `englishCard`: padding antes del frame, para que el `maxHeight:
-        // .infinity` no desborde lo que `cardsArea` le dio realmente.
+        // Sin `maxHeight: .infinity` aquí: dentro de un `ScrollView` no hay una altura fija que
+        // "rellenar" — la tarjeta debe medir lo que pida su contenido (incluido el historial
+        // completo) y dejar que sea el `ScrollView` quien se desplace, no esta tarjeta quien se
+        // estire sin límite.
         .padding(.horizontal, 24)
         .padding(.vertical, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(palette.outCard, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .shadow(color: palette.outShadow, radius: palette.outShadowRadius, y: palette.outShadowY)
         .animation(.spring(response: 0.35, dampingFraction: 1.0), value: viewModel.translation)
@@ -230,21 +267,21 @@ struct ContentView: View {
         }
     }
 
-    /// Traducciones anteriores de esta sesión, de más a menos reciente — deliberadamente en
-    /// texto pequeño y sin animación de layout (ya tuvimos un bug de interfaz "rebotando" por un
-    /// `.frame()` cambiando en bucle; esta vista no cambia de tamaño sola, solo cuando entra un
-    /// elemento nuevo en `history`, así que un fundido simple es seguro).
+    /// Traducciones anteriores de esta sesión, de más a menos reciente, sin límite de líneas —
+    /// la tarjeta ahora vive dentro de un `ScrollView`, así que una frase larga simplemente
+    /// ocupa más alto en vez de truncarse; para volver a verla entera basta con bajar. El
+    /// desvanecido por antigüedad es sutil a propósito (antes era casi ilegible a partir de la
+    /// 3ª entrada) para que las frases más atrás se puedan seguir leyendo.
     private var historyView: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(viewModel.history.enumerated()), id: \.offset) { index, text in
-                Text(text)
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(viewModel.previousExchanges.enumerated()), id: \.element.id) { index, exchange in
+                Text(exchange.spanish)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(palette.outMuted)
-                    .opacity(1 - (Double(index) * 0.22))
-                    .lineLimit(1)
+                    .opacity(1 - (Double(index) * 0.08))
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.history)
+        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.previousExchanges)
     }
 
     // MARK: - Botón de micrófono

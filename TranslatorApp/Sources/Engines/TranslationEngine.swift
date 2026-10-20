@@ -33,7 +33,10 @@ protocol TranslationEngine: AnyObject {
 enum TranslationEngineEvent {
     case partialTranscript(String)
     case finalTranscript(String)
-    case translatedText(String)
+    /// `source`: la frase en inglés que se tradujo. Va emparejada aquí, no reconstruida luego a
+    /// partir del transcript en vivo — para cuando llega la traducción, el reconocimiento ya
+    /// puede ir por la frase siguiente.
+    case translatedText(source: String, target: String)
     case synthesizedAudio(AVAudioPCMBuffer)
     case stageLatency(PipelineStage, Duration)
     case failure(TranslationEngineError)

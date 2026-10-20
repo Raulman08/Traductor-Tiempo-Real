@@ -1,0 +1,81 @@
+import Foundation
+import Observation
+
+/// Una sesión completa (de "Iniciar" a "Detener") guardada para poder repasarla más tarde.
+struct SavedConversation: Identifiable, Codable, Hashable {
+    let id: UUID
+    var name: String
+    let createdAt: Date
+    let exchanges: [ConversationExchange]
+
+    init(name: String, createdAt: Date, exchanges: [ConversationExchange]) {
+        self.id = UUID()
+        self.name = name
+        self.createdAt = createdAt
+        self.exchanges = exchanges
+    }
+}
+
+/// Persiste las conversaciones guardadas en un JSON en `Documents` — no hace falta SwiftData ni
+/// un servidor para una lista que el usuario gestiona a mano (ver/renombrar/borrar); cero
+/// dependencias de pago, como el resto del proyecto.
+@MainActor
+@Observable
+final class ConversationStore {
+    private(set) var conversations: [SavedConversation] = []
+    private let fileURL: URL
+
+    init() {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        fileURL = documents.appendingPathComponent("conversations.json")
+        load()
+    }
+
+    /// Llamado desde `SessionViewModel.stopSession()` con todo lo dicho en la sesión que acaba
+    /// de terminar. Las sesiones sin ninguna frase (iniciar y parar sin hablar) no generan una
+    /// conversación guardada vacía.
+    func save(_ exchanges: [ConversationExchange]) {
+        guard !exchanges.isEmpty else { return }
+        let conversation = SavedConversation(
+            name: Self.defaultName(for: .now),
+            createdAt: .now,
+            exchanges: exchanges
+        )
+        conversations.insert(conversation, at: 0)
+        persist()
+    }
+
+    func rename(_ id: UUID, to newName: String) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[index].name = trimmed
+        persist()
+    }
+
+    func delete(_ id: UUID) {
+        conversations.removeAll { $0.id == id }
+        persist()
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: fileURL) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        conversations = (try? decoder.decode([SavedConversation].self, from: data)) ?? []
+    }
+
+    private func persist() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(conversations) else { return }
+        try? data.write(to: fileURL, options: .atomic)
+    }
+
+    private static func defaultName(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.locale = Locale(identifier: "es_ES")
+        return formatter.string(from: date)
+    }
+}

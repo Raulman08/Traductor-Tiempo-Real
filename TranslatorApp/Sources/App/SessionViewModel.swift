@@ -12,12 +12,19 @@ final class SessionViewModel {
     private(set) var translation: String = ""
     private(set) var lastError: String?
     private(set) var isTranslating = false
-    /// Traducciones anteriores de esta sesión, más reciente primero. `translation` sigue siendo
-    /// la actual/protagonista; esto es solo para repasar lo dicho antes, acotado a las últimas
-    /// `maxHistory` para no crecer sin límite en una conversación larga.
-    private(set) var history: [String] = []
-    private static let maxHistory = 5
+    /// Todas las frases de la sesión actual, en orden — sin límite, es lo que se guarda entero
+    /// en `ConversationStore` al parar. `translation` sigue siendo la frase actual/protagonista;
+    /// la última entrada aquí coincide con ella.
+    private(set) var exchanges: [ConversationExchange] = []
+    private static let maxHistoryDisplay = 5
     let latency = LatencyRecorder()
+
+    /// Lo ya dicho ANTES de la frase actual, más reciente primero, acotado a
+    /// `maxHistoryDisplay` para no crecer sin límite en pantalla — a diferencia de `exchanges`,
+    /// que guarda la conversación completa para el historial guardado.
+    var previousExchanges: [ConversationExchange] {
+        Array(exchanges.dropLast().suffix(Self.maxHistoryDisplay).reversed())
+    }
 
     // Motor, captura y reproducción se crean de cero en cada `startSession()` (no se reutilizan
     // entre sesiones): tanto `SFSpeechRecognizer` como `AVAudioEngine` se han mostrado poco
@@ -26,6 +33,7 @@ final class SessionViewModel {
     // a reactivarse de verdad. Recrearlos todos de cero es la misma solución que ya funcionó
     // para `SFSpeechRecognizer`, aplicada de forma consistente al resto de la pila.
     private let makeEngine: @MainActor () -> any TranslationEngine
+    private let conversationStore: ConversationStore
     private var engine: (any TranslationEngine)?
     private var capture: AudioCaptureManager?
     private var playback: AudioPlaybackManager?
@@ -34,7 +42,11 @@ final class SessionViewModel {
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
 
-    init(makeEngine: @escaping @MainActor () -> any TranslationEngine = EngineConfiguration.makeCurrentEngine) {
+    init(
+        conversationStore: ConversationStore,
+        makeEngine: @escaping @MainActor () -> any TranslationEngine = EngineConfiguration.makeCurrentEngine
+    ) {
+        self.conversationStore = conversationStore
         self.makeEngine = makeEngine
     }
 
@@ -61,7 +73,7 @@ final class SessionViewModel {
         translation = ""
         lastError = nil
         isTranslating = false
-        history = []
+        exchanges = []
         latency.reset()
         playbackStarted = false
         beginPipeline()
@@ -185,14 +197,9 @@ final class SessionViewModel {
         switch event {
         case .partialTranscript(let text), .finalTranscript(let text):
             transcript = text
-        case .translatedText(let text):
-            if !translation.isEmpty {
-                history.insert(translation, at: 0)
-                if history.count > Self.maxHistory {
-                    history.removeLast()
-                }
-            }
-            translation = text
+        case .translatedText(let source, let target):
+            translation = target
+            exchanges.append(ConversationExchange(english: source, spanish: target))
             lastError = nil
             isTranslating = false
         case .synthesizedAudio(let buffer):
@@ -217,6 +224,7 @@ final class SessionViewModel {
     }
 
     private func stopSession() {
+        conversationStore.save(exchanges)
         stopObservingAudioSessionNotifications()
         eventsTask?.cancel()
         eventsTask = nil

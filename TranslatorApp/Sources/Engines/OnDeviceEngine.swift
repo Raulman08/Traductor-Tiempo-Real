@@ -167,7 +167,7 @@ final class OnDeviceEngine: TranslationEngine {
                 let translateStart = ContinuousClock.now
                 let translated = try await TranslationBridge.shared.translate(text)
                 continuation.yield(.stageLatency(.translation, translateStart.duration(to: .now)))
-                continuation.yield(.translatedText(translated))
+                continuation.yield(.translatedText(source: text, target: translated))
                 synthesize(translated)
             } catch {
                 continuation.yield(.failure(.translationFailed(error.localizedDescription)))
