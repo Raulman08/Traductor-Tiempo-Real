@@ -29,7 +29,22 @@ struct ContentView: View {
         _viewModel = State(initialValue: SessionViewModel(conversationStore: store))
     }
 
+    // DIAGNÓSTICO TEMPORAL — ver docs/ARCHITECTURE.md §Diagnóstico del hueco negro. Con esto en
+    // `true`, `body` ignora toda la pantalla real y pinta solo un rectángulo rojo a pantalla
+    // completa. Si el hueco negro arriba/abajo sigue apareciendo incluso así, confirma que el
+    // problema NO está en este archivo (ni en ningún `.frame`/`ScrollView`/`safeAreaInset` de
+    // aquí) sino en algo de más bajo nivel (Info.plist, launch screen, configuración de
+    // XcodeGen). Volver a `false` (y borrar este bloque) en cuanto se tenga el diagnóstico.
+    private let diagnosticMode = true
+
     var body: some View {
+        if diagnosticMode {
+            return AnyView(Color.red.ignoresSafeArea())
+        }
+        return AnyView(realBody)
+    }
+
+    private var realBody: some View {
         ZStack {
             palette.background.ignoresSafeArea()
 

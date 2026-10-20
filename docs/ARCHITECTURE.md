@@ -119,6 +119,22 @@ directamente el tamaño completo del `ZStack`, sin pasar por ningún reparto de 
 Con esto, lo que no cabe se desplaza — nunca desborda — y el header/botón de micro quedan
 siempre fijos y visibles.
 
+### Diagnóstico del hueco negro (en curso)
+
+Pese a lo anterior, en dispositivo real (confirmado con build limpio, no binario viejo) sigue
+apareciendo una franja NEGRA DE VERDAD (no el fondo oscuro de la app) arriba y abajo de todo el
+contenido — mismo tamaño y posición en cada intento, sin moverse ni con el `ScrollView` ni con
+`.safeAreaInset` ni forzando `.frame(maxWidth:/maxHeight: .infinity)` explícito. Que un frame
+"a prueba de bombas" no cambie nada apunta a que el problema no está dentro de `ContentView` —
+candidato principal: la app corriendo en modo de compatibilidad por falta de un launch screen
+válido reconocido (letterboxing a un tamaño de iPhone antiguo), aunque `Info.plist` ya declara
+`UILaunchScreen` como diccionario vacío (la forma documentada de evitarlo).
+
+`ContentView.body` tiene un flag `diagnosticMode` (temporal, quitar en cuanto se resuelva esto)
+que sustituye toda la pantalla por `Color.red.ignoresSafeArea()` sin tarjetas ni ScrollView ni
+nada: si el hueco negro sigue apareciendo incluso así, confirma que es un problema de
+configuración del proyecto (Info.plist/XcodeGen/launch screen), no de este archivo.
+
 **Conversaciones guardadas.** Cada sesión completa (inglés+español por frase, sin el límite de 5
 del historial en pantalla) se guarda sola en `ConversationStore` al pulsar "Detener"
 (`SessionViewModel.stopSession()`), como JSON en `Documents` — sin SwiftData ni servidor, acorde
