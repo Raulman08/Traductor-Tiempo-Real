@@ -35,6 +35,7 @@ flowchart LR
 | `OnDeviceEngine` | Implementación con frameworks de Apple, 100% en el iPhone | Sí (es una implementación) |
 | `HomeServerEngine` | Implementación que delega en el servidor de casa vía Tailscale | Sí (es una implementación) |
 | `EngineConfiguration` | El único punto donde se elige qué motor se instancia | — |
+| `TranslationBridge` | Puente `AsyncStream` + `CheckedContinuation` entre `OnDeviceEngine` (imperativo) y la `TranslationSession` de SwiftUI | No (lo usa `OnDeviceEngine`; `HomeServerEngine` no lo necesita) |
 | `LatencyRecorder` | Guarda la duración de cada `PipelineStage` de la última sesión | No |
 | `SessionViewModel` / `ContentView` | Orquesta capture + engine + playback + UI | No |
 
@@ -55,4 +56,21 @@ elegido en `EngineConfiguration`.
 `UIBackgroundModes = ["audio"]` en `Info.plist` permite seguir reproduciendo el audio traducido
 con la pantalla bloqueada. Para que la captura también siga activa en segundo plano, la sesión
 de `AVAudioSession` debe permanecer activa (`AudioSessionConfigurator.activate()`) mientras dura
-la conversación.
+la conversación. Al parar la sesión, `AudioSessionConfigurator.deactivate()` libera el
+micrófono/altavoz para otras apps — la sesión de audio solo está activa mientras se está
+escuchando, no de forma continua entre usos de la app.
+
+## Interfaz
+
+`ContentView` sigue las guías de diseño de Apple (Human Interface Guidelines):
+la traducción en español es el contenido protagonista (texto grande, centrado), todo lo demás
+(transcripción en inglés, estado, historial, latencia) queda en segundo plano. Transiciones de
+estado con springs críticamente amortiguados (sin rebote — no son gestos con momentum, son
+respuesta de la app), botón de micrófono con feedback instantáneo al tacto y vibración háptica,
+latencia escondida en un desplegable (`DisclosureGroup`) en vez de ocupar pantalla siempre.
+
+**Cuidado si se añade otra animación continua** (tipo el anillo pulsante mientras escucha,
+`TimelineView`): tiene que crecer solo con `scaleEffect` sobre un `.frame()` fijo, nunca cambiar
+el `.frame()` en cada fotograma — si lo hace, el contenedor (`ZStack`/`VStack`) se reajusta al
+hijo más grande sin parar y toda la pantalla alrededor "rebota" en bucle. Ya pasó una vez — ver
+`PROJECT_STATUS.md` §3.
