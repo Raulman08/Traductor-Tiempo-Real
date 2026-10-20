@@ -119,21 +119,16 @@ directamente el tamaño completo del `ZStack`, sin pasar por ningún reparto de 
 Con esto, lo que no cabe se desplaza — nunca desborda — y el header/botón de micro quedan
 siempre fijos y visibles.
 
-### Diagnóstico del hueco negro (en curso)
+### El "hueco negro" nunca fue un bug de layout
 
-Pese a lo anterior, en dispositivo real (confirmado con build limpio, no binario viejo) sigue
-apareciendo una franja NEGRA DE VERDAD (no el fondo oscuro de la app) arriba y abajo de todo el
-contenido — mismo tamaño y posición en cada intento, sin moverse ni con el `ScrollView` ni con
-`.safeAreaInset` ni forzando `.frame(maxWidth:/maxHeight: .infinity)` explícito. Que un frame
-"a prueba de bombas" no cambie nada apunta a que el problema no está dentro de `ContentView` —
-candidato principal: la app corriendo en modo de compatibilidad por falta de un launch screen
-válido reconocido (letterboxing a un tamaño de iPhone antiguo), aunque `Info.plist` ya declara
-`UILaunchScreen` como diccionario vacío (la forma documentada de evitarlo).
-
-`ContentView.body` tiene un flag `diagnosticMode` (temporal, quitar en cuanto se resuelva esto)
-que sustituye toda la pantalla por `Color.red.ignoresSafeArea()` sin tarjetas ni ScrollView ni
-nada: si el hueco negro sigue apareciendo incluso así, confirma que es un problema de
-configuración del proyecto (Info.plist/XcodeGen/launch screen), no de este archivo.
+Tras varias rondas de capturas (todas mostrando el mismo hueco negro arriba/abajo, inmune a
+cuatro arreglos de layout distintos), la prueba definitiva fue sustituir `body` por un simple
+`Color.red.ignoresSafeArea()` sin tarjetas ni nada — y el hueco seguía ahí. Pero el rectángulo
+rojo salió con **esquinas redondeadas** y una segunda barra de estado fantasma debajo: la firma
+inconfundible del **selector de apps multitarea de iOS** (doble clic / deslizar y mantener),
+donde cada app se ve como una tarjeta con esquinas redondeadas sobre el fondo del sistema — no
+la app abierta en primer plano. Las capturas se habían tomado todas desde ahí, no desde la app
+en uso real. `diagnosticMode` se quitó de `ContentView.swift` tras confirmarlo.
 
 **Conversaciones guardadas.** Cada sesión completa (inglés+español por frase, sin el límite de 5
 del historial en pantalla) se guarda sola en `ConversationStore` al pulsar "Detener"
