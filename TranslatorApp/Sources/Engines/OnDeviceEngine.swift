@@ -145,6 +145,9 @@ final class OnDeviceEngine: TranslationEngine {
         let text = pendingText.trimmingCharacters(in: .whitespacesAndNewlines)
         pendingText = ""
         let now = ContinuousClock.now
+        // Última palabra reconocida = cuando la persona terminó de hablar. Es el punto de partida
+        // del retraso percibido, que se cierra cuando la traducción empieza a sonar.
+        let phraseEndedAt = lastUpdateTime
         if let segmentStart {
             // "Capture": cuánto duró la frase hablada. "speechRecognition": la pausa de
             // silencio que se esperó antes de decidir que la frase había terminado (el
@@ -168,7 +171,7 @@ final class OnDeviceEngine: TranslationEngine {
                 let translated = try await TranslationBridge.shared.translate(text)
                 continuation.yield(.stageLatency(.translation, translateStart.duration(to: .now)))
                 continuation.yield(.translatedText(source: text, target: translated))
-                synthesize(translated)
+                synthesize(translated, phraseEndedAt: phraseEndedAt)
             } catch {
                 continuation.yield(.failure(.translationFailed(error.localizedDescription)))
             }
@@ -180,7 +183,7 @@ final class OnDeviceEngine: TranslationEngine {
     /// `nonisolated` para que el cierre que recibe cada buffer no se infiera aislado al main
     /// actor (la misma lección que `requestAuthorization()`): ese cierre lo invoca
     /// `AVSpeechSynthesizer` desde un hilo interno propio, no desde el main actor.
-    nonisolated private func synthesize(_ text: String) {
+    nonisolated private func synthesize(_ text: String, phraseEndedAt: ContinuousClock.Instant) {
         guard !text.isEmpty else { return }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = Self.bestSpanishVoice
@@ -189,11 +192,12 @@ final class OnDeviceEngine: TranslationEngine {
         var reportedFirstBuffer = false
         synthesizer.write(utterance) { buffer in
             guard let pcmBuffer = buffer as? AVAudioPCMBuffer, pcmBuffer.frameLength > 0 else { return }
-            if !reportedFirstBuffer {
+            let isFirstBuffer = !reportedFirstBuffer
+            if isFirstBuffer {
                 reportedFirstBuffer = true
                 continuation.yield(.stageLatency(.speechSynthesis, synthesisStart.duration(to: .now)))
             }
-            continuation.yield(.synthesizedAudio(pcmBuffer))
+            continuation.yield(.synthesizedAudio(pcmBuffer, phraseEndedAt: isFirstBuffer ? phraseEndedAt : nil))
         }
     }
 

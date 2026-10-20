@@ -14,7 +14,7 @@ hasta que se confirme en el Mac/iPhone.**
 |---|---|---|---|
 | 1 | Protección contra eco + un solo `AVAudioEngine` | Rendimiento / fiabilidad | **Hecho — funciona en el iPhone (intento 2, 20/10/2026)** |
 | — | Extra: botón para limpiar la pantalla al terminar | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
-| 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | Pendiente |
+| 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | **Hecho en código — pendiente de probar** |
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | Pendiente |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | Pendiente |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | Pendiente |
@@ -155,15 +155,66 @@ quedaban en pantalla hasta la siguiente sesión.
 
 ---
 
-## Siguiente paso: 2. Medir la latencia percibida
+## 2. Medir la latencia percibida
+
+### Problema
+
+- `LatencyRecorder.totalDuration` sumaba todas las etapas, incluida `capture` (= lo que dura la
+  frase hablada, no es espera), y las etapas se solapan cuando hay frases en cola: el total no
+  significaba nada. (No se mostraba en pantalla, pero era la "cifra global".)
+- `audioOutput` medía cuánto tardaba en *programarse* el buffer (microsegundos), no cuándo
+  suena: con frases en cola, la traducción puede tardar segundos en oírse y no se veía.
+
+### Qué se ha hecho
+
+- **Métrica principal: retraso percibido** = desde la última palabra reconocida de la frase
+  (`lastUpdateTime` en `OnDeviceEngine.commitSegment()`) hasta que el primer buffer de su
+  traducción **empieza a sonar**.
+  - `TranslationEngineEvent.synthesizedAudio` lleva ahora `phraseEndedAt` (solo en el primer
+    buffer de cada frase; `nil` en el resto).
+  - `AudioEngineManager.enqueue(_:onStartedPlaying:)`: con `.dataPlayedBack` (incluye la
+    latencia de salida) menos lo que dura el buffer = cuándo empezó a sonar.
+  - `SessionViewModel` cruza los dos y lo guarda en `LatencyRecorder.recordPerceivedDelay`.
+    Ignora los callbacks que llegan tras pulsar Detener (el reproductor los dispara al parar,
+    pero eso no ha sonado).
+- `audioOutput` redefinido: primer buffer listo → empieza a sonar (cola + salida).
+- `LatencyRecorder`: `lastPerceivedDelay`, `averagePerceivedDelay`, `worstPerceivedDelay`;
+  `totalDuration` eliminado.
+- UI ("Detalles técnicos"): la etiqueta muestra el retraso de la última frase sin abrir el
+  desplegable (`Detalles técnicos · retraso 1,8 s`). Dentro: última, media y peor de la sesión,
+  y el desglose por etapa con nombres en español y en segundos con un decimal.
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos).
+
+1. Hablar 5-10 frases normales con auriculares → en "Detalles técnicos" aparece el retraso y
+   se actualiza en cada frase.
+2. **Apuntar aquí la línea base** (retraso medio y peor) — es la referencia para los pasos 3,
+   5 y 6:
+   - Con auriculares Bluetooth: medio `__` s, peor `__` s.
+   - Desglose típico: pausa `__`, traducción `__`, síntesis `__`, cola + salida `__`.
+3. Hablar varias frases seguidas sin pausas → "Cola + salida" y el peor retraso deben subir
+   (las frases se encolan). Si no suben, la medida está mal.
+4. Detener: las cifras se quedan; la goma (limpiar) las borra.
+
+### Advertencia de precisión
+
+- El fin de frase es la última palabra **reconocida**, no la última que se dijo: el reconocedor
+  va algo por detrás de la voz, así que el retraso real es un poco mayor (decenas de ms).
+- La latencia del Bluetooth está incluida solo en la medida en que iOS la reporte al
+  reproductor; con algunos auriculares puede faltar algo.
+
+---
+
+## Siguiente paso: 3. Cortar la frase por puntuación
 
 Idea (aún sin implementar):
 
-- `LatencyRecorder.totalDuration` suma todas las etapas, incluida `capture` (= lo que dura la
-  frase hablada), así que el total sale inflado. La etapa `audioOutput` solo mide cuánto tarda en
-  encolarse el buffer, no cuándo suena.
-- Añadir una métrica principal: **"fin de la frase → primer sonido"**: desde el último cambio de
-  texto del reconocedor (`lastUpdateTime` en `OnDeviceEngine`) hasta que el primer buffer de esa
-  frase empieza a sonar (callback de `scheduleBuffer` o tiempo de render del reproductor).
-- Mostrarla como cifra principal en el desplegable de latencia y quitar `capture` del total.
-- Sin esta medida no se puede comprobar si los pasos 3, 5 y 6 mejoran algo.
+- `request.addsPunctuation = true` en `OnDeviceEngine.beginRecognition()`.
+- En `handle(text:…)`: si el texto parcial termina en `.`, `?` o `!`, cerrar la frase ya
+  (`commitSegment()`) sin esperar los 700 ms. La pausa queda como respaldo.
+- Riesgo: el reconocedor puede poner un punto provisional y luego cambiarlo. Si pasa mucho,
+  esperar un margen corto (~200 ms) en vez de cortar en el acto.
+- Medir con la línea base del paso 2: debería bajar "Pausa hasta cerrar frase" y el retraso
+  medio, sin empeorar la calidad de la traducción.

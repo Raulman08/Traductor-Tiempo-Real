@@ -399,19 +399,19 @@ struct ContentView: View {
     private var latencyDisclosure: some View {
         DisclosureGroup(isExpanded: $showLatencyDetail) {
             VStack(alignment: .leading, spacing: 4) {
+                latencyRow("Retraso (última frase)", viewModel.latency.lastPerceivedDelay)
+                latencyRow("Retraso medio", viewModel.latency.averagePerceivedDelay)
+                latencyRow("Peor retraso", viewModel.latency.worstPerceivedDelay)
+                Divider().padding(.vertical, 4)
                 ForEach(PipelineStage.allCases, id: \.self) { stage in
-                    HStack {
-                        Text(stage.rawValue.capitalized)
-                        Spacer()
-                        Text(latencyText(for: stage))
-                    }
-                    .font(.caption.monospaced())
-                    .foregroundStyle(palette.muted)
+                    latencyRow(stage.label, viewModel.latency.lastDurations[stage])
                 }
             }
             .padding(.top, 8)
         } label: {
-            Text("Detalles técnicos")
+            // El retraso percibido va en la propia etiqueta: es la cifra que importa y se ve
+            // sin abrir el desplegable.
+            Text(latencyLabel)
                 .font(.caption)
                 .foregroundStyle(palette.muted)
         }
@@ -419,9 +419,25 @@ struct ContentView: View {
         .tint(palette.muted)
     }
 
-    private func latencyText(for stage: PipelineStage) -> String {
-        guard let duration = viewModel.latency.lastDurations[stage] else { return "—" }
-        return duration.formatted()
+    private var latencyLabel: String {
+        guard let delay = viewModel.latency.lastPerceivedDelay else { return "Detalles técnicos" }
+        return "Detalles técnicos · retraso \(Self.formatSeconds(delay))"
+    }
+
+    private func latencyRow(_ title: String, _ duration: Duration?) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(duration.map(Self.formatSeconds) ?? "—")
+        }
+        .font(.caption.monospaced())
+        .foregroundStyle(palette.muted)
+    }
+
+    /// "1,8 s" — un decimal basta para ver si una mejora baja el retraso o no.
+    private static func formatSeconds(_ duration: Duration) -> String {
+        let seconds = Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+        return seconds.formatted(.number.precision(.fractionLength(1))) + " s"
     }
 }
 

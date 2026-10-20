@@ -24,10 +24,13 @@ protocol TranslationEngine: AnyObject {
 - `events` es un único `AsyncStream` con todo lo que el motor va produciendo: transcripciones
   parciales y finales, texto traducido, audio ya sintetizado en español
   (`AVAudioPCMBuffer`, para que `AudioEngineManager` no necesite saber qué motor lo generó) y
-  la latencia de cada `PipelineStage`.
+  la latencia de cada `PipelineStage`. **El primer buffer de audio de cada frase lleva
+  `phraseEndedAt`** (cuándo terminó de hablar la persona): todo motor nuevo tiene que mandarlo,
+  o la app no podrá medir el retraso percibido (fin de frase → empieza a sonar la traducción).
 - `PipelineStage` (`capture`, `speechRecognition`, `translation`, `speechSynthesis`,
   `audioOutput`) es el mismo enum para los dos motores, para que `LatencyRecorder` no distinga
-  entre ellos.
+  entre ellos. `audioOutput` no lo manda el motor: lo mide `SessionViewModel` con el callback
+  de `AudioEngineManager.enqueue(_:onStartedPlaying:)`.
 
 ## Aislamiento de actor: la lección de la Fase 1
 

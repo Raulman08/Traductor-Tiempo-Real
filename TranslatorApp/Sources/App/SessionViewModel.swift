@@ -218,11 +218,23 @@ final class SessionViewModel {
             exchanges.append(ConversationExchange(english: source, spanish: target))
             lastError = nil
             isTranslating = false
-        case .synthesizedAudio(let buffer):
+        case .synthesizedAudio(let buffer, let phraseEndedAt):
             guard let audio else { return }
-            let start = ContinuousClock.now
-            audio.enqueue(buffer)
-            latency.record(.audioOutput, duration: start.duration(to: .now))
+            guard let phraseEndedAt else {
+                audio.enqueue(buffer)
+                return
+            }
+            // Primer buffer de una frase: se mide cuándo empieza a sonar de verdad.
+            let readyAt = ContinuousClock.now
+            audio.enqueue(buffer) { [weak self] startedAt in
+                Task { @MainActor in
+                    // Al parar, el reproductor también dispara los callbacks de lo que quedaba en
+                    // cola: eso no ha sonado, no es un retraso real.
+                    guard let self, self.state == .listening else { return }
+                    self.latency.record(.audioOutput, duration: readyAt.duration(to: startedAt))
+                    self.latency.recordPerceivedDelay(phraseEndedAt.duration(to: startedAt))
+                }
+            }
         case .stageLatency(let stage, let duration):
             latency.record(stage, duration: duration)
             // El reconocimiento termina justo antes de lanzar la traducción — es la señal más

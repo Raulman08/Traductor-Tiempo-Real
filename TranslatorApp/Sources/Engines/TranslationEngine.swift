@@ -37,7 +37,10 @@ enum TranslationEngineEvent {
     /// partir del transcript en vivo — para cuando llega la traducción, el reconocimiento ya
     /// puede ir por la frase siguiente.
     case translatedText(source: String, target: String)
-    case synthesizedAudio(AVAudioPCMBuffer)
+    /// `phraseEndedAt`: cuándo terminó de hablar la persona (última palabra reconocida de la
+    /// frase). Solo viene en el PRIMER buffer de cada frase traducida, `nil` en el resto: con él
+    /// se mide el retraso percibido (fin de frase → empieza a sonar la traducción).
+    case synthesizedAudio(AVAudioPCMBuffer, phraseEndedAt: ContinuousClock.Instant?)
     case stageLatency(PipelineStage, Duration)
     case failure(TranslationEngineError)
 }
@@ -49,7 +52,21 @@ enum PipelineStage: String, CaseIterable, Hashable {
     case speechRecognition
     case translation
     case speechSynthesis
+    /// Desde que el primer buffer sintetizado está listo hasta que empieza a sonar de verdad:
+    /// espera detrás de frases anteriores en cola + latencia de salida (incluido el Bluetooth).
     case audioOutput
+}
+
+extension PipelineStage {
+    var label: String {
+        switch self {
+        case .capture: "Duración de la frase"
+        case .speechRecognition: "Pausa hasta cerrar frase"
+        case .translation: "Traducción"
+        case .speechSynthesis: "Síntesis de voz"
+        case .audioOutput: "Cola + salida de audio"
+        }
+    }
 }
 
 /// Errors a `TranslationEngine` can surface without crashing the pipeline.

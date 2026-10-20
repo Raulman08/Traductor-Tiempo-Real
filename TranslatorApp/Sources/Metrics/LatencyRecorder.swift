@@ -1,22 +1,43 @@
 import Foundation
 import Observation
 
-/// Records how long each `PipelineStage` took for the current utterance, so the UI can show a
-/// per-stage breakdown instead of only the end-to-end delay. Fase 1 will call `record(_:duration:)`
-/// from the `TranslationEngine.events` stream as each stage completes.
+/// Latencias de la sesión actual, para el desplegable "Detalles técnicos" de `ContentView`.
+///
+/// La cifra principal es el **retraso percibido**: desde que la persona termina una frase hasta
+/// que la traducción empieza a sonar en los auriculares — lo que el usuario nota de verdad. El
+/// desglose por `PipelineStage` sirve para saber qué eslabón tiene la culpa si sube. Las etapas
+/// NO se suman entre sí: `capture` es lo que dura la frase hablada (no es espera) y las demás se
+/// solapan cuando hay varias frases en cola.
 @MainActor
 @Observable
 final class LatencyRecorder {
     private(set) var lastDurations: [PipelineStage: Duration] = [:]
-    private(set) var totalDuration: Duration = .zero
+    /// Retraso percibido de la última frase que ha empezado a sonar.
+    private(set) var lastPerceivedDelay: Duration?
+    /// Todos los de la sesión, para la media y el peor caso.
+    private(set) var perceivedDelays: [Duration] = []
+
+    var averagePerceivedDelay: Duration? {
+        guard !perceivedDelays.isEmpty else { return nil }
+        return perceivedDelays.reduce(Duration.zero, +) / perceivedDelays.count
+    }
+
+    var worstPerceivedDelay: Duration? {
+        perceivedDelays.max()
+    }
 
     func record(_ stage: PipelineStage, duration: Duration) {
         lastDurations[stage] = duration
-        totalDuration = lastDurations.values.reduce(Duration.zero, +)
+    }
+
+    func recordPerceivedDelay(_ delay: Duration) {
+        lastPerceivedDelay = delay
+        perceivedDelays.append(delay)
     }
 
     func reset() {
         lastDurations.removeAll()
-        totalDuration = .zero
+        lastPerceivedDelay = nil
+        perceivedDelays.removeAll()
     }
 }

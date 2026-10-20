@@ -37,7 +37,7 @@ flowchart LR
 | `HomeServerEngine` | Implementación que delega en el servidor de casa vía Tailscale | Sí (es una implementación) |
 | `EngineConfiguration` | El único punto donde se elige qué motor se instancia | — |
 | `TranslationBridge` | Puente `AsyncStream` + `CheckedContinuation` entre `OnDeviceEngine` (imperativo) y la `TranslationSession` de SwiftUI | No (lo usa `OnDeviceEngine`; `HomeServerEngine` no lo necesita) |
-| `LatencyRecorder` | Guarda la duración de cada `PipelineStage` de la última sesión | No |
+| `LatencyRecorder` | Retraso percibido (fin de frase → empieza a sonar la traducción): última frase, media y peor de la sesión; más el desglose por `PipelineStage` (no se suman entre sí) | No |
 | `SessionViewModel` / `ContentView` | Orquesta capture + engine + playback + UI | No |
 | `ConversationExchange` | Una frase en inglés emparejada con su traducción al español (la unidad mínima tanto del historial en vivo como de una conversación guardada) | No |
 | `ConversationStore` | Persiste las conversaciones guardadas en un JSON en `Documents`; guarda/renombra/elimina | No |

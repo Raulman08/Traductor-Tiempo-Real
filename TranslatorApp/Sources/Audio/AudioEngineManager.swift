@@ -97,13 +97,23 @@ nonisolated final class AudioEngineManager {
         outputIsSpeaker && pendingPlayback.withLock { $0 } > 0
     }
 
-    func enqueue(_ buffer: AVAudioPCMBuffer) {
+    /// `onStartedPlaying` (opcional) recibe el instante en que este buffer EMPEZÓ a sonar. Se
+    /// invoca desde un hilo interno del reproductor, no el main actor.
+    func enqueue(
+        _ buffer: AVAudioPCMBuffer,
+        onStartedPlaying: (@Sendable (ContinuousClock.Instant) -> Void)? = nil
+    ) {
         guard isRunning else { return }
         let playable = buffer.format == Self.playbackFormat ? buffer : convert(buffer)
         guard let playable else { return }
+        let bufferDuration = Duration.seconds(Double(playable.frameLength) / playable.format.sampleRate)
         pendingPlayback.withLock { $0 += 1 }
+        // `.dataPlayedBack` avisa cuando el buffer ya ha sonado entero (con la latencia de salida
+        // incluida); restando lo que dura el buffer se obtiene cuándo empezó a sonar. Medirlo al
+        // programarlo no serviría: puede quedar en cola detrás de frases anteriores.
         player.scheduleBuffer(playable, completionCallbackType: .dataPlayedBack) { [pendingPlayback] _ in
             pendingPlayback.withLock { $0 = max(0, $0 - 1) }
+            onStartedPlaying?(ContinuousClock.now - bufferDuration)
         }
     }
 
