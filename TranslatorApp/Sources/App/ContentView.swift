@@ -118,7 +118,7 @@ struct ContentView: View {
                 .foregroundStyle(palette.muted)
             englishBody
         }
-        .frame(minHeight: 150, maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
         .padding(.horizontal, 24)
         .padding(.vertical, 22)
         .background(palette.inCard, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
