@@ -103,11 +103,10 @@ struct ContentView: View {
         VStack(spacing: 12) {
             englishCard
             spanishCard
-                .frame(maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(maxHeight: .infinity)
         .padding(.horizontal, 16)
         .padding(.top, 4)
+        .frame(maxHeight: .infinity)
     }
 
     private var englishCard: some View {
@@ -118,9 +117,13 @@ struct ContentView: View {
                 .foregroundStyle(palette.muted)
             englishBody
         }
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+        // El padding va ANTES del `.frame(maxWidth:.infinity)`: si fuera al revés, el
+        // contenido se expande primero a todo el ancho disponible y el padding se suma por
+        // fuera, desbordando el espacio real que le dio `cardsArea` — la tarjeta acababa más
+        // ancha/alta de lo permitido y empujaba el resto de la pantalla fuera de los bordes.
         .padding(.horizontal, 24)
         .padding(.vertical, 22)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
         .background(palette.inCard, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.transcript)
     }
@@ -164,9 +167,11 @@ struct ContentView: View {
                 historyView
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // Mismo motivo que en `englishCard`: padding antes del frame, para que el `maxHeight:
+        // .infinity` no desborde lo que `cardsArea` le dio realmente.
         .padding(.horizontal, 24)
         .padding(.vertical, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(palette.outCard, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .shadow(color: palette.outShadow, radius: palette.outShadowRadius, y: palette.outShadowY)
         .animation(.spring(response: 0.35, dampingFraction: 1.0), value: viewModel.translation)
