@@ -13,9 +13,9 @@ iOS tiende a usar el micrófono de los auriculares Bluetooth en cuanto se conect
 forzar el micrófono integrado con `AVAudioSession.setPreferredInput` (`AudioSessionConfigurator`)
 o la app acabaría escuchando al usuario en vez de a la otra persona. El ruido ambiente empeora
 mucho el reconocimiento de voz, sobre todo porque se depende del mic integrado y no de uno más
-cercano a quien habla. Mitigado (sin verificar todavía en dispositivo) con el procesado de voz de
-Apple — cancelación de eco y supresión de ruido — en `AudioEngineManager`; ver
-[MEJORAS.md](MEJORAS.md) §1.
+cercano a quien habla. Sin auriculares, el eco del altavoz se evita ignorando el micrófono mientras
+suena la traducción (`AudioEngineManager`); el procesado de voz de Apple (cancelación de eco y
+supresión de ruido reales) se probó y dejó el micrófono muerto — ver [MEJORAS.md](MEJORAS.md) §1.
 
 ## `SFSpeechRecognizer`
 

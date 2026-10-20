@@ -12,7 +12,7 @@ hasta que se confirme en el Mac/iPhone.**
 
 | # | Mejora | Tipo | Estado |
 |---|---|---|---|
-| 1 | Cancelación de eco + un solo `AVAudioEngine` | Rendimiento / fiabilidad | **Hecho en código — pendiente de compilar y probar** |
+| 1 | Protección contra eco + un solo `AVAudioEngine` | Rendimiento / fiabilidad | **2º intento en código — pendiente de probar** (el 1º dejó el micro muerto) |
 | 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | Pendiente |
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | Pendiente |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | Pendiente |
@@ -32,7 +32,7 @@ esta app (escuchar inglés → oír español). Lo que la hace distinta tiene que
 
 ---
 
-## 1. Cancelación de eco + un solo `AVAudioEngine`
+## 1. Protección contra eco + un solo `AVAudioEngine`
 
 ### Problema
 
@@ -60,22 +60,52 @@ esta app (escuchar inglés → oír español). Lo que la hace distinta tiene que
 - Docs actualizadas: `ARCHITECTURE.md` (flujo, diagrama, tabla de módulos), `ENGINES.md`,
   `LIMITATIONS.md`, `PROJECT_STATUS.md`.
 
+### Intento 1 (20/10/2026) — FALLÓ en el iPhone
+
+Compiló (tras regenerar el `.xcodeproj`), pero: al pulsar Iniciar el micrófono se activaba y, **en
+cuanto se empezaba a hablar, dejaba de captar** y no se reconocía nada.
+
+Sospecha principal (no confirmada con logs): el procesado de voz (`setVoiceProcessingEnabled`)
+hace que iOS reconfigure la E/S de audio, y iOS **para el motor por su cuenta**
+(`AVAudioEngineConfigurationChange`). El código no escuchaba esa notificación, así que el
+motor se quedaba parado sin ningún error visible.
+
+### Intento 2 (20/10/2026) — pendiente de probar
+
+- `AudioEngineManager.voiceProcessingEnabled = false`: procesado de voz de Apple desactivado.
+- **Eco por software en su lugar:** si la salida es el altavoz del iPhone (sin auriculares),
+  mientras suena la traducción los buffers del micrófono no se pasan al reconocedor. Se cuenta
+  cuántos buffers de traducción quedan por sonar (`pendingPlayback`, con
+  `scheduleBuffer(…completionCallbackType: .dataPlayedBack)`). Con auriculares no se descarta
+  nada. Coste: sin auriculares, lo que diga la otra persona *mientras suena la traducción* se
+  pierde (aceptable: el uso previsto es con auriculares).
+- **`AVAudioEngineConfigurationChange`:** si iOS para el motor, `SessionViewModel` recrea todo
+  (`recoverPipeline()`, igual que tras una llamada). Protege también ante otras
+  reconfiguraciones del sistema, no solo el procesado de voz.
+
+Si con esto **sigue** fallando, la causa no era el procesado de voz sino el motor único
+(entrada + salida en el mismo `AVAudioEngine`). Plan B: volver a dos motores separados (como
+antes del paso 1, `git show 12b1710~2 -- TranslatorApp/Sources/Audio`) conservando la protección
+por software contra el eco.
+
+Pendiente para más adelante: volver a probar el procesado de voz con
+`voiceProcessingEnabled = true` ahora que hay recuperación ante `ConfigurationChange`.
+
 ### Cómo probarlo en el iPhone
 
 En el Mac: `git pull`, `cd TranslatorApp && xcodegen generate` (cambió la lista de archivos),
 Run.
 
-1. **Compila sin errores.** Si falla algo de concurrencia en `AudioEngineManager.convert(_:)`
-   (el bloque de `AVAudioConverter`), pásame el error tal cual.
-2. **Con auriculares:** funciona igual que antes (se oye la traducción, no se pierde la primera
+1. **Compila sin errores.** Si falla algo de concurrencia en `AudioEngineManager`, pásame el
+   error tal cual. (Ahora solo hace falta `git pull`, no cambió la lista de archivos.)
+2. **El micrófono sigue captando mientras hablas** (lo que falló en el intento 1): la tarjeta de
+   inglés se va rellenando y llega la traducción.
+3. **Con auriculares:** funciona igual que antes (se oye la traducción, no se pierde la primera
    frase).
-3. **Sin auriculares (altavoz):** hablar en inglés cerca del iPhone. La traducción sale por el
+4. **Sin auriculares (altavoz):** hablar en inglés cerca del iPhone. La traducción sale por el
    altavoz y **no** debe aparecer el español transcrito como si fuera inglés en la tarjeta de
    arriba.
-4. **Volumen:** el procesado de voz puede bajar algo el volumen de salida. Anotar si se oye
-   demasiado bajo.
-5. **Calidad del reconocimiento a distancia:** si con el procesado reconoce peor que antes a
-   alguien a 1-2 m, probar con `voiceProcessingEnabled = false` y comparar.
+5. **Parar e iniciar varias veces** seguidas: el micrófono vuelve a funcionar cada vez.
 
 ### Si no funciona
 
@@ -83,13 +113,13 @@ Run.
   (visto el 20/10/2026): el `.xcodeproj` es anterior al `git pull` y sigue apuntando a los
   archivos borrados. Cerrar Xcode, `cd TranslatorApp && rm -rf TranslatorApp.xcodeproj &&
   xcodegen generate`, reabrir y Run. Pasa siempre que se añaden o quitan archivos `.swift`.
-- **Sigue habiendo eco por el altavoz:** añadir una red de seguridad por software: descartar lo
-  que llegue al reconocedor mientras el reproductor está sonando y la salida es el altavoz.
+- **Sigue habiendo eco por el altavoz:** el final de la frase traducida rebota en la sala un
+  instante después de `.dataPlayedBack`; añadir un margen de ~300 ms tras el último buffer.
 - **Se oye cortado o con clics:** el formato de la voz no es 22.050 Hz mono y la conversión por
   buffer mete cortes; cambiar `playbackFormat` al formato real de la voz (verlo con un `print` de
   `buffer.format` en `enqueue`).
-- **Silencio total al reproducir:** revisar que `audio.start()` no lance; un fallo del procesado
-  de voz debería ignorarse, no impedir el arranque.
+- **Silencio total al reproducir:** revisar que `audio.start()` no lance.
+- **El micro sigue muriendo al hablar:** plan B de arriba (volver a dos motores).
 
 ---
 

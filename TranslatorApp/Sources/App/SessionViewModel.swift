@@ -93,6 +93,11 @@ final class SessionViewModel {
             audio.onBuffer = { buffer, _ in
                 engine.submit(buffer)
             }
+            // Si iOS para el motor por un cambio de configuración de audio, se recrea todo igual
+            // que tras una interrupción — si no, el micrófono se queda muerto sin avisar.
+            audio.onConfigurationChange = { [weak self] in
+                self?.recoverPipeline()
+            }
             // Arranca captura y reproducción a la vez, en el mismo motor: la cancelación de eco
             // necesita los dos lados juntos — ver `AudioEngineManager`.
             try audio.start()
