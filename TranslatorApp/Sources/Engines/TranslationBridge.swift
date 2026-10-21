@@ -18,7 +18,18 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
         let continuation: CheckedContinuation<String, Error>
     }
 
-    static let shared = TranslationBridge()
+    /// Un puente por sentido, cada uno drenado por su propia vista oculta
+    /// (`TranslationSessionHost(direction:)` en `ContentView`): una `TranslationSession` solo
+    /// traduce el par con el que se creó.
+    private static let englishToSpanish = TranslationBridge()
+    private static let spanishToEnglish = TranslationBridge()
+
+    static func bridge(for direction: TranslationDirection) -> TranslationBridge {
+        switch direction {
+        case .englishToSpanish: englishToSpanish
+        case .spanishToEnglish: spanishToEnglish
+        }
+    }
 
     private let stream: AsyncStream<Request>
     private let streamContinuation: AsyncStream<Request>.Continuation

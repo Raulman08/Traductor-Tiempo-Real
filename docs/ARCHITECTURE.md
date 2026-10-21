@@ -36,6 +36,7 @@ flowchart LR
 | `OnDeviceEngine` | Implementación con frameworks de Apple, 100% en el iPhone | Sí (es una implementación) |
 | `HomeServerEngine` | Implementación que delega en el servidor de casa vía Tailscale | Sí (es una implementación) |
 | `EngineConfiguration` | El único punto donde se elige qué motor se instancia | — |
+| `TranslationDirection` | Sentido de la traducción (inglés → español / español → inglés) y todo lo que depende del idioma: reconocedor, par de traducción, voz | — |
 | `TranslationBridge` | Puente `AsyncStream` + `CheckedContinuation` entre `OnDeviceEngine` (imperativo) y la `TranslationSession` de SwiftUI | No (lo usa `OnDeviceEngine`; `HomeServerEngine` no lo necesita) |
 | `LatencyRecorder` | Retraso percibido (fin de frase → empieza a sonar la traducción): última frase, media y peor de la sesión; más el desglose por `PipelineStage` (no se suman entre sí) | No |
 | `SessionViewModel` / `ContentView` | Orquesta capture + engine + playback + UI | No |

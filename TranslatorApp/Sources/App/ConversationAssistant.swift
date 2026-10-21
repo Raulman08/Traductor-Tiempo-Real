@@ -59,15 +59,19 @@ enum ConversationAssistant {
         información de la conversación; si algo no aparece en ella, dilo claramente en vez de \
         inventarlo.
 
-        Conversación (lo que dijo la otra persona, en inglés original):
+        Conversación, frase a frase en el idioma en que se dijo ("Otra persona" habla en inglés; \
+        "Yo" es la persona a la que ayudas y habla en español):
         \(transcript(for: conversation))
         """
     }
 
-    /// Solo el inglés original: es lo que se dijo de verdad (la traducción automática puede tener
-    /// errores) y ocupa la mitad que inglés + español.
+    /// Solo el texto original de cada frase: es lo que se dijo de verdad (la traducción automática
+    /// puede tener errores) y ocupa la mitad que original + traducción. Con quién lo dijo, para
+    /// cuando haya frases del propio usuario ("Responder hablando", modo de dos iPhones).
     private static func transcript(for conversation: SavedConversation) -> String {
-        let full = conversation.exchanges.map { "- \($0.english)" }.joined(separator: "\n")
+        let full = conversation.exchanges
+            .map { "- \($0.speaker == .me ? "Yo" : "Otra persona"): \($0.original)" }
+            .joined(separator: "\n")
         guard full.count > maxTranscriptCharacters else { return full }
         return "(principio omitido por longitud)\n" + full.suffix(maxTranscriptCharacters)
     }

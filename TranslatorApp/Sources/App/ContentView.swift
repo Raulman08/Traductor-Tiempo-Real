@@ -44,7 +44,10 @@ struct ContentView: View {
                 micArea
             }
         }
-        .background(TranslationSessionHost())
+        // Una sesión de traducción por sentido (inglés → español para la otra persona, español →
+        // inglés para "Responder hablando" y el modo de dos iPhones).
+        .background(TranslationSessionHost(direction: .englishToSpanish))
+        .background(TranslationSessionHost(direction: .spanishToEnglish))
         .task {
             // Pide el permiso de micrófono en cuanto se abre la pantalla, no al pulsar
             // "Iniciar": si el aviso del sistema todavía está pendiente cuando arranca
@@ -601,22 +604,21 @@ private struct PressableButtonStyle: ButtonStyle {
 
 /// Vista invisible montada una sola vez, durante toda la vida de `ContentView`, para obtener la
 /// `TranslationSession` que `OnDeviceEngine` necesita — es la única forma documentada de
-/// conseguir una (ver docs/ENGINES.md y docs/DECISIONS.md). Drena `TranslationBridge.shared`
-/// mientras esta vista exista, que es siempre que la app está en pantalla.
+/// conseguir una (ver docs/ENGINES.md y docs/DECISIONS.md). Drena el `TranslationBridge` de su
+/// sentido mientras esta vista exista, que es siempre que la app está en pantalla.
 private struct TranslationSessionHost: View {
+    let direction: TranslationDirection
+
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
-            .translationTask(
-                source: Locale.Language(identifier: "en"),
-                target: Locale.Language(identifier: "es")
-            ) { session in
+            .translationTask(source: direction.translationSource, target: direction.translationTarget) { session in
                 try? await session.prepareTranslation()
                 // Precalentamiento: la primera traducción carga el modelo en memoria y es la más
                 // lenta. Se hace una de prueba al abrir la app, para que no la pague la primera
                 // frase real de la conversación.
-                _ = try? await session.translate("Hello.")
-                for await request in TranslationBridge.shared.requests() {
+                _ = try? await session.translate(direction.translationWarmUpText)
+                for await request in TranslationBridge.bridge(for: direction).requests() {
                     do {
                         let response = try await session.translate(request.text)
                         request.continuation.resume(returning: response.targetText)

@@ -48,7 +48,15 @@ final class OnDeviceEngine: TranslationEngine {
     /// Abreviaturas que terminan en punto sin cerrar la frase ("Mr." Smith).
     private static let abbreviations: Set<String> = ["mr.", "mrs.", "ms.", "dr.", "st.", "jr.", "sr.", "vs."]
 
-    init() {
+    /// Qué idioma se reconoce y a cuál se traduce. Todo lo que depende del idioma sale de aquí.
+    nonisolated let direction: TranslationDirection
+    /// Mejor voz instalada del idioma de destino. `nonisolated(unsafe)` por lo mismo que
+    /// `synthesizer`: la usa `synthesize(_:phraseEndedAt:)`, que no está en el main actor.
+    private nonisolated(unsafe) let voice: AVSpeechSynthesisVoice?
+
+    init(direction: TranslationDirection = .englishToSpanish) {
+        self.direction = direction
+        voice = Self.bestVoice(for: direction)
         (events, continuation) = AsyncStream.makeStream()
     }
 
@@ -59,10 +67,11 @@ final class OnDeviceEngine: TranslationEngine {
                 "Permiso de reconocimiento de voz denegado. Actívalo en Ajustes → Privacidad."
             )
         }
-        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+        let recognizer = SFSpeechRecognizer(locale: direction.recognitionLocale)
         guard let recognizer, recognizer.isAvailable else {
+            let language = direction == .englishToSpanish ? "inglés" : "español"
             throw TranslationEngineError.recognitionFailed(
-                "El reconocimiento de voz en inglés no está disponible en este dispositivo."
+                "El reconocimiento de voz en \(language) no está disponible en este dispositivo."
             )
         }
         self.recognizer = recognizer
@@ -73,13 +82,13 @@ final class OnDeviceEngine: TranslationEngine {
     }
 
     /// La primera síntesis de cada sesión es la más lenta: el sistema tiene que cargar la voz
-    /// (y `bestSpanishVoice` recorre todas las voces instaladas la primera vez). Se sintetiza una
-    /// palabra al iniciar y se tira el audio, para que la primera frase real no pague esa carga.
+    /// Se sintetiza una palabra al iniciar y se tira el audio, para que la primera frase real no
+    /// pague esa carga.
     /// `nonisolated` por la misma razón que `synthesize(_:phraseEndedAt:)`: el cierre lo invoca
     /// el sintetizador desde su propio hilo.
     nonisolated private func warmUpSynthesizer() {
-        let utterance = AVSpeechUtterance(string: "Hola.")
-        utterance.voice = Self.bestSpanishVoice
+        let utterance = AVSpeechUtterance(string: direction.synthesisWarmUpText)
+        utterance.voice = voice
         synthesizer.write(utterance) { _ in }
     }
 
@@ -212,7 +221,7 @@ final class OnDeviceEngine: TranslationEngine {
         Task {
             do {
                 let translateStart = ContinuousClock.now
-                let translated = try await TranslationBridge.shared.translate(text)
+                let translated = try await TranslationBridge.bridge(for: direction).translate(text)
                 continuation.yield(.stageLatency(.translation, translateStart.duration(to: .now)))
                 continuation.yield(.translatedText(source: text, target: translated))
                 synthesize(translated, phraseEndedAt: phraseEndedAt)
@@ -230,7 +239,7 @@ final class OnDeviceEngine: TranslationEngine {
     nonisolated private func synthesize(_ text: String, phraseEndedAt: ContinuousClock.Instant) {
         guard !text.isEmpty else { return }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = Self.bestSpanishVoice
+        utterance.voice = voice
         let continuation = continuation
         let synthesisStart = ContinuousClock.now
         var reportedFirstBuffer = false
@@ -247,13 +256,14 @@ final class OnDeviceEngine: TranslationEngine {
 
     /// `AVSpeechSynthesisVoice(language:)` coge una voz "default" (la de peor calidad) aunque el
     /// usuario ya se haya descargado una "enhanced"/"premium" en Ajustes. Busca entre las voces
-    /// en español instaladas y se queda con la de mejor calidad disponible.
-    private nonisolated(unsafe) static let bestSpanishVoice: AVSpeechSynthesisVoice? = {
+    /// instaladas del idioma de destino y se queda con la de mejor calidad disponible. Se calcula
+    /// una vez por motor (en `init`), no en cada frase.
+    private nonisolated static func bestVoice(for direction: TranslationDirection) -> AVSpeechSynthesisVoice? {
         AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language.hasPrefix("es") }
+            .filter { $0.language.hasPrefix(direction.voiceLanguagePrefix) }
             .max { $0.quality.rawValue < $1.quality.rawValue }
-            ?? AVSpeechSynthesisVoice(language: "es-ES")
-    }()
+            ?? AVSpeechSynthesisVoice(language: direction.fallbackVoiceLanguage)
+    }
 
     private func endRecognition() {
         request?.endAudio()

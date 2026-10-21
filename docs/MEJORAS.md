@@ -1,7 +1,8 @@
 # Plan de mejoras (rendimiento + funcionalidades)
 
 **Orden acordado (21/10/2026):** primero todo lo de rendimiento (pasos 1-6b), después las
-funcionalidades (7 en adelante).
+funcionalidades (7 en adelante). **Revisado el mismo día** pensando en el modo de dos iPhones:
+ver "Plan revisado" justo debajo de la tabla.
 
 Documento vivo para continuar el trabajo paso a paso. Se va de uno en uno, en el orden de la
 tabla: cada paso se implementa, se prueba en el iPhone y solo entonces se pasa al siguiente.
@@ -34,6 +35,44 @@ hasta que se confirme en el Mac/iPhone.**
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | Pendiente |
 | 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | Pendiente |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | Pendiente |
+
+## Plan revisado (21/10/2026): pensando en el modo de dos iPhones
+
+Objetivo a futuro (ver `docs/ROADMAP.md`): dos iPhones conectados, cada persona habla en su
+idioma y la traducción suena en el otro, con chat compartido.
+
+**Realidad que marca el orden:** para ese modo la otra persona tiene que tener la app. Con la
+cuenta gratuita solo se instala en iPhones conectados al Mac del usuario (y caduca a los 7
+días); para desconocidos hace falta TestFlight/App Store (cuenta de pago, fase 4). Así que
+durante bastante tiempo el uso real será **un solo iPhone**: priorizar lo que sirve en los dos
+modos. Para probar el modo de dos iPhones: **el iPhone de la pareja del usuario**, más adelante.
+
+Revisión de lo pendiente:
+
+| Mejora | Con dos iPhones | Decisión |
+|---|---|---|
+| 9. Frases rápidas | Pierde casi todo el sentido (el otro ya oye tu traducción) | **Sustituida por "Responder hablando"** |
+| 8b. Centro de Control + pantalla de bloqueo | Sigue sirviendo | Mantener, prioridad baja |
+| 10. Modos de contexto | El glosario por modo sí; las frases rápidas no | Mantener solo glosario por contexto |
+| 11. Palabras dudosas | Más útil todavía (no ves el original del otro iPhone) | Mantener |
+| 12. Aprender inglés | Independiente | Mantener, prioridad baja |
+| 13. Buscar y exportar | Sirve (cada uno guarda su copia) | Mantener |
+
+**"Responder hablando"** (sustituye al 9): mantener pulsado un botón, hablar en español al
+micrófono del iPhone, y al soltar suena en inglés por el altavoz. Es la misma cadena que
+necesita el modo de dos iPhones (español → inglés → voz) sin la conexión: útil ya con un iPhone
+y base directa del modo de dos.
+
+**Nuevo orden:**
+
+1. Cerrar pruebas pendientes del usuario: ajuste del paso 3 (400 ms tras punto) y paso 5 (ritmo
+   adaptativo, monólogo de 30-60 s).
+2. **Preparación: sentido de traducción configurable + quién habla en cada frase.** ← en curso
+3. **Responder hablando** (sustituye al 9).
+4. 11 (palabras dudosas) y 13 (buscar y exportar).
+5. Prototipo del modo de dos iPhones (MultipeerConnectivity: wifi/Bluetooth directo, gratis,
+   sin servidor). Necesita el segundo iPhone.
+6. Después: 12, 10 (solo glosario), 8b.
 
 **Contexto de mercado:** iOS 26 trae "Traducción en directo" con AirPods, que cubre el núcleo de
 esta app (escuchar inglés → oír español). Lo que la hace distinta tiene que venir de los pasos
@@ -802,6 +841,54 @@ conversación se va llenando a medida que se habla: el inglés y debajo el espa�
 5. Cerrar y abrir la app: lo borrado no vuelve.
 
 **Resultado:** el usuario confirma que funciona correctamente (21/10/2026).
+
+---
+
+## Preparación: sentido de traducción configurable + quién habla (21/10/2026)
+
+Punto 2 del plan revisado. **No cambia nada visible**: la app sigue traduciendo solo inglés →
+español. Deja el código listo para "Responder hablando" y el modo de dos iPhones.
+
+### Qué se ha hecho
+
+- **`TranslationDirection`** (nuevo, `Engines/TranslationDirection.swift`):
+  `.englishToSpanish` / `.spanishToEnglish`. Concentra todo lo que depende del idioma:
+  reconocedor (`en-US` / `es-ES`), par de traducción (`en`→`es` / `es`→`en`, sin región, que es
+  lo probado), voz de destino y frases de precalentamiento.
+- **`OnDeviceEngine(direction:)`**: ya no tiene ningún idioma escrito a mano. La mejor voz
+  instalada se elige para el idioma de destino, una vez por motor.
+- **`TranslationBridge.bridge(for:)`**: un puente por sentido (una `TranslationSession` solo
+  traduce el par con el que se creó). `ContentView` monta **dos** `TranslationSessionHost`
+  ocultos, uno por sentido, los dos precalentados al abrir la app.
+- **`EngineConfiguration.makeEngine(direction:)`**; `makeCurrentEngine()` sigue siendo inglés →
+  español.
+- **`ConversationExchange`**: añade `direction` (cuál de los dos textos es el original) y
+  `speaker` (`.other` / `.me`, desde el punto de vista de este iPhone), más `original` /
+  `translation`. Siguen existiendo `english` y `spanish` (siempre hay uno de cada).
+  - **Compatibilidad:** lectura a mano (`init(from:)`): las conversaciones guardadas antes no
+    tienen esos campos y se leen como "otra persona, inglés → español". Con la lectura
+    automática habría fallado el archivo entero y se habrían perdido todas.
+- **`ConversationAssistant`**: al modelo se le pasa cada frase en su idioma original con quién
+  la dijo ("Otra persona" / "Yo"), en vez de asumir que todo es inglés de la otra persona.
+
+### Cómo probarlo
+
+**Hay un archivo nuevo: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+Es un cambio interno: lo importante es que **todo siga igual**.
+
+1. Compila (si no, pasarme el error).
+2. **Las conversaciones guardadas de antes siguen apareciendo** (lo más importante: comprueba
+   la compatibilidad del formato nuevo).
+3. Traduce igual que antes, con la misma voz en español.
+4. El resumen con IA de una conversación antigua sigue funcionando.
+5. Al abrir la app por primera vez tras el cambio, **puede salir un aviso del sistema para
+   descargar idiomas** (por el segundo traductor, español → inglés). Aceptar.
 
 ---
 

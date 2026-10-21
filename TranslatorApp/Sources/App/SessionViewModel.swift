@@ -212,7 +212,14 @@ final class SessionViewModel {
             transcript = text
         case .translatedText(let source, let target):
             translation = target
-            exchanges.append(ConversationExchange(english: source, spanish: target))
+            // De momento la sesión solo escucha a la otra persona en inglés (motor
+            // `makeCurrentEngine()`); con "Responder hablando" habrá frases en el otro sentido.
+            exchanges.append(ConversationExchange(
+                original: source,
+                translation: target,
+                direction: .englishToSpanish,
+                speaker: .other
+            ))
             lastError = nil
             isTranslating = false
         case .synthesizedAudio(let buffer, let phraseEndedAt):
