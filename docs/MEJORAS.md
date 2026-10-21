@@ -334,6 +334,14 @@ Run. Luego:
 4. Cerrar la app del todo y volver a abrirla: el glosario sigue ahí.
 5. Comprobar que el retraso (paso 2) no sube por tener términos en el glosario.
 
+### Observaciones de prueba (21/10/2026)
+
+- **"Raul" → reconoce "Rahul".** El reconocedor en inglés (en-US) conoce "Rahul" como nombre
+  común y lo prefiere a "Raul". Pendiente: confirmar si pasa también con "Raul" ya añadido al
+  glosario. Si es así, el sesgo de `contextualStrings` no basta y la solución es una
+  **corrección tras el reconocimiento**: entradas del tipo `Rahul → Raul` que sustituyan la
+  palabra en el texto antes de mostrarlo y traducirlo (ampliación de `GlossaryStore`).
+
 ---
 
 ## Siguiente paso: 5. Ritmo de voz adaptativo
