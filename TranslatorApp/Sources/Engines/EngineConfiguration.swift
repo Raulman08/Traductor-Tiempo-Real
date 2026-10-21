@@ -5,9 +5,10 @@
 /// directly.
 enum EngineConfiguration {
     /// `true`: en iOS 26+ reconoce el inglés con `SpeechAnalyzer` (`SpeechAnalyzerEngine`).
-    /// `false`: `SFSpeechRecognizer` (`OnDeviceEngine`), el motor probado de la Fase 1. Sirve para
-    /// comparar los dos con la medida de retraso — ver docs/MEJORAS.md §6.
-    static let preferSpeechAnalyzer = true
+    /// `false`: `SFSpeechRecognizer` (`OnDeviceEngine`), el motor probado de la Fase 1.
+    /// DESACTIVADO: en el iPhone (iOS 27.0.1) el motor nuevo tardaba mucho en mostrar el texto y
+    /// dejó la app bloqueada sin responder a los botones. Ver docs/MEJORAS.md §6.
+    static let preferSpeechAnalyzer = false
 
     @MainActor
     static func makeCurrentEngine() -> any TranslationEngine {

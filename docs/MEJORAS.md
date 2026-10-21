@@ -18,7 +18,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | **Probado (medio 0,6 s, peor 0,9 s) pero cortaba frases → ajuste a 400 ms tras punto, pendiente de probar** |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho — funciona en el iPhone, con acierto parcial (21/10/2026)** |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
-| 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Hecho en código — pendiente de compilar y probar** (archivos nuevos: regenerar el proyecto) |
+| 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Falló en el iPhone (lento + app bloqueada) → desactivado**, se usa el motor anterior. Pendiente de diagnóstico |
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — iOS 27.0.1 confirmado; **falta saber si el iPhone tiene Apple Intelligence** |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
@@ -432,6 +432,31 @@ iPhone del usuario: **iOS 27.0.1** (confirmado el 21/10/2026), así que la API e
 - **Pendiente:** el glosario del paso 4 todavía **no** se aplica en el motor nuevo (la API de
   contexto de `SpeechAnalyzer` es distinta y se hará cuando el motor funcione). Por eso "Raul"
   puede volver a salir como "Rahul" con este motor.
+
+### Resultado de la 1ª prueba (21/10/2026) — FALLÓ
+
+Compiló, pero en el iPhone:
+- **Tarda mucho en aparecer** el texto en inglés.
+- **La app se quedó bloqueada**: ningún botón respondía.
+
+Medida tomada: **`preferSpeechAnalyzer = false`**, se vuelve a `OnDeviceEngine` (el motor
+probado). El código del motor nuevo se queda en el repo, desactivado.
+
+Sospechas, sin confirmar (no hay logs):
+1. **Bloqueo:** algo pesado corriendo en el hilo principal. Candidatos: la creación de
+   `SpeechAnalyzer`/`SpeechTranscriber` (carga del modelo) dentro de `start()`, que es
+   `@MainActor`; o el bucle de resultados (`transcriber.results`) también en el main actor.
+2. **Lentitud:** falta `.fastResults` en `reportingOptions` (el transcriptor prioriza precisión
+   sobre rapidez por defecto), o el modelo no está precargado (`prepareToAnalyze(in:)`).
+
+**Para diagnosticarlo (si se retoma):** con `preferSpeechAnalyzer = true`, cuando la app se
+quede bloqueada, pulsar el botón de **pausa** (⏸) de la barra de depuración de Xcode y hacer
+captura del **Thread 1** (hilo principal) en el panel izquierdo: dice exactamente qué lo está
+bloqueando. Con eso el arreglo es directo.
+
+**Decisión pendiente del usuario:** con el motor anterior el retraso ya es bueno (0,6-0,75 s),
+así que el beneficio de este paso es menor de lo previsto. Opciones: diagnosticarlo con la
+captura de arriba, o aparcarlo y seguir con las funcionalidades (paso 7 en adelante).
 
 ### Cómo probarlo
 

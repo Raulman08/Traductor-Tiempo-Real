@@ -13,6 +13,9 @@ import Speech
 /// - Distingue resultados provisionales ("volatile", pueden cambiar) de definitivos
 ///   ("final"): solo se traduce texto definitivo, nunca uno que el reconocedor vaya a corregir.
 ///
+/// **Desactivado** (`EngineConfiguration.preferSpeechAnalyzer = false`): en el iPhone iba lento y
+/// bloqueó la app. Ver docs/MEJORAS.md §6.
+///
 /// Se elige en `EngineConfiguration`. Pendiente: el glosario (`contextualStrings`) todavía no se
 /// aplica en este motor.
 @available(iOS 26.0, *)
