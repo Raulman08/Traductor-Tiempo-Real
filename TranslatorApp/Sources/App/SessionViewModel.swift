@@ -18,6 +18,20 @@ final class SessionViewModel {
     private(set) var exchanges: [ConversationExchange] = []
     let latency = LatencyRecorder()
 
+    /// "Responder hablando": el usuario mantiene pulsado un botón, habla en español, y al
+    /// soltar suena en inglés por el altavoz para la otra persona. Ver docs/MEJORAS.md.
+    enum ReplyPhase {
+        case idle
+        /// Botón pulsado: lo que entra por el micro va al motor español → inglés.
+        case speaking
+        /// Botón soltado: traduciendo y sonando la respuesta (el micro no escucha a nadie).
+        case translating
+    }
+
+    private(set) var replyPhase: ReplyPhase = .idle
+    /// Lo que el usuario va diciendo en español mientras mantiene pulsado.
+    private(set) var replyTranscript = ""
+
     // Motor y audio (captura + reproducción) se crean de cero en cada `startSession()` (no se reutilizan
     // entre sesiones): tanto `SFSpeechRecognizer` como `AVAudioEngine` se han mostrado poco
     // fiables si se reutiliza la misma instancia a través de varios ciclos parar/iniciar — a
@@ -29,6 +43,14 @@ final class SessionViewModel {
     private var engine: (any TranslationEngine)?
     private var audio: AudioEngineManager?
     private var eventsTask: Task<Void, Never>?
+    /// A qué motor va el micrófono (sesión, respuesta o ninguno). Vive toda la vida del view
+    /// model: sobrevive a `recoverPipeline()`, que solo cambia el motor de la sesión.
+    private let inputRouter = AudioInputRouter()
+    private var replyEngine: (any TranslationEngine)?
+    private var replyEventsTask: Task<Void, Never>?
+    private var replyFinishTask: Task<Void, Never>?
+    private var replyTranslated = false
+    private var lastReplyAudioAt: ContinuousClock.Instant?
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
 
@@ -85,6 +107,7 @@ final class SessionViewModel {
         isTranslating = false
         exchanges = []
         latency.reset()
+        inputRouter.setMode(.main)
         beginPipeline()
         observeAudioSessionNotifications()
     }
@@ -98,10 +121,13 @@ final class SessionViewModel {
         self.engine = engine
         let audio = AudioEngineManager()
         self.audio = audio
-        // `engine.submit` no es main-actor, así que se captura directamente (no vía `self`)
-        // para no cruzar el aislamiento de actor desde el hilo de audio en tiempo real.
-        audio.onBuffer = { buffer, _ in
-            engine.submit(buffer)
+        // El micro pasa por el router (se captura él, no `self`, para no cruzar el aislamiento
+        // de actor desde el hilo de audio en tiempo real): normalmente va a este motor, pero
+        // mientras se responde va al de la respuesta. El modo actual se respeta: si esto es una
+        // recuperación a mitad de una respuesta, sigue yendo a la respuesta.
+        inputRouter.setMainEngine(engine)
+        audio.onBuffer = { [inputRouter] buffer, _ in
+            inputRouter.route(buffer)
         }
         // Si iOS para el motor por un cambio de configuración de audio, se recrea todo igual
         // que tras una interrupción — si no, el micrófono se queda muerto sin avisar.
@@ -252,7 +278,128 @@ final class SessionViewModel {
         }
     }
 
+    // MARK: - Responder hablando
+
+    /// Botón "Responder" pulsado. Si la sesión estaba parada, la inicia (para poder hablar
+    /// primero). Mientras dure: el micro va al motor español → inglés, y la salida al altavoz
+    /// del iPhone aunque haya auriculares (la otra persona tiene que oír la respuesta).
+    func beginReply() {
+        guard replyPhase == .idle else { return }
+        if state != .listening {
+            startSession()
+        }
+        guard state == .listening else { return }
+        let reply = EngineConfiguration.makeEngine(direction: .spanishToEnglish)
+        replyEngine = reply
+        replyTranscript = ""
+        replyTranslated = false
+        lastReplyAudioAt = nil
+        replyPhase = .speaking
+        inputRouter.setReplyEngine(reply)
+        inputRouter.setMode(.reply)
+        AudioSessionConfigurator.setForceSpeaker(true)
+        replyEventsTask = Task {
+            for await event in reply.events {
+                handleReply(event)
+            }
+        }
+        Task {
+            do {
+                try await reply.start()
+            } catch {
+                lastError = error.localizedDescription
+                if replyEngine === reply {
+                    finishReply()
+                }
+            }
+        }
+    }
+
+    /// Botón soltado: se cierra la frase ya (sin esperar pausa), el micro deja de escuchar a
+    /// nadie para no volver a traducir la respuesta que va a sonar por el altavoz, y cuando ha
+    /// terminado de sonar se vuelve a escuchar a la otra persona.
+    func endReply() {
+        guard replyPhase == .speaking, let reply = replyEngine else { return }
+        replyPhase = .translating
+        inputRouter.setMode(.muted)
+        reply.finishSpeaking()
+        let releasedAt = ContinuousClock.now
+        replyFinishTask = Task { [weak self] in
+            await self?.waitForReplyToFinish(releasedAt: releasedAt)
+            guard !Task.isCancelled else { return }
+            self?.finishReply()
+        }
+    }
+
+    /// Espera a que la respuesta haya terminado de sonar: traducción recibida, nada en la cola
+    /// del reproductor y un margen sin audio nuevo (la síntesis llega en varios trozos). Si no
+    /// llega traducción en 5 s (no se dijo nada, o falló), se da por terminada.
+    private func waitForReplyToFinish(releasedAt: ContinuousClock.Instant) async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(150))
+            let now = ContinuousClock.now
+            let sinceRelease = releasedAt.duration(to: now)
+            guard replyTranslated else {
+                if sinceRelease > .seconds(5) { return }
+                continue
+            }
+            let quietFor = lastReplyAudioAt.map { $0.duration(to: now) } ?? .seconds(10)
+            let stillPlaying = audio?.isPlaybackActive ?? false
+            if quietFor > .milliseconds(400) && !stillPlaying { return }
+            if sinceRelease > .seconds(30) { return }
+        }
+    }
+
+    /// Vuelta a la normalidad: el micro vuelve a la otra persona y la salida a los auriculares.
+    private func finishReply() {
+        replyFinishTask?.cancel()
+        replyFinishTask = nil
+        replyEventsTask?.cancel()
+        replyEventsTask = nil
+        if let reply = replyEngine {
+            Task { await reply.stop() }
+        }
+        replyEngine = nil
+        inputRouter.setReplyEngine(nil)
+        inputRouter.setMode(.main)
+        AudioSessionConfigurator.setForceSpeaker(false)
+        replyPhase = .idle
+        replyTranscript = ""
+    }
+
+    private func handleReply(_ event: TranslationEngineEvent) {
+        switch event {
+        case .partialTranscript(let text), .finalTranscript(let text):
+            if replyPhase != .idle {
+                replyTranscript = text
+            }
+        case .translatedText(let source, let target):
+            exchanges.append(ConversationExchange(
+                original: source,
+                translation: target,
+                direction: .spanishToEnglish,
+                speaker: .me
+            ))
+            replyTranslated = true
+            replyTranscript = ""
+            lastError = nil
+        case .synthesizedAudio(let buffer, _):
+            audio?.enqueue(buffer)
+            lastReplyAudioAt = .now
+        case .stageLatency:
+            // Las latencias del desplegable son de la otra persona (lo que oye el usuario).
+            break
+        case .failure(let error):
+            lastError = error.message
+        }
+    }
+
+    // MARK: - Parar
+
     private func stopSession() {
+        if replyPhase != .idle {
+            finishReply()
+        }
         conversationStore.save(exchanges)
         stopObservingAudioSessionNotifications()
         eventsTask?.cancel()

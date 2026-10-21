@@ -16,6 +16,9 @@ struct ContentView: View {
     @State private var showSavedConversations = false
     @State private var glossaryStore = GlossaryStore()
     @State private var showGlossary = false
+    /// El dedo está sobre el botón "Responder" (para no llamar a `beginReply()` en cada
+    /// movimiento del gesto).
+    @State private var isHoldingReply = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -207,6 +210,9 @@ struct ContentView: View {
                     if let liveTranscript {
                         liveMessageView(liveTranscript)
                     }
+                    if viewModel.replyPhase != .idle {
+                        liveReplyView
+                    }
                     statusMessages
                     Color.clear.frame(height: 1).id(Self.chatBottomID)
                 }
@@ -219,6 +225,8 @@ struct ContentView: View {
             .onChange(of: viewModel.exchanges.count) { scrollToBottom(proxy) }
             .onChange(of: viewModel.transcript) { scrollToBottom(proxy) }
             .onChange(of: viewModel.isTranslating) { scrollToBottom(proxy) }
+            .onChange(of: viewModel.replyTranscript) { scrollToBottom(proxy) }
+            .onChange(of: viewModel.replyPhase) { scrollToBottom(proxy) }
         }
     }
 
@@ -238,28 +246,36 @@ struct ContentView: View {
             .padding(.top, 40)
     }
 
+    /// Lo que se dijo (pequeño, en gris) y su traducción debajo (grande). Las frases de la otra
+    /// persona van a la izquierda; las del usuario ("Responder hablando"), a la derecha, como en
+    /// cualquier chat.
     private func messageView(for exchange: ConversationExchange) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(exchange.english)
+        let isMine = exchange.speaker == .me
+        let alignment: HorizontalAlignment = isMine ? .trailing : .leading
+        let textAlignment: TextAlignment = isMine ? .trailing : .leading
+        return VStack(alignment: alignment, spacing: 6) {
+            Text(exchange.original)
                 .font(.system(size: 15))
                 .foregroundStyle(palette.muted)
-            Text(exchange.spanish)
+            Text(exchange.translation)
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(palette.ink)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(textAlignment)
+        .padding(isMine ? .leading : .trailing, 32)
+        .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
         .contentShape(Rectangle())
         // Mantener pulsado para copiar (sustituye al botón "Copiar" de la tarjeta).
         .contextMenu {
             Button {
-                UIPasteboard.general.string = exchange.spanish
+                UIPasteboard.general.string = exchange.translation
             } label: {
                 Label("Copiar traducción", systemImage: "doc.on.doc")
             }
             Button {
-                UIPasteboard.general.string = exchange.english
+                UIPasteboard.general.string = exchange.original
             } label: {
-                Label("Copiar inglés", systemImage: "doc.on.doc")
+                Label("Copiar original", systemImage: "doc.on.doc")
             }
         }
         .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -270,8 +286,11 @@ struct ContentView: View {
     /// hasta que el reconocedor oye la siguiente, y no hay que pintarla dos veces).
     private var liveTranscript: String? {
         let text = viewModel.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, viewModel.state == .listening else { return nil }
-        if let last = viewModel.exchanges.last?.english, last == text, !viewModel.isTranslating {
+        guard !text.isEmpty, viewModel.state == .listening, viewModel.replyPhase == .idle else { return nil }
+        // Se compara con la última frase de la OTRA persona: la última del chat puede ser una
+        // respuesta del usuario.
+        let lastFromOther = viewModel.exchanges.last { $0.speaker == .other }?.original
+        if lastFromOther == text, !viewModel.isTranslating {
             return nil
         }
         return text
@@ -292,6 +311,33 @@ struct ContentView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Lo que el usuario va diciendo mientras mantiene "Responder" (a la derecha, como sus
+    /// frases), y los puntos mientras se traduce al soltar.
+    private var liveReplyView: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            if !viewModel.replyTranscript.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(viewModel.replyTranscript)
+                        .font(.system(size: 17))
+                        .foregroundStyle(palette.inInk)
+                        .multilineTextAlignment(.trailing)
+                    if viewModel.replyPhase == .speaking {
+                        BlinkingCaret(color: Palette.accent)
+                    }
+                }
+            } else if viewModel.replyPhase == .speaking {
+                Text("Habla en español…")
+                    .font(.system(size: 17))
+                    .foregroundStyle(palette.muted)
+            }
+            if viewModel.replyPhase == .translating {
+                TypingDots(color: Palette.accent)
+            }
+        }
+        .padding(.leading, 32)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     /// Errores al final del chat: el bloqueante (`state == .error`, p. ej. permiso denegado) y
@@ -328,10 +374,57 @@ struct ContentView: View {
                 .contentTransition(.opacity)
                 .animation(.spring(response: 0.3, dampingFraction: 1.0), value: micLabel)
 
+            replyButton
+
             latencyDisclosure
         }
         .padding(.top, 16)
         .padding(.bottom, 24)
+    }
+
+    /// "Responder hablando": mantener pulsado, hablar en español, soltar → suena en inglés por
+    /// el altavoz. Gesto de arrastre con distancia mínima 0 para detectar "pulsar" y "soltar"
+    /// por separado (un `Button` solo avisa al soltar).
+    private var replyButton: some View {
+        let isSpeaking = viewModel.replyPhase == .speaking
+        return HStack(spacing: 8) {
+            Image(systemName: isSpeaking ? "waveform" : "mic.fill")
+            Text(replyButtonLabel)
+                .contentTransition(.opacity)
+        }
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(isSpeaking ? Color(hex: 0x06210f) : palette.ink)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 11)
+        .background(isSpeaking ? Palette.accent : palette.chip, in: Capsule())
+        .scaleEffect(isSpeaking ? 1.05 : 1)
+        .opacity(viewModel.replyPhase == .translating ? 0.5 : 1)
+        .animation(.spring(response: 0.25, dampingFraction: 1.0), value: viewModel.replyPhase)
+        .contentShape(Capsule())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    guard !isHoldingReply else { return }
+                    isHoldingReply = true
+                    viewModel.beginReply()
+                }
+                .onEnded { _ in
+                    isHoldingReply = false
+                    viewModel.endReply()
+                }
+        )
+        .sensoryFeedback(.impact(weight: .medium), trigger: isHoldingReply)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Responder en inglés")
+        .accessibilityHint("Mantén pulsado, habla en español y suelta: sonará en inglés por el altavoz.")
+    }
+
+    private var replyButtonLabel: String {
+        switch viewModel.replyPhase {
+        case .idle: "Mantén para responder"
+        case .speaking: "Suelta para traducir"
+        case .translating: "Traduciendo tu respuesta…"
+        }
     }
 
     private var micButton: some View {

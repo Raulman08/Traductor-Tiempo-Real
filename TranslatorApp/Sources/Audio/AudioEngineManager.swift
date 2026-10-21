@@ -124,6 +124,12 @@ nonisolated final class AudioEngineManager {
         outputIsSpeaker && pendingPlayback.withLock { $0.buffers } > 0
     }
 
+    /// Si queda traducción por sonar. Lo usa "Responder hablando" para saber cuándo ha terminado
+    /// de sonar la respuesta y se puede volver a escuchar.
+    var isPlaybackActive: Bool {
+        pendingPlayback.withLock { $0.buffers } > 0
+    }
+
     private static func rate(forBacklog seconds: Double) -> Float {
         speedSteps.first { seconds >= $0.backlogSeconds }?.rate ?? 1
     }

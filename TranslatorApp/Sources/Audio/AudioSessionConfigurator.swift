@@ -15,6 +15,35 @@ import Dispatch
 /// (un "parar" seguido enseguida de "iniciar" nunca desactiva la sesión recién activada).
 nonisolated enum AudioSessionConfigurator {
     private static let queue = DispatchQueue(label: "com.example.traductor.audio-session", qos: .userInitiated)
+    private static let categoryOptions: AVAudioSession.CategoryOptions = [
+        .allowBluetoothHFP, .allowBluetoothA2DP, .defaultToSpeaker,
+    ]
+
+    /// Si la salida tiene que ir al altavoz del iPhone aunque haya auriculares ("Responder
+    /// hablando": la otra persona tiene que oír la respuesta en inglés). Solo se toca dentro de
+    /// `queue` (serie), de ahí `nonisolated(unsafe)`.
+    private nonisolated(unsafe) static var forceSpeaker = false
+    private nonisolated(unsafe) static var isSpeakerOverridden = false
+
+    /// Fuerza (o deja de forzar) el altavoz. Se recuerda: si la sesión se reactiva (llamada,
+    /// cambio de ruta), `activateNow()` lo vuelve a aplicar.
+    static func setForceSpeaker(_ enabled: Bool) {
+        queue.async {
+            forceSpeaker = enabled
+            applySpeakerOverride(on: AVAudioSession.sharedInstance())
+        }
+    }
+
+    private static func applySpeakerOverride(on session: AVAudioSession) {
+        guard forceSpeaker != isSpeakerOverridden else { return }
+        do {
+            try session.overrideOutputAudioPort(forceSpeaker ? .speaker : .none)
+            isSpeakerOverridden = forceSpeaker
+        } catch {
+            // Sin altavoz forzado la respuesta sonará por los auriculares: peor, pero la sesión
+            // sigue funcionando.
+        }
+    }
 
     static func activate() async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -35,19 +64,23 @@ nonisolated enum AudioSessionConfigurator {
     /// garantiza que un `activate()` posterior se ejecute después.
     static func deactivate() {
         queue.async {
+            forceSpeaker = false
+            applySpeakerOverride(on: AVAudioSession.sharedInstance())
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
 
     private static func activateNow() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(
-            .playAndRecord,
-            mode: .default,
-            options: [.allowBluetoothHFP, .allowBluetoothA2DP, .defaultToSpeaker]
-        )
+        // Solo si cambia: volver a fijar la misma categoría puede deshacer el altavoz forzado
+        // (y provocar un cambio de ruta que recrea la sesión en bucle).
+        if session.category != .playAndRecord || session.mode != .default || session.categoryOptions != categoryOptions {
+            try session.setCategory(.playAndRecord, mode: .default, options: categoryOptions)
+            isSpeakerOverridden = false
+        }
         try session.setActive(true)
         try preferBuiltInMicrophone(on: session)
+        applySpeakerOverride(on: session)
     }
 
     private static func preferBuiltInMicrophone(on session: AVAudioSession) throws {

@@ -22,6 +22,8 @@ final class OnDeviceEngine: TranslationEngine {
     private var pendingText = ""
     private var segmentStart: ContinuousClock.Instant?
     private var lastUpdateTime: ContinuousClock.Instant = .now
+    /// Tras `finishSpeaking()`: al cerrar la frase no se vuelve a abrir el reconocimiento.
+    private var isFinishing = false
 
     /// `write(_:toBufferCallback:)` invoca el callback desde un hilo interno de AVSpeechSynthesis,
     /// no el main actor — igual que `request`, necesita `nonisolated(unsafe)` para poder tocarlo
@@ -90,6 +92,22 @@ final class OnDeviceEngine: TranslationEngine {
         let utterance = AVSpeechUtterance(string: direction.synthesisWarmUpText)
         utterance.voice = voice
         synthesizer.write(utterance) { _ in }
+    }
+
+    /// Al soltar "Responder": se deja de pasar audio al reconocedor (`endAudio`), que entonces
+    /// da su resultado definitivo — y eso ya cierra la frase (`handle` → `commitSegment`). El
+    /// temporizador es un respaldo por si ese resultado no llega (p. ej. no se dijo nada).
+    func finishSpeaking() {
+        isFinishing = true
+        renewalTask?.cancel()
+        renewalTask = nil
+        segmentTask?.cancel()
+        request?.endAudio()
+        segmentTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !Task.isCancelled else { return }
+            self?.commitSegment()
+        }
     }
 
     func stop() async {
@@ -210,8 +228,7 @@ final class OnDeviceEngine: TranslationEngine {
         }
         segmentStart = nil
         guard !text.isEmpty else {
-            endRecognition()
-            beginRecognition()
+            restartRecognitionUnlessFinishing()
             return
         }
         // No se cancela la frase anterior: se encolan en orden (tanto `TranslationBridge` como
@@ -229,8 +246,16 @@ final class OnDeviceEngine: TranslationEngine {
                 continuation.yield(.failure(.translationFailed(error.localizedDescription)))
             }
         }
+        restartRecognitionUnlessFinishing()
+    }
+
+    /// Tras cada frase se abre un reconocimiento nuevo para la siguiente, salvo si el usuario ya
+    /// ha dicho que terminó (`finishSpeaking()`).
+    private func restartRecognitionUnlessFinishing() {
         endRecognition()
-        beginRecognition()
+        if !isFinishing {
+            beginRecognition()
+        }
     }
 
     /// `nonisolated` para que el cierre que recibe cada buffer no se infiera aislado al main

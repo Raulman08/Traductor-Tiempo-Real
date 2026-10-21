@@ -67,8 +67,9 @@ y base directa del modo de dos.
 
 1. Cerrar pruebas pendientes del usuario: ajuste del paso 3 (400 ms tras punto) y paso 5 (ritmo
    adaptativo, monólogo de 30-60 s).
-2. **Preparación: sentido de traducción configurable + quién habla en cada frase.** ← en curso
-3. **Responder hablando** (sustituye al 9).
+2. **Preparación: sentido de traducción configurable + quién habla en cada frase.** Hecho y
+   probado (todo sigue igual, 21/10/2026).
+3. **Responder hablando** (sustituye al 9). ← en curso
 4. 11 (palabras dudosas) y 13 (buscar y exportar).
 5. Prototipo del modo de dos iPhones (MultipeerConnectivity: wifi/Bluetooth directo, gratis,
    sin servidor). Necesita el segundo iPhone.
@@ -889,6 +890,82 @@ Es un cambio interno: lo importante es que **todo siga igual**.
 4. El resumen con IA de una conversación antigua sigue funcionando.
 5. Al abrir la app por primera vez tras el cambio, **puede salir un aviso del sistema para
    descargar idiomas** (por el segundo traductor, español → inglés). Aceptar.
+
+**Resultado (21/10/2026): el usuario confirma que todo sigue igual que antes.**
+
+---
+
+## Responder hablando (sustituye al paso 9)
+
+### Qué hace
+
+Botón **"Mantén para responder"** debajo del micrófono:
+1. **Pulsar:** si la sesión estaba parada, se inicia. El micro deja de ir a la otra persona y
+   va a un motor **español → inglés** (`OnDeviceEngine(direction: .spanishToEnglish)`). La
+   salida se fuerza al **altavoz del iPhone** aunque haya auriculares, para que la otra persona
+   oiga la respuesta. Lo que se va diciendo aparece en vivo a la derecha del chat.
+2. **Soltar:** se cierra la frase ya (`finishSpeaking()`: `endAudio` → resultado definitivo →
+   traducción), sin esperar la pausa. El micro no escucha a nadie mientras suena la respuesta
+   (si no, el motor de la otra persona la oiría por el altavoz y la volvería a traducir).
+3. **Al terminar de sonar** (cola vacía + 400 ms sin audio nuevo; o 5 s sin traducción si no se
+   dijo nada): el micro vuelve a la otra persona y la salida vuelve a los auriculares.
+
+En el chat, las frases del usuario van **a la derecha**: su español en pequeño y el inglés
+debajo en grande (simétrico a las de la otra persona). Igual en el detalle de las
+conversaciones guardadas. Se guardan con `speaker: .me` y `direction: .spanishToEnglish`.
+
+### Piezas
+
+- **`AudioInputRouter`** (nuevo, `Audio/`): decide a qué motor va cada buffer del micro
+  (`.main` / `.reply` / `.muted`). Lo usa `AudioEngineManager.onBuffer` desde el hilo de audio;
+  sobrevive a `recoverPipeline()`.
+- **`TranslationEngine.finishSpeaking()`** (con implementación vacía por defecto) y su versión
+  en `OnDeviceEngine`: cierra la frase y no vuelve a abrir el reconocimiento (`isFinishing`),
+  con un respaldo de 1,5 s si el resultado definitivo no llega.
+- **`AudioSessionConfigurator.setForceSpeaker(_:)`**: `overrideOutputAudioPort(.speaker)` en su
+  cola serie. Se recuerda y se reaplica si la sesión se reactiva. `activateNow()` ya no vuelve a
+  fijar la categoría si no ha cambiado (eso deshacía el altavoz forzado y podía provocar un
+  bucle de cambios de ruta).
+- **`AudioEngineManager.isPlaybackActive`**: si queda audio por sonar.
+- **`SessionViewModel`**: `beginReply()` / `endReply()` / `finishReply()`, `replyPhase`
+  (`.idle` / `.speaking` / `.translating`) y `replyTranscript`. Las latencias del desplegable
+  siguen siendo solo las de la otra persona.
+- **`ContentView`**: `replyButton` (gesto de arrastre con distancia 0 para detectar pulsar y
+  soltar por separado), `liveReplyView`, y `messageView` alineado según quién habla.
+
+### Cómo probarlo
+
+**Hay un archivo nuevo: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. **Compila** (si no, pasarme el error).
+2. **Con auriculares:** iniciar, que la otra persona (o un vídeo) diga algo en inglés → se
+   traduce como siempre. Luego **mantener "Responder"**, decir una frase en español y soltar →
+   tiene que sonar en inglés **por el altavoz del iPhone** (no por los auriculares) y aparecer a
+   la derecha del chat. Después, la otra persona vuelve a oírse traducida por los auriculares.
+3. **Sin auriculares:** lo mismo; la respuesta suena por el altavoz y **no** se vuelve a
+   traducir al español.
+4. **Con la sesión parada:** mantener "Responder" directamente → inicia la sesión y funciona.
+5. **Pulsar y soltar sin decir nada:** a los ~5 s vuelve a la normalidad sin errores.
+6. **Detener a mitad de una respuesta:** no se queda pillado.
+7. Guardar la conversación y abrirla en el reloj: las respuestas salen a la derecha. Resumir con
+   IA: debe distinguir lo que dijiste tú de lo que dijo la otra persona.
+
+### Riesgos conocidos (a vigilar en la prueba)
+
+- **Las primeras palabras al pulsar** pueden perderse: el motor de la respuesta tarda un
+  instante en arrancar, y forzar el altavoz puede hacer que iOS reconfigure el audio
+  (`AVAudioEngineConfigurationChange` → la sesión se recrea). Si pasa, esperar medio segundo
+  tras pulsar antes de hablar, o arrancar el motor de respuesta por adelantado.
+- **Dos reconocedores a la vez** (inglés de la sesión, parado sin audio, y español de la
+  respuesta): no debería ser problema, pero si da un error de reconocimiento al responder,
+  habría que pausar el de la sesión.
+- **Altavoz forzado con auriculares Bluetooth:** si la respuesta sale por los auriculares, el
+  override no está funcionando con esa ruta.
 
 ---
 

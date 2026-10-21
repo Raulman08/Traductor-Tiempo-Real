@@ -27,6 +27,15 @@ protocol TranslationEngine: AnyObject {
 
     /// Pipeline events emitted as audio moves through ASR, translation and TTS.
     var events: AsyncStream<TranslationEngineEvent> { get }
+
+    /// "Ya he terminado de hablar": cierra la frase en curso sin esperar la pausa de silencio y
+    /// no empieza a escuchar otra. Lo usa "Responder hablando" al soltar el botón.
+    func finishSpeaking()
+}
+
+extension TranslationEngine {
+    /// Por defecto no hace nada: solo los motores que soportan "Responder hablando" lo necesitan.
+    func finishSpeaking() {}
 }
 
 /// A single event surfaced by a `TranslationEngine` while processing one session.

@@ -156,14 +156,19 @@ private struct ConversationDetailView: View {
                 ConversationAssistantSection(store: store, conversation: conversation)
             }
             Section("Conversación") {
+                // Como en el chat en vivo: lo dicho en pequeño, la traducción debajo; las frases
+                // del usuario ("Responder hablando") a la derecha.
                 ForEach(conversation.exchanges) { exchange in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(exchange.english)
+                    let isMine = exchange.speaker == .me
+                    VStack(alignment: isMine ? .trailing : .leading, spacing: 6) {
+                        Text(exchange.original)
                             .font(.system(size: 15))
                             .foregroundStyle(.secondary)
-                        Text(exchange.spanish)
+                        Text(exchange.translation)
                             .font(.system(size: 17, weight: .semibold))
                     }
+                    .multilineTextAlignment(isMine ? .trailing : .leading)
+                    .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
                     .padding(.vertical, 4)
                 }
             }
