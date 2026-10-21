@@ -26,6 +26,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | **Hecho — funciona muy bien en el iPhone (21/10/2026)** |
 | — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | **Resuelto**: al revertir el paso 6 vuelve a traducir (21/10/2026) |
 | 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho — el usuario nota mejor rendimiento (21/10/2026)**. Sin cifras todavía |
+| — | **Rediseño tipo chat** (pedido por el usuario): toda la conversación en pantalla, inglés arriba y español debajo | Funcionalidad / interfaz | **Hecho en código — pendiente de probar**. Backup de las tarjetas: rama `backup/tarjetas-2026-10-21` |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
@@ -715,6 +716,57 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
   larga incluso recortada; bajar `maxTranscriptCharacters`.
 - **Error de "guardrail"/contenido sensible:** el filtro de seguridad de Apple ha bloqueado la
   respuesta; no se puede desactivar.
+
+---
+
+## Rediseño tipo chat (21/10/2026)
+
+### Petición del usuario
+
+Misma estética, pero en vez de las dos tarjetas (inglés / español) un fondo vacío donde la
+conversación se va llenando a medida que se habla: el inglés y debajo el español, pudiendo ver
+**toda la conversación** mientras continúa. Pensado para el futuro modo de dos iPhones (ver
+`docs/ROADMAP.md`, "Modo conversación entre dos iPhones").
+
+### Backup antes del cambio
+
+- Rama **`backup/tarjetas-2026-10-21`** y etiqueta **`backup-tarjetas-2026-10-21`** (commit
+  `3640be6`), subidas a GitHub: la app exactamente como estaba, con las tarjetas.
+- Para volver a las tarjetas en el Mac: `git checkout backup/tarjetas-2026-10-21` (y regenerar
+  el proyecto). Para volver al chat: `git checkout main`.
+
+### Qué se ha hecho (`ContentView.swift`)
+
+- Fuera las tarjetas EN/ES, el botón "Copiar" y el historial de 5 frases
+  (`SessionViewModel.previousExchanges` eliminado).
+- **`chatArea`**: un `ScrollView` que ocupa todo el hueco entre la cabecera y el botón del
+  micrófono, con **todas** las frases de la sesión (`viewModel.exchanges`):
+  - Cada frase: inglés pequeño en gris y, debajo, el español grande (22 pt, seminegrita).
+  - Al final, la frase **en vivo**: lo que se está diciendo, con el cursor parpadeante, y los
+    puntos de "traduciendo" mientras llega la traducción. No se duplica con la última frase ya
+    traducida.
+  - Baja solo al llegar texto nuevo (`defaultScrollAnchor(.bottom)` + `scrollTo`).
+  - **Mantener pulsada una frase** → "Copiar traducción" / "Copiar inglés".
+  - Los errores salen al final del chat. El aviso no bloqueante (`lastError`, p. ej. una frase
+    que no se pudo traducir) antes no se mostraba en ningún sitio; ahora sale en naranja.
+  - Sin nada: "Pulsa el micrófono para empezar. La conversación irá apareciendo aquí."
+- Al pulsar Detener la conversación se queda en pantalla; la goma la limpia (como antes).
+- El `VStack` + `Spacer` que se usaba por miedo a la "franja negra" ya no hace falta: aquella
+  franja era la falta de `UILaunchScreen` (ver `docs/DEBUG_LOG.md`), no un problema de SwiftUI.
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos).
+
+1. Pantalla vacía con el mensaje inicial, la cabecera arriba y el micrófono abajo, **sin bandas
+   negras** y llenando la pantalla.
+2. Hablar varias frases: cada una aparece como bloque inglés + español, y la pantalla baja sola.
+3. Mientras se habla, la frase en vivo aparece al final; al traducirse se convierte en bloque
+   normal **sin quedar repetida**.
+4. Con muchas frases: se puede subir para leer las anteriores (y al llegar una nueva vuelve abajo).
+5. Mantener pulsada una frase → copiar.
+6. Detener → la conversación se queda; goma → se limpia.
+7. Modo claro y oscuro.
 
 ---
 

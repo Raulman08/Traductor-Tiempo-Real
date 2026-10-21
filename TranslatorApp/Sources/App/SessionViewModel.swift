@@ -12,19 +12,11 @@ final class SessionViewModel {
     private(set) var translation: String = ""
     private(set) var lastError: String?
     private(set) var isTranslating = false
-    /// Todas las frases de la sesión actual, en orden — sin límite, es lo que se guarda entero
-    /// en `ConversationStore` al parar. `translation` sigue siendo la frase actual/protagonista;
-    /// la última entrada aquí coincide con ella.
+    /// Todas las frases de la sesión actual, en orden — sin límite: es lo que muestra el chat de
+    /// `ContentView` y lo que se guarda entero en `ConversationStore` al parar. La última entrada
+    /// coincide con `translation`.
     private(set) var exchanges: [ConversationExchange] = []
-    private static let maxHistoryDisplay = 5
     let latency = LatencyRecorder()
-
-    /// Lo ya dicho ANTES de la frase actual, más reciente primero, acotado a
-    /// `maxHistoryDisplay` para no crecer sin límite en pantalla — a diferencia de `exchanges`,
-    /// que guarda la conversación completa para el historial guardado.
-    var previousExchanges: [ConversationExchange] {
-        Array(exchanges.dropLast().suffix(Self.maxHistoryDisplay).reversed())
-    }
 
     // Motor y audio (captura + reproducción) se crean de cero en cada `startSession()` (no se reutilizan
     // entre sesiones): tanto `SFSpeechRecognizer` como `AVAudioEngine` se han mostrado poco

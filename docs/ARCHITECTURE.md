@@ -91,6 +91,11 @@ conectar/desconectar los auriculares a mitad de conversación.
 
 ## Interfaz
 
+> **21/10/2026: las tarjetas se han sustituido por una interfaz tipo chat** (toda la
+> conversación, inglés arriba y español debajo de cada frase) — ver `docs/MEJORAS.md`,
+> "Rediseño tipo chat". Lo de abajo describe la versión con tarjetas, guardada en la rama
+> `backup/tarjetas-2026-10-21`.
+
 `ContentView` implementa el mockup de diseño (`voice-translator-mobile-interface`,
 handoff recibido como `.dc.html`): dos tarjetas, inglés arriba (fondo sutil) y español abajo
 (fondo con la luminosidad OPUESTA al tema — claro sobre oscuro, oscuro sobre claro — para que la

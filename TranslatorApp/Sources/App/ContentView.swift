@@ -13,7 +13,6 @@ struct ContentView: View {
     @State private var conversationStore: ConversationStore
     @State private var viewModel: SessionViewModel
     @State private var showLatencyDetail = false
-    @State private var justCopied = false
     @State private var showSavedConversations = false
     @State private var glossaryStore = GlossaryStore()
     @State private var showGlossary = false
@@ -35,20 +34,13 @@ struct ContentView: View {
         ZStack {
             palette.background.ignoresSafeArea()
 
-            // Vuelta a la estructura confirmada en dispositivo real antes del rediseño (ver
-            // `git show 9bce23b:.../ContentView.swift`): `VStack` sin ningún `.frame(maxWidth:/
-            // maxHeight: .infinity)` ni `.safeAreaInset`, solo `Spacer(minLength:)` repartiendo
-            // el hueco. Las versiones con `ScrollView`+`.safeAreaInset`+frame explícito a
-            // pantalla completa se probaron todas y ninguna llenaba la pantalla en real device
-            // (quedaba una franja negra arriba/abajo, inmune a los cuatro intentos) — este
-            // `VStack` con `Spacer` es el único patrón confirmado que sí la llena. El coste es
-            // que el contenido ya no se desplaza si es muy largo; por eso `historyView` tiene su
-            // propio `ScrollView` acotado en vez de dejar crecer toda la pantalla sin límite.
+            // Cabecera arriba, chat ocupando todo el hueco (el `ScrollView` se expande solo) y
+            // botón abajo. Nota: la "franja negra" que obligó a evitar `ScrollView` a pantalla
+            // completa no era de SwiftUI sino de la falta de `UILaunchScreen` (ver
+            // docs/DEBUG_LOG.md), así que este patrón estándar ya es seguro.
             VStack(spacing: 0) {
                 header
-                Spacer(minLength: 12)
-                cardsArea
-                Spacer(minLength: 12)
+                chatArea
                 micArea
             }
         }
@@ -177,161 +169,129 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Tarjetas
+    // MARK: - Chat
 
-    private var cardsArea: some View {
-        VStack(spacing: 12) {
-            englishCard
-            spanishCard
+    /// Toda la conversación de la sesión, como un chat: cada frase en inglés (pequeña, en gris)
+    /// con su traducción al español debajo (grande, protagonista), y la frase que se está
+    /// diciendo ahora mismo al final, en vivo. Sustituye a las dos tarjetas EN/ES + historial de
+    /// 5 frases (backup en la rama `backup/tarjetas-2026-10-21`).
+    ///
+    /// Pensado para el modo de dos iPhones del futuro (ver docs/ROADMAP.md): cada bloque es una
+    /// frase de un hablante, así que bastará con alinearlos a un lado u otro según quién hable.
+    private var chatArea: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 22) {
+                    if viewModel.exchanges.isEmpty && liveTranscript == nil {
+                        emptyChat
+                    }
+                    ForEach(viewModel.exchanges) { exchange in
+                        messageView(for: exchange)
+                    }
+                    if let liveTranscript {
+                        liveMessageView(liveTranscript)
+                    }
+                    statusMessages
+                    Color.clear.frame(height: 1).id(Self.chatBottomID)
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            // Empieza abajo y se queda abajo al crecer, como cualquier app de chat.
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: viewModel.exchanges.count) { scrollToBottom(proxy) }
+            .onChange(of: viewModel.transcript) { scrollToBottom(proxy) }
+            .onChange(of: viewModel.isTranslating) { scrollToBottom(proxy) }
         }
-        .padding(.horizontal, 16)
     }
 
-    private var englishCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("ENGLISH")
-                .font(.system(size: 12, weight: .semibold))
-                .tracking(1)
-                .foregroundStyle(palette.muted)
-            englishBody
+    private static let chatBottomID = "chat-bottom"
+
+    private func scrollToBottom(_ proxy: ScrollViewProxy) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 1.0)) {
+            proxy.scrollTo(Self.chatBottomID, anchor: .bottom)
         }
-        // El padding va ANTES del `.frame(maxWidth:.infinity)`: si fuera al revés, el
-        // contenido se expande primero a todo el ancho disponible y el padding se suma por
-        // fuera, desbordando el espacio real que le dio `cardsArea` — la tarjeta acababa más
-        // ancha/alta de lo permitido y empujaba el resto de la pantalla fuera de los bordes.
-        .padding(.horizontal, 24)
-        .padding(.vertical, 22)
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-        .background(palette.inCard, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.transcript)
     }
 
-    @ViewBuilder
-    private var englishBody: some View {
-        if viewModel.transcript.isEmpty {
-            Text("Pulsa el micrófono para empezar a hablar.")
-                .font(.system(size: 19))
+    private var emptyChat: some View {
+        Text("Pulsa el micrófono para empezar.\nLa conversación irá apareciendo aquí.")
+            .font(.system(size: 19))
+            .foregroundStyle(palette.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 40)
+    }
+
+    private func messageView(for exchange: ConversationExchange) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(exchange.english)
+                .font(.system(size: 15))
                 .foregroundStyle(palette.muted)
-        } else {
+            Text(exchange.spanish)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(palette.ink)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        // Mantener pulsado para copiar (sustituye al botón "Copiar" de la tarjeta).
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = exchange.spanish
+            } label: {
+                Label("Copiar traducción", systemImage: "doc.on.doc")
+            }
+            Button {
+                UIPasteboard.general.string = exchange.english
+            } label: {
+                Label("Copiar inglés", systemImage: "doc.on.doc")
+            }
+        }
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
+    }
+
+    /// Lo que se está diciendo ahora y todavía no tiene traducción. `nil` si no hay nada o si
+    /// es la misma frase que la última ya traducida (el transcript se queda con la frase anterior
+    /// hasta que el reconocedor oye la siguiente, y no hay que pintarla dos veces).
+    private var liveTranscript: String? {
+        let text = viewModel.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, viewModel.state == .listening else { return nil }
+        if let last = viewModel.exchanges.last?.english, last == text, !viewModel.isTranslating {
+            return nil
+        }
+        return text
+    }
+
+    private func liveMessageView(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(viewModel.transcript)
-                    .font(.system(size: 19))
+                Text(text)
+                    .font(.system(size: 17))
                     .foregroundStyle(palette.inInk)
-                    // Límite defensivo: sin esto, una frase muy larga podría crecer sin tope y
-                    // empujar el resto de la pantalla — ver nota en `body` sobre por qué ya no
-                    // hay ningún `ScrollView`/`.frame(maxHeight: .infinity)` que absorba eso.
-                    .lineLimit(4)
-                if viewModel.state == .listening {
+                if !viewModel.isTranslating {
                     BlinkingCaret(color: Palette.accent)
                 }
             }
-        }
-    }
-
-    private var spanishCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                HStack(spacing: 8) {
-                    Circle().fill(Palette.accent).frame(width: 6, height: 6)
-                    Text("ESPAÑOL")
-                        .font(.system(size: 12, weight: .semibold))
-                        .tracking(1)
-                        .foregroundStyle(palette.outMuted)
-                }
-                Spacer()
-                if showCopyButton {
-                    copyButton
-                }
-            }
-            translationBody
-            if !viewModel.previousExchanges.isEmpty {
-                Divider().overlay(palette.outChip)
-                historyView
+            if viewModel.isTranslating {
+                TypingDots(color: Palette.accent)
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 24)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(palette.outCard, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: palette.outShadow, radius: palette.outShadowRadius, y: palette.outShadowY)
-        .animation(.spring(response: 0.35, dampingFraction: 1.0), value: viewModel.translation)
-        .animation(.spring(response: 0.35, dampingFraction: 1.0), value: viewModel.state)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var showCopyButton: Bool {
-        guard case .error = viewModel.state else {
-            return !viewModel.translation.isEmpty
-        }
-        return false
-    }
-
-    private var copyButton: some View {
-        Button {
-            UIPasteboard.general.string = viewModel.translation
-            justCopied = true
-            Task {
-                try? await Task.sleep(for: .milliseconds(1400))
-                justCopied = false
-            }
-        } label: {
-            Text(justCopied ? "Copiado" : "Copiar")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(palette.outInk)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(palette.outChip, in: Capsule())
-        }
-        .buttonStyle(PressableButtonStyle())
-        .contentTransition(.opacity)
-        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: justCopied)
-    }
-
+    /// Errores al final del chat: el bloqueante (`state == .error`, p. ej. permiso denegado) y
+    /// el no bloqueante (`lastError`, p. ej. una frase que no se pudo traducir), que antes no se
+    /// mostraba en ningún sitio.
     @ViewBuilder
-    private var translationBody: some View {
+    private var statusMessages: some View {
         if case .error(let message) = viewModel.state {
-            Text(message)
-                .font(.system(size: 20, weight: .semibold))
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.red)
-        } else if viewModel.translation.isEmpty && !viewModel.isTranslating {
-            Text("La traducción aparecerá aquí.")
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(palette.outMuted)
-        } else {
-            VStack(alignment: .leading, spacing: 10) {
-                if !viewModel.translation.isEmpty {
-                    Text(viewModel.translation)
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(palette.outInk)
-                        .lineLimit(4)
-                }
-                if viewModel.isTranslating {
-                    TypingDots(color: Palette.accent)
-                }
-            }
+        } else if let error = viewModel.lastError {
+            Label(error, systemImage: "exclamationmark.circle")
+                .font(.system(size: 14))
+                .foregroundStyle(.orange)
         }
-    }
-
-    /// Traducciones anteriores de esta sesión, de más a menos reciente, sin límite de líneas por
-    /// frase — para leerlas enteras basta con bajar. `ScrollView` acotado a una altura fija (no
-    /// toda la pantalla, como se probó antes y no funcionaba en real device): esto es lo único
-    /// de la tarjeta que puede crecer sin límite (hasta 5 frases, cada una potencialmente larga),
-    /// así que es lo único con su propio scroll — el resto de la pantalla usa `Spacer`, igual
-    /// que la versión confirmada en dispositivo real antes del rediseño. El desvanecido por
-    /// antigüedad es sutil a propósito (antes era casi ilegible a partir de la 3ª entrada) para
-    /// que las frases más atrás se puedan seguir leyendo.
-    private var historyView: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(viewModel.previousExchanges.enumerated()), id: \.element.id) { index, exchange in
-                    Text(exchange.spanish)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(palette.outMuted)
-                        .opacity(1 - (Double(index) * 0.08))
-                }
-            }
-        }
-        .frame(maxHeight: 130)
-        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.previousExchanges)
     }
 
     // MARK: - Botón de micrófono
@@ -354,7 +314,7 @@ struct ContentView: View {
 
             latencyDisclosure
         }
-        .padding(.top, 34)
+        .padding(.top, 16)
         .padding(.bottom, 24)
     }
 
