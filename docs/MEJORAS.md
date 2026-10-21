@@ -23,7 +23,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Revertido (21/10/2026)**: lento, bloqueó la app y tras desactivarlo no traducía. Código vuelto al estado del paso 5 (`41bad89`). Aparcado |
 | — | **Bug: la app se congela al pulsar Detener** | Fiabilidad | **Arreglo en código — pendiente de probar** (ver §5 "Bug: congelación al Detener") |
-| 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | **Hecho en código — pendiente de compilar y probar** (archivos nuevos: regenerar el proyecto) |
+| 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | **Hecho — funciona muy bien en el iPhone (21/10/2026)** |
 | — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | **Resuelto**: al revertir el paso 6 vuelve a traducir (21/10/2026) |
 | 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho — el usuario nota mejor rendimiento (21/10/2026)**. Sin cifras todavía |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
@@ -701,6 +701,10 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 5. **Preguntar** algo concreto ("¿a qué hora quedamos?") y algo que NO se dijo: en lo segundo
    tiene que decir que no aparece, no inventar.
 6. Las conversaciones guardadas antes de este cambio se siguen viendo (no desaparecen).
+
+### Resultado (21/10/2026)
+
+**Confirmado por el usuario: "la IA está funcionando muy bien".** Compiló a la primera.
 
 ### Si sale mal
 
