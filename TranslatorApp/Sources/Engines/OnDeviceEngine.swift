@@ -67,8 +67,20 @@ final class OnDeviceEngine: TranslationEngine {
         }
         self.recognizer = recognizer
         pendingText = ""
+        warmUpSynthesizer()
         beginRecognition()
         scheduleRenewal()
+    }
+
+    /// La primera síntesis de cada sesión es la más lenta: el sistema tiene que cargar la voz
+    /// (y `bestSpanishVoice` recorre todas las voces instaladas la primera vez). Se sintetiza una
+    /// palabra al iniciar y se tira el audio, para que la primera frase real no pague esa carga.
+    /// `nonisolated` por la misma razón que `synthesize(_:phraseEndedAt:)`: el cierre lo invoca
+    /// el sintetizador desde su propio hilo.
+    nonisolated private func warmUpSynthesizer() {
+        let utterance = AVSpeechUtterance(string: "Hola.")
+        utterance.voice = Self.bestSpanishVoice
+        synthesizer.write(utterance) { _ in }
     }
 
     func stop() async {

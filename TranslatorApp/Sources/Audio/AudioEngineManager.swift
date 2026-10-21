@@ -19,7 +19,7 @@ import os
 /// y no en el sintetizador porque así acelera también lo que YA está en cola, y vale para
 /// cualquier motor. Ver docs/MEJORAS.md §5.
 ///
-/// Siempre se usa después de `AudioSessionConfigurator.activate()`, para que la entrada sea el
+/// Siempre se arranca después de `AudioSessionConfigurator.activate()`, para que la entrada sea el
 /// micrófono integrado y no el de los auriculares.
 ///
 /// No aislado al main actor a propósito: el callback del tap llega en un hilo de audio en tiempo

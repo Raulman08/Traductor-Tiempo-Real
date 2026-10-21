@@ -639,6 +639,10 @@ private struct TranslationSessionHost: View {
                 target: Locale.Language(identifier: "es")
             ) { session in
                 try? await session.prepareTranslation()
+                // Precalentamiento: la primera traducción carga el modelo en memoria y es la más
+                // lenta. Se hace una de prueba al abrir la app, para que no la pague la primera
+                // frase real de la conversación.
+                _ = try? await session.translate("Hello.")
                 for await request in TranslationBridge.shared.requests() {
                     do {
                         let response = try await session.translate(request.text)

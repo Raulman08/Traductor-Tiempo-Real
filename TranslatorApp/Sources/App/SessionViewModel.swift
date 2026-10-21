@@ -106,33 +106,38 @@ final class SessionViewModel {
         self.engine = engine
         let audio = AudioEngineManager()
         self.audio = audio
-        do {
-            try AudioSessionConfigurator.activate()
-            // `engine.submit` no es main-actor, así que se captura directamente (no vía `self`)
-            // para no cruzar el aislamiento de actor desde el hilo de audio en tiempo real.
-            audio.onBuffer = { buffer, _ in
-                engine.submit(buffer)
-            }
-            // Si iOS para el motor por un cambio de configuración de audio, se recrea todo igual
-            // que tras una interrupción — si no, el micrófono se queda muerto sin avisar.
-            audio.onConfigurationChange = { [weak self] in
-                self?.recoverPipeline()
-            }
-            // Arranca captura y reproducción a la vez, en el mismo motor: la cancelación de eco
-            // necesita los dos lados juntos — ver `AudioEngineManager`.
-            try audio.start()
-        } catch {
-            state = .error(error.localizedDescription)
-            self.engine = nil
-            self.audio = nil
-            return
+        // `engine.submit` no es main-actor, así que se captura directamente (no vía `self`)
+        // para no cruzar el aislamiento de actor desde el hilo de audio en tiempo real.
+        audio.onBuffer = { buffer, _ in
+            engine.submit(buffer)
         }
-        eventsTask = Task {
-            for await event in engine.events {
-                handle(event)
-            }
+        // Si iOS para el motor por un cambio de configuración de audio, se recrea todo igual
+        // que tras una interrupción — si no, el micrófono se queda muerto sin avisar.
+        audio.onConfigurationChange = { [weak self] in
+            self?.recoverPipeline()
         }
         Task {
+            do {
+                // Fuera del hilo principal (ver `AudioSessionConfigurator`): el botón responde
+                // al instante en vez de esperar a que el sistema active el audio.
+                try await AudioSessionConfigurator.activate()
+                // Mientras se activaba, el usuario pudo pulsar Detener o la sesión pudo
+                // recrearse (`recoverPipeline()`): si este ya no es el audio actual, no se arranca.
+                guard self.audio === audio else { return }
+                // Arranca captura y reproducción a la vez, en el mismo motor.
+                try audio.start()
+            } catch {
+                guard self.audio === audio else { return }
+                state = .error(error.localizedDescription)
+                self.engine = nil
+                self.audio = nil
+                return
+            }
+            eventsTask = Task {
+                for await event in engine.events {
+                    handle(event)
+                }
+            }
             do {
                 try await engine.start()
             } catch {

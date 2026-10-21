@@ -1,5 +1,8 @@
 # Plan de mejoras (rendimiento + funcionalidades)
 
+**Orden acordado (21/10/2026):** primero todo lo de rendimiento (pasos 1-6b), después las
+funcionalidades (7 en adelante).
+
 Documento vivo para continuar el trabajo paso a paso. Se va de uno en uno, en el orden de la
 tabla: cada paso se implementa, se prueba en el iPhone y solo entonces se pasa al siguiente.
 Origen: revisión del proyecto del 20/10/2026.
@@ -20,7 +23,8 @@ hasta que se confirme en el Mac/iPhone.**
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Revertido (21/10/2026)**: lento, bloqueó la app y tras desactivarlo no traducía. Código vuelto al estado del paso 5 (`41bad89`). Aparcado |
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — **desbloqueado**: iPhone 16 Pro Max con Apple Intelligence, iOS 27.0.1 |
-| — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | El arreglo `en-US`/`es-ES` **no funcionó**; se revirtió todo el paso 6. **Pendiente de confirmar que vuelve a traducir** |
+| — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | **Resuelto**: al revertir el paso 6 vuelve a traducir (21/10/2026) |
+| 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho en código — pendiente de probar** |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
@@ -540,6 +544,69 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
   ~1 s.
 - **Se repiten palabras o frases:** revisar cómo se juntan los trozos definitivos en
   `handle(text:isFinal:)`.
+
+---
+
+## 6b. Precalentamiento + audio fuera del hilo principal
+
+### Medida de partida (21/10/2026, tras revertir el paso 6)
+
+Frases simples, código del paso 5 (400 ms tras punto, ritmo adaptativo):
+
+| Medida | Paso 2 (línea base) | Paso 3 (250 ms) | **Ahora** |
+|---|---|---|---|
+| Retraso última frase | 0,8 s | 0,4 s | 0,9 s |
+| Retraso medio | 1,2 s | 0,6 s | **1,2 s** |
+| Peor retraso | 2,3 s | 0,9 s | 2,0 s |
+
+El paso de 250 → 400 ms tras punto explica ~0,15 s, no el doble. Sospecha: el **arranque en
+frío**: tras reinstalar idiomas / reiniciar, la primera traducción y la primera síntesis de
+voz cargan sus modelos y tardan mucho más (el "peor" de 2,0 s), y eso arrastra la media en una
+sesión corta de pocas frases. Sin el desglose por etapas no se puede confirmar.
+
+### Qué se ha hecho
+
+- **Precalentar la traducción** (`TranslationSessionHost`, al final de `ContentView.swift`): tras
+  `prepareTranslation()`, una traducción de prueba ("Hello.") al abrir la app. Así el modelo ya
+  está en memoria cuando llega la primera frase real.
+- **Precalentar la voz** (`OnDeviceEngine.warmUpSynthesizer()`): al iniciar cada sesión se
+  sintetiza "Hola." y se tira el audio. Carga la voz y calcula `bestSpanishVoice` (que recorre
+  todas las voces instaladas) antes de la primera frase.
+- **Sesión de audio fuera del hilo principal** (`AudioSessionConfigurator`): `activate()` ahora
+  es `async` y corre en una cola serie propia; `deactivate()` también va a esa cola. Quita el
+  aviso de Xcode "This method can lead to UI unresponsiveness if called on the main thread" y
+  el botón Iniciar/Detener responde sin esperar al sistema. La cola serie mantiene el orden:
+  parar e iniciar enseguida no desactiva la sesión nueva.
+  - `SessionViewModel.beginPipeline()`: arranca el audio cuando termina la activación, y si
+    mientras tanto se pulsó Detener (o se recreó la sesión), no lo arranca.
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos).
+
+1. **Mismas condiciones que la medida de partida** (frases simples, 5 frases), anotando si es con
+   auriculares o altavoz. Comparar medio y peor con 1,2 s / 2,0 s.
+2. **Abrir el desglose de la PRIMERA frase** y el de una frase posterior, y pasar los dos: si
+   la teoría del arranque en frío es cierta, ahora la primera debería tardar parecido a las demás.
+3. En la consola de Xcode ya **no** debería salir el aviso de `AVAudioSession_iOS.mm:978`.
+4. Pulsar Iniciar/Detener varias veces rápido: el micro tiene que funcionar siempre al iniciar.
+
+### Si sale mal
+
+- **Al iniciar no escucha** (sobre todo tras Detener/Iniciar rápido): revisar la comprobación
+  `self.audio === audio` en `beginPipeline()`.
+- **Se oye "Hola" al iniciar:** no debería (los buffers se tiran); si pasa, quitar
+  `warmUpSynthesizer()`.
+
+### Rendimiento: lo que queda después de esto
+
+- **Paso 5 (ritmo adaptativo):** hecho pero sin probar (monólogo de 30-60 s).
+- **Paso 6 (`SpeechAnalyzer`):** aparcado.
+- Idea sin hacer: dejar de reiniciar `SFSpeechRecognizer` tras cada frase (pierde a veces las
+  primeras palabras de la frase siguiente). Delicado porque los resultados parciales pueden
+  corregir palabras ya dichas; solo si en uso real se notan palabras perdidas.
+
+Con eso se cierra el bloque de rendimiento y se pasa a funcionalidades.
 
 ---
 
