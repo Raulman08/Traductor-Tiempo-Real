@@ -33,11 +33,9 @@ flowchart LR
 | `AudioSessionConfigurator` | Configura `AVAudioSession` (categoría, ruta de entrada forzada al mic integrado, modo background) | No |
 | `AudioEngineManager` | Un único `AVAudioEngine`: captura el micrófono (tap) y reproduce el audio traducido (`AVAudioPlayerNode`), sin auriculares ignora el micrófono mientras suena la traducción (eco); acelera la voz sin cambiar el tono (`AVAudioUnitTimePitch`, 1,15x-1,3x) si se acumulan más de 2 s de traducción por sonar; si iOS para el motor (`AVAudioEngineConfigurationChange`) avisa para recrearlo. Convierte a 22.050 Hz mono si una voz entrega otro formato | No |
 | `TranslationEngine` (protocolo) | Contrato ASR → traducción → TTS | — |
-| `OnDeviceEngine` | Implementación con frameworks de Apple, 100% en el iPhone; reconoce con `SFSpeechRecognizer` | Sí (es una implementación) |
-| `SpeechAnalyzerEngine` | Igual, pero reconoce con `SpeechAnalyzer` (iOS 26+): flujo continuo, sin renovar cada 50 s, solo traduce texto definitivo. **Desactivado**: lento y bloqueó la app en el iPhone (paso 6 de MEJORAS.md) | Sí (es una implementación) |
-| `SpanishSpeechOutput` / `PhrasePause` | Traducción + síntesis en español y heurística de pausas para cerrar frase, compartidas por los dos motores en el iPhone | No (lo usan ambos) |
+| `OnDeviceEngine` | Implementación con frameworks de Apple, 100% en el iPhone | Sí (es una implementación) |
 | `HomeServerEngine` | Implementación que delega en el servidor de casa vía Tailscale | Sí (es una implementación) |
-| `EngineConfiguration` | El único punto donde se elige qué motor se instancia (`preferSpeechAnalyzer`) | — |
+| `EngineConfiguration` | El único punto donde se elige qué motor se instancia | — |
 | `TranslationBridge` | Puente `AsyncStream` + `CheckedContinuation` entre `OnDeviceEngine` (imperativo) y la `TranslationSession` de SwiftUI | No (lo usa `OnDeviceEngine`; `HomeServerEngine` no lo necesita) |
 | `LatencyRecorder` | Retraso percibido (fin de frase → empieza a sonar la traducción): última frase, media y peor de la sesión; más el desglose por `PipelineStage` (no se suman entre sí) | No |
 | `SessionViewModel` / `ContentView` | Orquesta capture + engine + playback + UI | No |

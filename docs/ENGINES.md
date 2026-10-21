@@ -87,26 +87,6 @@ Frameworks de Apple, sin red, probado en dispositivo real:
   cancelar la anterior para "no acumular retraso" y se descartó: hacía que se perdieran frases
   enteras sin avisar cuando se hablaba sin pausas largas.
 
-## `SpeechAnalyzerEngine` (iOS 26+, paso 6 de MEJORAS.md)
-
-Mismo enfoque que `OnDeviceEngine` (todo en el iPhone, sin coste) y misma salida
-(`SpanishSpeechOutput`: Translation + `AVSpeechSynthesizer`), pero el reconocimiento usa
-`SpeechAnalyzer` + `SpeechTranscriber`:
-
-- Un único flujo continuo por sesión (`AsyncStream<AnalyzerInput>`), sin límite de ~1 minuto ni
-  reinicios tras cada frase.
-- El audio del micrófono se convierte en `submit(_:)` al formato que pide el analizador
-  (`bestAvailableAudioFormat`, normalmente 16 kHz mono), siempre a un buffer nuevo (el del tap se
-  reutiliza en cuanto vuelve el callback).
-- Resultados provisionales (`volatileResults`) para mostrar en pantalla; solo se traduce texto
-  definitivo (`isFinal`), y la frase se cierra con la misma `PhrasePause` que el otro motor
-  cuando no queda nada provisional.
-- El modelo de inglés se descarga la primera vez (`AssetInventory`), con un aviso en pantalla.
-- **Pendiente:** el glosario (`contextualStrings`) no se aplica todavía en este motor.
-
-Se elige con `EngineConfiguration.preferSpeechAnalyzer`. **Desactivado (`false`)** desde el
-21/10/2026: en el iPhone iba lento y bloqueó la app — ver MEJORAS.md §6.
-
 ## `HomeServerEngine` (Opción A, Fase 2 — sin empezar)
 
 Todo el trabajo pesado corre en el servidor de casa, accesible por Tailscale:

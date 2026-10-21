@@ -18,9 +18,9 @@ hasta que se confirme en el Mac/iPhone.**
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | **Probado (medio 0,6 s, peor 0,9 s) pero cortaba frases → ajuste a 400 ms tras punto, pendiente de probar** |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho — funciona en el iPhone, con acierto parcial (21/10/2026)** |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
-| 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Falló en el iPhone (lento + app bloqueada) → desactivado**, se usa el motor anterior. Pendiente de diagnóstico |
+| 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Revertido (21/10/2026)**: lento, bloqueó la app y tras desactivarlo no traducía. Código vuelto al estado del paso 5 (`41bad89`). Aparcado |
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — **desbloqueado**: iPhone 16 Pro Max con Apple Intelligence, iOS 27.0.1 |
-| — | **Arreglo urgente: la traducción dejó de funcionar** (idioma `en` rechazado) | Fiabilidad | **Arreglo en código — pendiente de probar** (ver §6 "Traducción rota") |
+| — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | El arreglo `en-US`/`es-ES` **no funcionó**; se revirtió todo el paso 6. **Pendiente de confirmar que vuelve a traducir** |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
@@ -398,7 +398,21 @@ una suena más tarde que la anterior: el retraso crece sin límite mientras dure
 
 ---
 
-## 6. `SpeechAnalyzer` (iOS 26)
+## 6. `SpeechAnalyzer` (iOS 26) — REVERTIDO
+
+> **Estado final (21/10/2026):** a petición del usuario, el código de la app se ha devuelto
+> exactamente al estado del paso 5 (commit `41bad89`): sin `SpeechAnalyzerEngine`, sin
+> `SpanishSpeechOutput`, `OnDeviceEngine` y `ContentView` como estaban (idiomas `en` → `es`).
+> Lo de abajo queda como registro de lo que se intentó.
+>
+> **Si tras revertir sigue sin traducir**, el problema no es del código sino del iPhone: la
+> prueba del motor nuevo descargó modelos de voz (`AssetInventory`) y puede haber dejado el
+> sistema de traducción en mal estado. Probar en este orden: (1) reiniciar el iPhone; (2) Ajustes
+> → Apps → Traducir → Idiomas descargados: borrar inglés y español y volver a descargarlos;
+> (3) borrar la app y reinstalarla desde Xcode.
+>
+> Si se retoma algún día: hacerlo en una rama aparte, y antes diagnosticar el bloqueo con la
+> captura del hilo principal (ver abajo).
 
 iPhone del usuario: **iOS 27.0.1** (confirmado el 21/10/2026), así que la API está disponible.
 
@@ -475,7 +489,8 @@ Error Domain=TranslationErrorDomain Code=18 "(null)" UserInfo={sourceLocale=…}
   rechaza como idioma de origen no válido. Antes funcionaba con "en"; no está claro qué lo cambió
   (quizá la descarga del modelo de `SpeechAnalyzer` vía `AssetInventory` en la prueba del motor
   nuevo, o un cambio de iOS). No es culpa del motor de reconocimiento.
-- **Arreglo:** origen `en-US` y destino `es-ES` explícitos.
+- **Arreglo intentado:** origen `en-US` y destino `es-ES` explícitos. **No funcionó**: con los
+  idiomas instalados seguía sin traducir. Revertido junto con el resto del paso 6.
 - **Diagnóstico añadido:** al abrir la app se imprime en la consola de Xcode
   `[Traductor] Disponibilidad en-US → es-ES: …`. Si **no** dice `installed`, faltan idiomas
   descargados: Ajustes → Apps → Traducir → Idiomas descargados → descargar inglés (EE. UU.) y

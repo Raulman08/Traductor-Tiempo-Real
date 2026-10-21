@@ -7,11 +7,10 @@ import Speech
 @MainActor
 final class OnDeviceEngine: TranslationEngine {
     let events: AsyncStream<TranslationEngineEvent>
-    /// `nonisolated(unsafe)`: se usa en `deinit` (no aislado), y `yield`/`finish` están
-    /// documentados como seguros desde cualquier hilo.
+    /// `nonisolated(unsafe)`: `AsyncStream.Continuation.yield(_:)` está documentado como seguro
+    /// desde cualquier hilo — lo usan tanto `synthesize(_:)` (nonisolated, hilo de
+    /// AVSpeechSynthesizer) como el resto de métodos (main actor).
     private nonisolated(unsafe) let continuation: AsyncStream<TranslationEngineEvent>.Continuation
-    /// Traducción + síntesis, compartidas con `SpeechAnalyzerEngine`.
-    private let output: SpanishSpeechOutput
 
     // Recreado en cada `start()` en vez de reusarse entre sesiones: `SFSpeechRecognizer` es
     // conocido por volverse poco fiable (deja de invocar al resultHandler) si se reutiliza la
@@ -24,15 +23,33 @@ final class OnDeviceEngine: TranslationEngine {
     private var segmentStart: ContinuousClock.Instant?
     private var lastUpdateTime: ContinuousClock.Instant = .now
 
+    /// `write(_:toBufferCallback:)` invoca el callback desde un hilo interno de AVSpeechSynthesis,
+    /// no el main actor — igual que `request`, necesita `nonisolated(unsafe)` para poder tocarlo
+    /// desde el método `nonisolated` que registra ese callback.
+    private nonisolated(unsafe) let synthesizer = AVSpeechSynthesizer()
+
     /// Leído desde `submit(_:)` en el hilo de audio en tiempo real, escrito desde el main actor
     /// en `beginRecognition()`/`endRecognition()`. `append(_:)` de
     /// `SFSpeechAudioBufferRecognitionRequest` está documentado como seguro desde cualquier hilo;
     /// `nonisolated(unsafe)` es necesario porque el compilador no puede verificar eso por sí solo.
     private nonisolated(unsafe) var request: SFSpeechAudioBufferRecognitionRequest?
 
+    /// Pausa sin palabras nuevas tras la que se da la frase por cerrada (respaldo).
+    private static let silencePause: Duration = .milliseconds(700)
+    /// Pausa más corta cuando el reconocedor ya ha puesto interrogación o exclamación al final:
+    /// la frase casi seguro ha terminado. No es cero porque el reconocedor a veces pone
+    /// puntuación provisional y la quita al oír la palabra siguiente — si llega texto nuevo en
+    /// este margen, se vuelve a esperar. Ver docs/MEJORAS.md §3.
+    private static let questionPause: Duration = .milliseconds(250)
+    /// Con punto hace falta más margen: el reconocedor pone un punto en cuanto hay una pausa
+    /// para pensar a mitad de frase ("I have to go to the store… to buy some milk"), y con
+    /// 250 ms se cortaba la frase en dos. Probado en dispositivo real (21/10/2026).
+    private static let periodPause: Duration = .milliseconds(400)
+    /// Abreviaturas que terminan en punto sin cerrar la frase ("Mr." Smith).
+    private static let abbreviations: Set<String> = ["mr.", "mrs.", "ms.", "dr.", "st.", "jr.", "sr.", "vs."]
+
     init() {
         (events, continuation) = AsyncStream.makeStream()
-        output = SpanishSpeechOutput(continuation: continuation)
     }
 
     func start() async throws {
@@ -113,7 +130,7 @@ final class OnDeviceEngine: TranslationEngine {
             if isFinal {
                 commitSegment()
             } else {
-                scheduleSegmentCommit(after: PhrasePause.before(committing: text))
+                scheduleSegmentCommit(after: Self.pauseBeforeCommit(for: text))
             }
         }
         // "No speech detected" llega casi siempre justo al llamar a `endAudio()` en
@@ -134,8 +151,8 @@ final class OnDeviceEngine: TranslationEngine {
     /// Translation traduce cada trozo sin el contexto del resto de la frase, y el resultado sale
     /// notablemente peor (casi palabra por palabra). Mejor algo más de espera que una traducción mala.
     ///
-    /// Si la frase ya termina en `?`/`!` o en `.`, la espera se acorta (`PhrasePause`) en vez de
-    /// los 700 ms fijos: es la parte más grande del retraso percibido (paso 3 de MEJORAS.md).
+    /// Si la frase ya termina en `?`/`!` (`questionPause`) o en `.` (`periodPause`), la espera se
+    /// acorta en vez de los 700 ms fijos: es la parte más grande del retraso percibido (paso 3 de MEJORAS.md).
     private func scheduleSegmentCommit(after pause: Duration) {
         segmentTask?.cancel()
         segmentTask = Task { [weak self] in
@@ -143,6 +160,15 @@ final class OnDeviceEngine: TranslationEngine {
             guard !Task.isCancelled else { return }
             self?.commitSegment()
         }
+    }
+
+    private static func pauseBeforeCommit(for text: String) -> Duration {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = trimmed.last else { return silencePause }
+        if "?!".contains(last) { return questionPause }
+        guard last == "." else { return silencePause }
+        let lastWord = trimmed.split(separator: " ").last.map { $0.lowercased() } ?? ""
+        return abbreviations.contains(lastWord) ? silencePause : periodPause
     }
 
     private func commitSegment() {
@@ -167,10 +193,55 @@ final class OnDeviceEngine: TranslationEngine {
             beginRecognition()
             return
         }
-        output.translateAndSpeak(text, phraseEndedAt: phraseEndedAt)
+        // No se cancela la frase anterior: se encolan en orden (tanto `TranslationBridge` como
+        // `AVSpeechSynthesizer` procesan/hablan una detrás de otra en el orden en que llegan),
+        // así se oye todo lo dicho aunque vaya con algo de retraso, en vez de perder frases
+        // intermedias cuando se habla sin pausas largas.
+        Task {
+            do {
+                let translateStart = ContinuousClock.now
+                let translated = try await TranslationBridge.shared.translate(text)
+                continuation.yield(.stageLatency(.translation, translateStart.duration(to: .now)))
+                continuation.yield(.translatedText(source: text, target: translated))
+                synthesize(translated, phraseEndedAt: phraseEndedAt)
+            } catch {
+                continuation.yield(.failure(.translationFailed(error.localizedDescription)))
+            }
+        }
         endRecognition()
         beginRecognition()
     }
+
+    /// `nonisolated` para que el cierre que recibe cada buffer no se infiera aislado al main
+    /// actor (la misma lección que `requestAuthorization()`): ese cierre lo invoca
+    /// `AVSpeechSynthesizer` desde un hilo interno propio, no desde el main actor.
+    nonisolated private func synthesize(_ text: String, phraseEndedAt: ContinuousClock.Instant) {
+        guard !text.isEmpty else { return }
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = Self.bestSpanishVoice
+        let continuation = continuation
+        let synthesisStart = ContinuousClock.now
+        var reportedFirstBuffer = false
+        synthesizer.write(utterance) { buffer in
+            guard let pcmBuffer = buffer as? AVAudioPCMBuffer, pcmBuffer.frameLength > 0 else { return }
+            let isFirstBuffer = !reportedFirstBuffer
+            if isFirstBuffer {
+                reportedFirstBuffer = true
+                continuation.yield(.stageLatency(.speechSynthesis, synthesisStart.duration(to: .now)))
+            }
+            continuation.yield(.synthesizedAudio(pcmBuffer, phraseEndedAt: isFirstBuffer ? phraseEndedAt : nil))
+        }
+    }
+
+    /// `AVSpeechSynthesisVoice(language:)` coge una voz "default" (la de peor calidad) aunque el
+    /// usuario ya se haya descargado una "enhanced"/"premium" en Ajustes. Busca entre las voces
+    /// en español instaladas y se queda con la de mejor calidad disponible.
+    private nonisolated(unsafe) static let bestSpanishVoice: AVSpeechSynthesisVoice? = {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix("es") }
+            .max { $0.quality.rawValue < $1.quality.rawValue }
+            ?? AVSpeechSynthesisVoice(language: "es-ES")
+    }()
 
     private func endRecognition() {
         request?.endAudio()
