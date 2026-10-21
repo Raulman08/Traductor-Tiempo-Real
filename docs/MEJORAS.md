@@ -22,13 +22,13 @@ hasta que se confirme en el Mac/iPhone.**
 | 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho — funciona en el iPhone, con acierto parcial (21/10/2026)** |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Revertido (21/10/2026)**: lento, bloqueó la app y tras desactivarlo no traducía. Código vuelto al estado del paso 5 (`41bad89`). Aparcado |
-| — | **Bug: la app se congela al pulsar Detener** | Fiabilidad | **Arreglo en código — pendiente de probar** (ver §5 "Bug: congelación al Detener") |
+| — | **Bug: la app se congela al pulsar Detener** | Fiabilidad | **Resuelto — confirmado en el iPhone (21/10/2026)** (ver §5 "Bug: congelación al Detener") |
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | **Hecho — funciona muy bien en el iPhone (21/10/2026)** |
 | — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | **Resuelto**: al revertir el paso 6 vuelve a traducir (21/10/2026) |
 | 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho — el usuario nota mejor rendimiento (21/10/2026)**. Sin cifras todavía |
 | — | **Rediseño tipo chat** (pedido por el usuario): toda la conversación en pantalla, inglés arriba y español debajo | Funcionalidad / interfaz | **Hecho — al usuario le gusta (21/10/2026)**. Backup de las tarjetas: rama `backup/tarjetas-2026-10-21` |
 | — | Seleccionar varias conversaciones guardadas y eliminarlas a la vez | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (21/10/2026)** |
-| 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | **8a (atajo: Siri, Atajos, botón de Acción) hecho en código — pendiente de probar** (archivo nuevo: regenerar). 8b (Centro de Control + Live Activity) pendiente |
+| 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | **8a: compila y el atajo aparece en Atajos (21/10/2026); sin probar a fondo (botón de Acción, app cerrada, Siri) — aparcado por decisión del usuario.** 8b (Centro de Control + Live Activity) pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | Pendiente |
@@ -415,6 +415,8 @@ funcionaba (probado con el botón de limpiar).
   durante la parada salen sin hacer nada.
 - Regla para el futuro (comentada en `enqueue`): **nunca tocar `player`/`timePitch`/`engine`
   desde un callback del reproductor**.
+
+**Resultado: confirmado por el usuario, Detener ya no congela la app (21/10/2026).**
 
 **Para probarlo:** `git pull` y Run (no hay archivos nuevos desde el paso 7; si ya regeneraste
 para el paso 7, no hace falta otra vez). Hablar varias frases y pulsar **Detener mientras aún
@@ -844,6 +846,12 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
    traducidas a un catálogo (`.xcstrings`). Si no las reconoce, probar "Start Traductor"; si
    hace falta, se añade el catálogo de frases en español. Atajos y el botón de Acción funcionan
    igual.
+
+### Resultado (21/10/2026)
+
+Compila y el atajo "Traducir" **aparece en la app Atajos**. El usuario prefiere **dejarlo a un
+lado por ahora**: sin probar todavía el botón de Acción, el arranque con la app cerrada ni
+Siri. Retomar con los puntos 3-5 de "Cómo probarlo".
 
 ## Siguiente: 8b. Centro de Control + Live Activity
 
