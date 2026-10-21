@@ -18,8 +18,8 @@ hasta que se confirme en el Mac/iPhone.**
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | **Probado (medio 0,6 s, peor 0,9 s) pero cortaba frases → ajuste a 400 ms tras punto, pendiente de probar** |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho — funciona en el iPhone, con acierto parcial (21/10/2026)** |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
-| 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | Pendiente — **necesita saber la versión de iOS del iPhone** |
-| 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — **necesita iOS 26 + iPhone con Apple Intelligence** |
+| 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Hecho en código — pendiente de compilar y probar** (archivos nuevos: regenerar el proyecto) |
+| 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — iOS 27.0.1 confirmado; **falta saber si el iPhone tiene Apple Intelligence** |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
@@ -397,13 +397,83 @@ una suena más tarde que la anterior: el retraso crece sin límite mientras dure
 
 ---
 
-## Siguiente paso: 6. `SpeechAnalyzer` (iOS 26)
+## 6. `SpeechAnalyzer` (iOS 26)
 
-**Bloqueado:** antes de empezar hay que saber qué versión de iOS tiene el iPhone del usuario
-(Ajustes → General → Información → Versión de iOS). `SpeechAnalyzer` solo existe en iOS 26.
+iPhone del usuario: **iOS 27.0.1** (confirmado el 21/10/2026), así que la API está disponible.
 
-Idea: un `OnDeviceEngine` alternativo que use `SpeechAnalyzer` + `SpeechTranscriber` en vez de
-`SFSpeechRecognizer`, detrás de `if #available(iOS 26, *)`. Ventajas esperadas: sin el límite de
-~1 minuto ni la renovación cada 50 s, sin reiniciar el reconocimiento tras cada frase (hoy se
-pueden perder las primeras palabras de la siguiente), y mejor detección del fin de frase (podría
-sustituir a la heurística de puntuación del paso 3). Se compararía con la línea base del paso 2.
+### Problema
+
+`SFSpeechRecognizer` (motor actual, `OnDeviceEngine`):
+- Límite de ~1 minuto por petición: hay que renovarla cada 50 s.
+- Tras cada frase se cierra el reconocimiento y se abre uno nuevo. En ese arranque en frío se
+  pueden perder o retrasar las primeras palabras de la frase siguiente.
+- Sus resultados parciales pueden cambiar palabras ya dichas, y se traducía lo que hubiera al
+  cerrar la frase.
+
+### Qué se ha hecho
+
+- **`SpeechAnalyzerEngine`** (nuevo, `Engines/SpeechAnalyzerEngine.swift`): reconoce con
+  `SpeechAnalyzer` + `SpeechTranscriber` (en-US, con resultados provisionales).
+  - Un único flujo continuo por sesión: sin renovaciones ni reinicios.
+  - Convierte el audio del micrófono al formato que pide el analizador (normalmente 16 kHz
+    mono), siempre a un buffer nuevo.
+  - Muestra en la tarjeta de inglés el texto definitivo + el provisional. **Solo traduce texto
+    definitivo** (`isFinal`). La frase se cierra cuando no queda texto provisional, tras la
+    misma pausa que el otro motor (`PhrasePause`: 250 ms tras `?`/`!`, 400 ms tras `.`, 700 ms
+    si no).
+  - La primera vez descarga el modelo de inglés (`AssetInventory`), con el aviso "Descargando el
+    modelo de voz en inglés…" en la tarjeta de español.
+- **`SpanishSpeechOutput`** (nuevo, `Engines/SpanishSpeechOutput.swift`): la traducción, la
+  síntesis de voz y la heurística de pausas (`PhrasePause`) salen de `OnDeviceEngine` a un
+  archivo común, para que los dos motores usen exactamente lo mismo. `OnDeviceEngine` no
+  cambia de comportamiento.
+- **`EngineConfiguration.preferSpeechAnalyzer = true`**: en iOS 26+ se usa el motor nuevo.
+  Ponerlo a `false` vuelve al de siempre, para comparar.
+- **Pendiente:** el glosario del paso 4 todavía **no** se aplica en el motor nuevo (la API de
+  contexto de `SpeechAnalyzer` es distinta y se hará cuando el motor funcione). Por eso "Raul"
+  puede volver a salir como "Rahul" con este motor.
+
+### Cómo probarlo
+
+**Hay archivos nuevos: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. **Compila.** Es una API nueva y no se ha podido compilar en el servidor: si falla, pásame
+   los errores tal cual.
+2. **Primera sesión:** puede aparecer el aviso de descarga del modelo; esperar a que termine.
+3. **Funciona igual que antes:** se va escribiendo el inglés y llega la traducción.
+4. **Retraso:** 5 frases cortas, como en los pasos 2 y 3, y apuntar medio y peor. Comparar con
+   el motor anterior (paso 3: medio 0,6 s, peor 0,9 s con 250 ms tras punto).
+   - Si es claramente peor: mirar "Pausa hasta cerrar frase" en el desglose. Si es alta, el
+     reconocedor tarda en dar el texto por definitivo.
+5. **Frase con pausa para pensar** ("I have to go to the store… to buy some milk"): ¿la corta?
+6. **Sesión larga** (más de 1 minuto hablando): sigue funcionando sin cortes.
+7. Para comparar con el motor anterior: `preferSpeechAnalyzer = false` en
+   `EngineConfiguration.swift`, Run, y repetir el punto 4.
+
+### Si sale mal
+
+- **Errores de compilación en `SpeechAnalyzerEngine`:** pasármelos. Mientras tanto se puede
+  seguir usando la app con `preferSpeechAnalyzer = false`… pero el archivo tiene que compilar
+  igualmente, así que lo más rápido es pasarme el error.
+- **Nunca llega la traducción:** el reconocedor no está marcando resultados como definitivos (o
+  tarda mucho). Solución posible: cerrar también la frase si el texto provisional no cambia en
+  ~1 s.
+- **Se repiten palabras o frases:** revisar cómo se juntan los trozos definitivos en
+  `handle(text:isFinal:)`.
+
+---
+
+## Siguiente paso: 7. Resumen y preguntas sobre la conversación
+
+**Falta un dato:** si el iPhone tiene Apple Intelligence (iPhone 15 Pro o posterior, y activado
+en Ajustes → Apple Intelligence y Siri). Foundation Models solo funciona con Apple Intelligence.
+
+Idea: en el detalle de una conversación guardada (`SavedConversationsView`), un botón
+"Resumir" que genere con el modelo del iPhone (gratis, sin red) un resumen en español con
+puntos clave, fechas y cifras; y un campo para preguntar sobre la conversación ("¿qué me dijo
+del precio?").
