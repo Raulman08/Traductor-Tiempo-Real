@@ -57,8 +57,10 @@ sonando robótica.
 `OnDeviceEngine` traduce por frase, no palabra a palabra mientras se habla: el reconocimiento en
 streaming reenvía el texto acumulado completo en cada actualización parcial (no solo la palabra
 nueva), así que traducir en cada actualización releía la frase entera desde el principio cada
-vez. La solución (`commitSegment()`/`scheduleSegmentCommit()`) espera una pausa breve (~700 ms)
-sin palabras nuevas y trata lo acumulado hasta ahí como una frase cerrada.
+vez. La solución (`commitSegment()`/`scheduleSegmentCommit(after:)`) espera una pausa breve sin
+palabras nuevas y trata lo acumulado hasta ahí como una frase cerrada: 250 ms si el reconocedor
+ya ha puesto `.`, `?` o `!` al final (`addsPunctuation`), 700 ms si no — ver
+[MEJORAS.md](MEJORAS.md) §3.
 
 Se probó también cortar por longitud (sin esperar pausa, para no tener que esperar a que termine
 una frase larga) y se descartó: el framework Translation traduce cada trozo sin el contexto del

@@ -15,7 +15,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 1 | Protección contra eco + un solo `AVAudioEngine` | Rendimiento / fiabilidad | **Hecho — funciona en el iPhone (intento 2, 20/10/2026)** |
 | — | Extra: botón para limpiar la pantalla al terminar | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (20/10/2026)** |
 | 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | **Hecho — funciona en el iPhone (21/10/2026)**. Línea base: medio 1,2 s, peor 2,3 s |
-| 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | Pendiente |
+| 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | **Hecho en código — pendiente de probar** |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | Pendiente |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | Pendiente |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | Pendiente — **necesita saber la versión de iOS del iPhone** |
@@ -228,14 +228,52 @@ Sesión de **5 frases cortas**:
 
 ---
 
-## Siguiente paso: 3. Cortar la frase por puntuación
+## 3. Cortar la frase por puntuación
 
-Idea (aún sin implementar):
+### Problema
 
-- `request.addsPunctuation = true` en `OnDeviceEngine.beginRecognition()`.
-- En `handle(text:…)`: si el texto parcial termina en `.`, `?` o `!`, cerrar la frase ya
-  (`commitSegment()`) sin esperar los 700 ms. La pausa queda como respaldo.
-- Riesgo: el reconocedor puede poner un punto provisional y luego cambiarlo. Si pasa mucho,
-  esperar un margen corto (~200 ms) en vez de cortar en el acto.
-- Medir con la línea base del paso 2: debería bajar "Pausa hasta cerrar frase" y el retraso
-  medio, sin empeorar la calidad de la traducción.
+Cada frase esperaba siempre 700 ms sin palabras nuevas antes de darse por cerrada y mandarse a
+traducir. En la línea base del paso 2 (mejor frase 0,8 s), esa pausa era casi todo el retraso.
+
+### Qué se ha hecho (`OnDeviceEngine.swift`)
+
+- `request.addsPunctuation = true`: el reconocedor pone puntos, comas e interrogaciones.
+- `pauseBeforeCommit(for:)`: si el texto parcial termina en `.`, `?` o `!`, la espera baja a
+  **250 ms** (`punctuationPause`); si no, se mantienen los **700 ms** (`silencePause`) como
+  respaldo.
+- No se corta en el acto (0 ms): el reconocedor a veces pone un punto provisional y lo quita al
+  oír la palabra siguiente. Si llega texto nuevo en esos 250 ms, la espera vuelve a empezar.
+- Abreviaturas que acaban en punto sin cerrar frase (`Mr.`, `Mrs.`, `Ms.`, `Dr.`, `St.`, `Jr.`,
+  `Sr.`, `vs.`) usan la pausa larga.
+- Efecto secundario bueno: la traducción recibe frases con su puntuación, lo que debería mejorar
+  la calidad (sobre todo las preguntas).
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos).
+
+1. **Mismas condiciones que la línea base:** 5 frases cortas, y anotar si es con auriculares o
+   altavoz. Apuntar retraso medio y peor, y comparar con 1,2 s / 2,3 s.
+2. Abrir el desglose de una frase: **"Pausa hasta cerrar frase"** debería bajar de ~0,7 s a
+   ~0,25 s.
+   - Si sigue en ~0,7 s en todas las frases: el reconocedor no pone la puntuación en los
+     resultados parciales (solo en el final) y este paso no sirve tal cual. Pásame el dato.
+3. **Calidad:** que no se corten frases a la mitad. Probar una frase con pausa interna
+   ("I went to the store… and bought some milk") y una con abreviatura ("Mr. Smith is here").
+4. La tarjeta de inglés ahora muestra puntuación: es normal.
+
+### Si sale mal
+
+- **Frases cortadas a la mitad:** subir `punctuationPause` (p. ej. a 400 ms).
+- **No mejora nada:** ver punto 2 de arriba. Alternativa: el paso 6 (`SpeechAnalyzer`, iOS 26)
+  detecta el final de frase de forma más fiable.
+
+---
+
+## Siguiente paso: 4. Glosario personal
+
+Idea (aún sin implementar): `request.contextualStrings` con nombres propios y términos que el
+usuario use a menudo, para que el reconocedor no los confunda. Hace falta decidir de dónde salen
+las palabras: una lista fija en el código para empezar, o una pantalla para editarla (más
+trabajo, pero es la base del paso 10, modos de contexto). **Preguntar al usuario qué palabras
+le fallan hoy.**

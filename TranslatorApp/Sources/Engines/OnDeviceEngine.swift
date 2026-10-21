@@ -34,6 +34,16 @@ final class OnDeviceEngine: TranslationEngine {
     /// `nonisolated(unsafe)` es necesario porque el compilador no puede verificar eso por sí solo.
     private nonisolated(unsafe) var request: SFSpeechAudioBufferRecognitionRequest?
 
+    /// Pausa sin palabras nuevas tras la que se da la frase por cerrada (respaldo).
+    private static let silencePause: Duration = .milliseconds(700)
+    /// Pausa más corta cuando el reconocedor ya ha puesto un punto, interrogación o exclamación
+    /// al final: la frase casi seguro ha terminado. No es cero porque el reconocedor a veces pone
+    /// un punto provisional y lo quita al oír la palabra siguiente — si llega texto nuevo en este
+    /// margen, se vuelve a esperar. Ver docs/MEJORAS.md §3.
+    private static let punctuationPause: Duration = .milliseconds(250)
+    /// Abreviaturas que terminan en punto sin cerrar la frase ("Mr." Smith).
+    private static let abbreviations: Set<String> = ["mr.", "mrs.", "ms.", "dr.", "st.", "jr.", "sr.", "vs."]
+
     init() {
         (events, continuation) = AsyncStream.makeStream()
     }
@@ -85,6 +95,9 @@ final class OnDeviceEngine: TranslationEngine {
         let newRequest = SFSpeechAudioBufferRecognitionRequest()
         newRequest.shouldReportPartialResults = true
         newRequest.requiresOnDeviceRecognition = true
+        // Con puntuación, el fin de frase se detecta antes (ver `pauseBeforeCommit(for:)`) y la
+        // traducción recibe frases con su punto o interrogación, que traduce mejor.
+        newRequest.addsPunctuation = true
         request = newRequest
 
         recognitionTask = recognizer?.recognitionTask(with: newRequest) { [weak self] result, error in
@@ -110,7 +123,7 @@ final class OnDeviceEngine: TranslationEngine {
             if isFinal {
                 commitSegment()
             } else {
-                scheduleSegmentCommit()
+                scheduleSegmentCommit(after: Self.pauseBeforeCommit(for: text))
             }
         }
         // "No speech detected" llega casi siempre justo al llamar a `endAudio()` en
@@ -130,13 +143,23 @@ final class OnDeviceEngine: TranslationEngine {
     /// Cortar también por longitud (sin esperar pausa) se probó y se descartó: el framework de
     /// Translation traduce cada trozo sin el contexto del resto de la frase, y el resultado sale
     /// notablemente peor (casi palabra por palabra). Mejor algo más de espera que una traducción mala.
-    private func scheduleSegmentCommit() {
+    ///
+    /// Si la frase ya termina en `.`, `?` o `!`, la espera se acorta (`punctuationPause`) en vez
+    /// de los 700 ms fijos: es la parte más grande del retraso percibido (paso 3 de MEJORAS.md).
+    private func scheduleSegmentCommit(after pause: Duration) {
         segmentTask?.cancel()
         segmentTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(700))
+            try? await Task.sleep(for: pause)
             guard !Task.isCancelled else { return }
             self?.commitSegment()
         }
+    }
+
+    private static func pauseBeforeCommit(for text: String) -> Duration {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = trimmed.last, ".?!".contains(last) else { return silencePause }
+        let lastWord = trimmed.split(separator: " ").last.map { $0.lowercased() } ?? ""
+        return abbreviations.contains(lastWord) ? silencePause : punctuationPause
     }
 
     private func commitSegment() {
