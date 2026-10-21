@@ -13,8 +13,8 @@ hasta que se confirme en el Mac/iPhone.**
 | # | Mejora | Tipo | Estado |
 |---|---|---|---|
 | 1 | Protección contra eco + un solo `AVAudioEngine` | Rendimiento / fiabilidad | **Hecho — funciona en el iPhone (intento 2, 20/10/2026)** |
-| — | Extra: botón para limpiar la pantalla al terminar | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
-| 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | **Hecho en código — pendiente de probar** |
+| — | Extra: botón para limpiar la pantalla al terminar | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (20/10/2026)** |
+| 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | **Hecho en código — pendiente de probar** (el usuario lo probará más adelante; falta la línea base) |
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | Pendiente |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | Pendiente |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | Pendiente |
@@ -143,6 +143,10 @@ quedaban en pantalla hasta la siguiente sesión.
   entera en `ConversationStore` al pulsar "Detener" y sigue en "Conversaciones guardadas".
   Si hay un aviso de error (p. ej. permiso de micrófono denegado), se mantiene: el botón limpia
   la conversación, no el estado de error.
+
+### Resultado
+
+**Confirmado por el usuario (20/10/2026): funciona bien en el iPhone.**
 
 ### Cómo probarlo
 
