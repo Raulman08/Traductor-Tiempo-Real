@@ -14,7 +14,7 @@ hasta que se confirme en el Mac/iPhone.**
 |---|---|---|---|
 | 1 | Protección contra eco + un solo `AVAudioEngine` | Rendimiento / fiabilidad | **Hecho — funciona en el iPhone (intento 2, 20/10/2026)** |
 | — | Extra: botón para limpiar la pantalla al terminar | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (20/10/2026)** |
-| 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | **Hecho en código — pendiente de probar** (el usuario lo probará más adelante; falta la línea base) |
+| 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | **Hecho — funciona en el iPhone (21/10/2026)**. Línea base: medio 1,2 s, peor 2,3 s |
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | Pendiente |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | Pendiente |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | Pendiente |
@@ -195,12 +195,29 @@ quedaban en pantalla hasta la siguiente sesión.
 1. Hablar 5-10 frases normales con auriculares → en "Detalles técnicos" aparece el retraso y
    se actualiza en cada frase.
 2. **Apuntar aquí la línea base** (retraso medio y peor) — es la referencia para los pasos 3,
-   5 y 6:
-   - Con auriculares Bluetooth: medio `__` s, peor `__` s.
-   - Desglose típico: pausa `__`, traducción `__`, síntesis `__`, cola + salida `__`.
+   5 y 6. Ver "Línea base" abajo.
 3. Hablar varias frases seguidas sin pausas → "Cola + salida" y el peor retraso deben subir
    (las frases se encolan). Si no suben, la medida está mal.
 4. Detener: las cifras se quedan; la goma (limpiar) las borra.
+
+### Línea base (21/10/2026, medida por el usuario en el iPhone)
+
+Sesión de **5 frases cortas**:
+
+| Medida | Valor |
+|---|---|
+| Retraso última frase | 0,8 s |
+| **Retraso medio** | **1,2 s** |
+| Peor retraso | 2,3 s |
+
+- Ya por debajo del objetivo de `LIMITATIONS.md` (< 3 s; los mejores sistemas rondan 2-4 s).
+- La diferencia entre la última (0,8 s) y el peor (2,3 s) apunta a que alguna frase esperó en cola
+  detrás de la anterior, o a una traducción lenta. No se apuntó el desglose por etapas.
+- Sin anotar: si fue con auriculares Bluetooth o por el altavoz, ni el desglose. Para comparar los
+  pasos siguientes, repetir en las mismas condiciones (5 frases cortas) y, si se puede, apuntar el
+  desglose de una frase.
+- Los 700 ms de pausa fija para cerrar la frase son, con mucho, la mayor parte de los 0,8 s de la
+  mejor frase: el paso 3 ataca justo eso.
 
 ### Advertencia de precisión
 
