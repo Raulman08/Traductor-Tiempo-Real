@@ -36,11 +36,15 @@ final class OnDeviceEngine: TranslationEngine {
 
     /// Pausa sin palabras nuevas tras la que se da la frase por cerrada (respaldo).
     private static let silencePause: Duration = .milliseconds(700)
-    /// Pausa más corta cuando el reconocedor ya ha puesto un punto, interrogación o exclamación
-    /// al final: la frase casi seguro ha terminado. No es cero porque el reconocedor a veces pone
-    /// un punto provisional y lo quita al oír la palabra siguiente — si llega texto nuevo en este
-    /// margen, se vuelve a esperar. Ver docs/MEJORAS.md §3.
-    private static let punctuationPause: Duration = .milliseconds(250)
+    /// Pausa más corta cuando el reconocedor ya ha puesto interrogación o exclamación al final:
+    /// la frase casi seguro ha terminado. No es cero porque el reconocedor a veces pone
+    /// puntuación provisional y la quita al oír la palabra siguiente — si llega texto nuevo en
+    /// este margen, se vuelve a esperar. Ver docs/MEJORAS.md §3.
+    private static let questionPause: Duration = .milliseconds(250)
+    /// Con punto hace falta más margen: el reconocedor pone un punto en cuanto hay una pausa
+    /// para pensar a mitad de frase ("I have to go to the store… to buy some milk"), y con
+    /// 250 ms se cortaba la frase en dos. Probado en dispositivo real (21/10/2026).
+    private static let periodPause: Duration = .milliseconds(400)
     /// Abreviaturas que terminan en punto sin cerrar la frase ("Mr." Smith).
     private static let abbreviations: Set<String> = ["mr.", "mrs.", "ms.", "dr.", "st.", "jr.", "sr.", "vs."]
 
@@ -144,8 +148,8 @@ final class OnDeviceEngine: TranslationEngine {
     /// Translation traduce cada trozo sin el contexto del resto de la frase, y el resultado sale
     /// notablemente peor (casi palabra por palabra). Mejor algo más de espera que una traducción mala.
     ///
-    /// Si la frase ya termina en `.`, `?` o `!`, la espera se acorta (`punctuationPause`) en vez
-    /// de los 700 ms fijos: es la parte más grande del retraso percibido (paso 3 de MEJORAS.md).
+    /// Si la frase ya termina en `?`/`!` (`questionPause`) o en `.` (`periodPause`), la espera se
+    /// acorta en vez de los 700 ms fijos: es la parte más grande del retraso percibido (paso 3 de MEJORAS.md).
     private func scheduleSegmentCommit(after pause: Duration) {
         segmentTask?.cancel()
         segmentTask = Task { [weak self] in
@@ -157,9 +161,11 @@ final class OnDeviceEngine: TranslationEngine {
 
     private static func pauseBeforeCommit(for text: String) -> Duration {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let last = trimmed.last, ".?!".contains(last) else { return silencePause }
+        guard let last = trimmed.last else { return silencePause }
+        if "?!".contains(last) { return questionPause }
+        guard last == "." else { return silencePause }
         let lastWord = trimmed.split(separator: " ").last.map { $0.lowercased() } ?? ""
-        return abbreviations.contains(lastWord) ? silencePause : punctuationPause
+        return abbreviations.contains(lastWord) ? silencePause : periodPause
     }
 
     private func commitSegment() {

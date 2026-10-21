@@ -59,7 +59,7 @@ streaming reenvía el texto acumulado completo en cada actualización parcial (n
 nueva), así que traducir en cada actualización releía la frase entera desde el principio cada
 vez. La solución (`commitSegment()`/`scheduleSegmentCommit(after:)`) espera una pausa breve sin
 palabras nuevas y trata lo acumulado hasta ahí como una frase cerrada: 250 ms si el reconocedor
-ya ha puesto `.`, `?` o `!` al final (`addsPunctuation`), 700 ms si no — ver
+ya ha puesto `?` o `!` al final (`addsPunctuation`), 400 ms si ha puesto `.`, 700 ms si no — ver
 [MEJORAS.md](MEJORAS.md) §3.
 
 Se probó también cortar por longitud (sin esperar pausa, para no tener que esperar a que termine

@@ -15,7 +15,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 1 | Protección contra eco + un solo `AVAudioEngine` | Rendimiento / fiabilidad | **Hecho — funciona en el iPhone (intento 2, 20/10/2026)** |
 | — | Extra: botón para limpiar la pantalla al terminar | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (20/10/2026)** |
 | 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | **Hecho — funciona en el iPhone (21/10/2026)**. Línea base: medio 1,2 s, peor 2,3 s |
-| 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | **Hecho en código — pendiente de probar** |
+| 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | **Probado (medio 0,6 s, peor 0,9 s) pero cortaba frases → ajuste a 400 ms tras punto, pendiente de probar** |
 | 4 | Glosario personal (`contextualStrings`) | Calidad | Pendiente |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | Pendiente |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | Pendiente — **necesita saber la versión de iOS del iPhone** |
@@ -262,9 +262,33 @@ traducir. En la línea base del paso 2 (mejor frase 0,8 s), esa pausa era casi t
    ("I went to the store… and bought some milk") y una con abreviatura ("Mr. Smith is here").
 4. La tarjeta de inglés ahora muestra puntuación: es normal.
 
+### Resultado de la 1ª prueba (21/10/2026, 250 ms para todo)
+
+| Medida | Línea base (paso 2) | Paso 3, 250 ms |
+|---|---|---|
+| Retraso última frase | 0,8 s | 0,4 s |
+| **Retraso medio** | **1,2 s** | **0,6 s** (−50 %) |
+| Peor retraso | 2,3 s | 0,9 s |
+
+(Sin anotar si fue con auriculares o altavoz.)
+
+**Problema:** a veces corta la frase si hay una pausa para pensar a mitad: "I have to go to the
+store… to buy some milk" se traducía como dos frases. El reconocedor pone un punto en "store" en
+cuanto hay una pausa, y 250 ms no bastan para que llegue la palabra siguiente.
+
+### Ajuste (21/10/2026) — pendiente de probar
+
+- Tras `.` → **400 ms** (`periodPause`): las pausas para pensar suelen acabar en punto.
+- Tras `?` o `!` → se mantienen **250 ms** (`questionPause`): una pregunta o exclamación casi
+  nunca sigue tras una pausa.
+- Sin puntuación → 700 ms, como antes.
+- Retraso medio esperado: ~0,75 s (algo peor que 0,6 s, mucho mejor que 1,2 s).
+- Para probarlo: repetir la frase de la tienda varias veces y las 5 frases cortas. Si aún corta,
+  subir `periodPause` a 500 ms; si ya no corta nunca, se puede intentar bajar a 350 ms.
+
 ### Si sale mal
 
-- **Frases cortadas a la mitad:** subir `punctuationPause` (p. ej. a 400 ms).
+- **Frases cortadas a la mitad:** subir `periodPause` (ya pasó con 250 ms, ver arriba).
 - **No mejora nada:** ver punto 2 de arriba. Alternativa: el paso 6 (`SpeechAnalyzer`, iOS 26)
   detecta el final de frase de forma más fiable.
 

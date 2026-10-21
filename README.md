@@ -14,7 +14,7 @@ Repo: [github.com/Raulman08/Traductor-Tiempo-Real](https://github.com/Raulman08/
 **Fase 1 (Opción B) — hecho y probado en dispositivo real.** Captura de audio → reconocimiento
 de voz en inglés (`SFSpeechRecognizer`) → traducción al español (framework Translation) →
 síntesis de voz (`AVSpeechSynthesizer`) → reproducción por los auriculares, con latencia real
-medida por etapa. La segmentación es por frase (pausa de 250 ms tras un punto, 700 ms si no), no palabra a palabra — ver
+medida por etapa. La segmentación es por frase (pausa de 250 ms tras `?`/`!`, 400 ms tras un punto, 700 ms si no), no palabra a palabra — ver
 [docs/LIMITATIONS.md](docs/LIMITATIONS.md). `HomeServerEngine` (Fase 2, servidor en casa) sigue
 siendo un stub sin implementar. Detalle completo del estado, arquitectura y backlog priorizado
 en [PROJECT_STATUS.md](PROJECT_STATUS.md). Ver [docs/ROADMAP.md](docs/ROADMAP.md) para las fases
