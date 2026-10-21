@@ -47,6 +47,8 @@ Lo que funciona hoy, de punta a punta, en un iPhone real con auriculares:
 
 - Botón para limpiar la pantalla al terminar una conversación (icono de goma en la cabecera,
   solo con la sesión parada; no borra lo guardado). Probado en dispositivo real.
+- Glosario personal (icono del libro en la cabecera): palabras y nombres que el reconocedor debe
+  preferir. Pendiente de probar en dispositivo real — ver `docs/MEJORAS.md` §4.
 - Conversaciones guardadas: cada sesión se guarda al pulsar "Detener" (`ConversationStore`, JSON
   en `Documents`) y se consulta/renombra/elimina desde `SavedConversationsView`.
 - Recuperación del audio tras llamadas o cambio de auriculares (`recoverPipeline()`; pendiente

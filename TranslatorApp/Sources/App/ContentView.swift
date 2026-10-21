@@ -15,6 +15,8 @@ struct ContentView: View {
     @State private var showLatencyDetail = false
     @State private var justCopied = false
     @State private var showSavedConversations = false
+    @State private var glossaryStore = GlossaryStore()
+    @State private var showGlossary = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -64,6 +66,9 @@ struct ContentView: View {
         .sheet(isPresented: $showSavedConversations) {
             SavedConversationsView(store: conversationStore)
         }
+        .sheet(isPresented: $showGlossary) {
+            GlossaryView(store: glossaryStore)
+        }
     }
 
     // MARK: - Cabecera
@@ -78,6 +83,7 @@ struct ContentView: View {
                     clearConversationButton
                         .transition(.opacity)
                 }
+                glossaryButton
                 savedConversationsButton
             }
             .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.hasConversationOnScreen)
@@ -104,6 +110,18 @@ struct ContentView: View {
         }
         .accessibilityLabel("Limpiar pantalla")
         .accessibilityHint("Quita la última conversación de la pantalla. Sigue disponible en Conversaciones guardadas.")
+    }
+
+    private var glossaryButton: some View {
+        Button {
+            showGlossary = true
+        } label: {
+            Image(systemName: "character.book.closed")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.muted)
+        }
+        .accessibilityLabel("Glosario")
+        .accessibilityHint("Palabras y nombres que el traductor debe reconocer mejor.")
     }
 
     private var savedConversationsButton: some View {

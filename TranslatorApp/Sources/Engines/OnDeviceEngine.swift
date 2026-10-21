@@ -102,6 +102,9 @@ final class OnDeviceEngine: TranslationEngine {
         // Con puntuación, el fin de frase se detecta antes (ver `pauseBeforeCommit(for:)`) y la
         // traducción recibe frases con su punto o interrogación, que traduce mejor.
         newRequest.addsPunctuation = true
+        // Glosario personal (paso 4 de MEJORAS.md): se relee en cada frase, así que lo que el
+        // usuario añada a mitad de sesión se aplica desde la frase siguiente.
+        newRequest.contextualStrings = GlossaryStore.savedTerms()
         request = newRequest
 
         recognitionTask = recognizer?.recognitionTask(with: newRequest) { [weak self] result, error in

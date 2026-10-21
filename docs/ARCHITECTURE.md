@@ -41,6 +41,7 @@ flowchart LR
 | `SessionViewModel` / `ContentView` | Orquesta capture + engine + playback + UI | No |
 | `ConversationExchange` | Una frase en inglés emparejada con su traducción al español (la unidad mínima tanto del historial en vivo como de una conversación guardada) | No |
 | `ConversationStore` | Persiste las conversaciones guardadas en un JSON en `Documents`; guarda/renombra/elimina | No |
+| `GlossaryStore` / `GlossaryView` | Glosario personal (nombres y términos en inglés) en `UserDefaults`; `OnDeviceEngine` lo pasa como `contextualStrings` en cada frase. Pantalla desde el icono del libro en la cabecera | No (lo lee `OnDeviceEngine`; un motor nuevo tendría que usarlo a su manera) |
 | `SavedConversationsView` | Pantalla (lista nativa de iOS) para ver, renombrar y eliminar conversaciones guardadas | No |
 
 El resto de la app solo conoce el protocolo `TranslationEngine`: ni la UI ni los módulos de

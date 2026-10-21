@@ -16,7 +16,7 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Extra: botón para limpiar la pantalla al terminar | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (20/10/2026)** |
 | 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | **Hecho — funciona en el iPhone (21/10/2026)**. Línea base: medio 1,2 s, peor 2,3 s |
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | **Probado (medio 0,6 s, peor 0,9 s) pero cortaba frases → ajuste a 400 ms tras punto, pendiente de probar** |
-| 4 | Glosario personal (`contextualStrings`) | Calidad | Pendiente |
+| 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho en código — pendiente de compilar y probar** (archivos nuevos: regenerar el proyecto) |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | Pendiente |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | Pendiente — **necesita saber la versión de iOS del iPhone** |
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — **necesita iOS 26 + iPhone con Apple Intelligence** |
@@ -294,10 +294,52 @@ cuanto hay una pausa, y 250 ms no bastan para que llegue la palabra siguiente.
 
 ---
 
-## Siguiente paso: 4. Glosario personal
+## 4. Glosario personal
 
-Idea (aún sin implementar): `request.contextualStrings` con nombres propios y términos que el
-usuario use a menudo, para que el reconocedor no los confunda. Hace falta decidir de dónde salen
-las palabras: una lista fija en el código para empezar, o una pantalla para editarla (más
-trabajo, pero es la base del paso 10, modos de contexto). **Preguntar al usuario qué palabras
-le fallan hoy.**
+### Problema
+
+El reconocedor confunde nombres propios y palabras poco comunes (personas, sitios, jerga del
+trabajo) con palabras parecidas, y una palabra mal reconocida da una traducción sin sentido.
+
+### Qué se ha hecho
+
+- `GlossaryStore` (nuevo, `App/GlossaryStore.swift`): lista de términos en `UserDefaults`
+  (clave `glossary.terms`), máximo 100 (recomendación de Apple para `contextualStrings`). Ignora
+  vacíos y repetidos.
+- `GlossaryView` (nuevo, `App/GlossaryView.swift`): pantalla nativa de iOS para añadir (campo de
+  texto + "Añadir") y borrar (deslizar). Se abre con el icono del libro
+  (`character.book.closed`) en la cabecera, entre la goma y el reloj.
+- `OnDeviceEngine.beginRecognition()`: `request.contextualStrings = GlossaryStore.savedTerms()`.
+  Se relee en cada frase: lo añadido a mitad de sesión se aplica desde la frase siguiente.
+- Decisión: pantalla editable en vez de lista fija en el código. Así el usuario lo ajusta sin
+  pasar por el Mac, y es la base del paso 10 (modos de contexto = un glosario por modo).
+
+### Cómo probarlo
+
+**Hay archivos nuevos: hay que regenerar el proyecto** (si no, error "cannot find
+'GlossaryStore' in scope"):
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+Run. Luego:
+
+1. Buscar una palabra o nombre que hoy reconozca mal (un apellido, una marca, una calle).
+   Decirlo en una frase **sin** glosario y apuntar qué entiende.
+2. Abrir el libro → añadirlo tal cual se escribe en inglés → Hecho.
+3. Repetir la misma frase: debería reconocerlo bien (o mejor). No es infalible: el glosario
+   *sesga* al reconocedor, no le obliga.
+4. Cerrar la app del todo y volver a abrirla: el glosario sigue ahí.
+5. Comprobar que el retraso (paso 2) no sube por tener términos en el glosario.
+
+---
+
+## Siguiente paso: 5. Ritmo de voz adaptativo
+
+Idea (aún sin implementar): si hay frases esperando a sonar detrás de la actual (el contador
+`pendingPlayback` de `AudioEngineManager` ya lo sabe), subir un poco la velocidad de
+`AVSpeechUtterance.rate` en las siguientes, para no quedarse cada vez más atrás cuando alguien
+habla sin parar. Bajarla otra vez cuando la cola se vacíe. Medirlo con "Cola + salida" y el peor
+retraso del paso 2, hablando varias frases seguidas sin pausas.
