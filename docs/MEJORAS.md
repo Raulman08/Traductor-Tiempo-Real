@@ -803,15 +803,55 @@ conversación se va llenando a medida que se habla: el inglés y debajo el espa�
 
 ---
 
-## Siguiente paso: 8. Arrancar sin abrir la app + Live Activity
+## 8a. Iniciar/detener con Siri, Atajos y el botón de Acción
+
+### Qué se ha hecho (`App/AppShortcuts.swift`, nuevo)
+
+- **`ToggleTranslationIntent`** (App Intent "Iniciar o detener traducción"): si la sesión está
+  parada la inicia, y si está escuchando la detiene. `openAppWhenRun = true`: la app pasa a
+  primer plano, porque iOS no deja empezar a grabar el micrófono desde segundo plano.
+- **`TranslatorShortcuts`** (`AppShortcutsProvider`): el atajo aparece solo, sin crearlo a mano,
+  en la app Atajos, en Spotlight y en el selector del **botón de Acción**, con el nombre
+  "Traducir" y el icono `waveform`. Frases para Siri: "Traducir con Traductor", "Iniciar
+  Traductor", "Start Traductor".
+- **`AppCommands`**: el atajo no tiene acceso a la pantalla, así que apunta la petición en este
+  objeto compartido y `ContentView` la recoge (`handleShortcutCommands()`):
+  - App ya abierta o en segundo plano → al cambiar el contador (`.onChange`).
+  - App cerrada (el atajo la abre en frío) → al aparecer la pantalla, después de comprobar el
+    permiso de micrófono.
+- Sin extensiones ni targets nuevos: va dentro de la propia app, así que se firma igual con la
+  cuenta gratuita.
+
+### Cómo probarlo
+
+**Hay un archivo nuevo: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. **Compila.** App Intents se procesa al compilar: si da error, pásamelo tal cual.
+2. **Atajos:** abrir la app Atajos → pestaña "Atajos de apps" (o buscar "Traductor") → debe
+   aparecer "Traducir". Tocarlo: abre la app y empieza a escuchar. Tocarlo otra vez: se detiene.
+3. **Botón de Acción:** Ajustes → Botón de Acción → deslizar hasta **Atajo** → elegir
+   **Traductor → Traducir**. Mantener pulsado el botón: abre la app y empieza a traducir; otra
+   vez: se detiene.
+4. **Con la app cerrada del todo** (deslizada en el selector de apps): el botón de Acción la
+   abre y empieza a escuchar sin tocar nada más.
+5. **Siri:** "Oye Siri, traducir con Traductor". Puede que Siri **no** reconozca las frases en
+   español: la app se declara en inglés (`DEVELOPMENT_LANGUAGE`) y las frases no están
+   traducidas a un catálogo (`.xcstrings`). Si no las reconoce, probar "Start Traductor"; si
+   hace falta, se añade el catálogo de frases en español. Atajos y el botón de Acción funcionan
+   igual.
+
+## Siguiente: 8b. Centro de Control + Live Activity
 
 Idea (aún sin implementar):
-- **App Intent** "Iniciar traducción": usable desde Siri, Atajos y el **botón de Acción** del
-  iPhone 16 Pro Max.
-- **Control** en el Centro de Control (iOS 18, `ControlWidget`). Necesita un target de
-  extensión de widgets en `project.yml`: más complejo, y con cuenta gratuita hay que comprobar
-  que se puede firmar.
+- **Control en el Centro de Control** (`ControlWidget`, iOS 18) que lance el mismo
+  `ToggleTranslationIntent`.
 - **Live Activity** en la pantalla de bloqueo y la Dynamic Island con la última traducción
-  (ActivityKit; también necesita la extensión de widgets).
-- Orden propuesto: primero el App Intent (sin extensión, poco riesgo), luego la extensión con el
-  control y la Live Activity.
+  (ActivityKit).
+- Los dos necesitan un **target de extensión de widgets** nuevo en `project.yml` (más
+  complejo). Hay que comprobar que la cuenta gratuita lo puede firmar: las cuentas gratuitas
+  tienen límites de App IDs y algunas capacidades no están disponibles.
