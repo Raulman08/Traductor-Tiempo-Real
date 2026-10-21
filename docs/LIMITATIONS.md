@@ -107,6 +107,7 @@ está siendo grabada y traducida — no resuelto en este repo todavía.
 
 - Especificaciones del servidor de casa (GPU, VRAM, RAM) — necesarias para elegir modelos en la
   Fase 2 (`HomeServerEngine`).
-- Modelo de iPhone exacto del usuario. Versión de iOS: **27.0.1** (confirmada el 21/10/2026),
-  así que las APIs de iOS 26 (`SpeechAnalyzer`, Foundation Models) están disponibles.
+- ~~Modelo de iPhone y versión de iOS~~: **iPhone 16 Pro Max, iOS 27.0.1, con Apple
+  Intelligence** (confirmado el 21/10/2026). Las APIs de iOS 26 (`SpeechAnalyzer`, Foundation
+  Models) están disponibles.
 - Experiencia previa del usuario en Swift — este proyecto se ha planteado con poca experiencia previa en Swift.

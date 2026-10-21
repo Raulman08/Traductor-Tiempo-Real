@@ -631,13 +631,20 @@ private struct PressableButtonStyle: ButtonStyle {
 /// conseguir una (ver docs/ENGINES.md y docs/DECISIONS.md). Drena `TranslationBridge.shared`
 /// mientras esta vista exista, que es siempre que la app está en pantalla.
 private struct TranslationSessionHost: View {
+    /// Con región explícita: con "en" a secas, en iOS 27.0.1 el framework rechazaba el idioma de
+    /// origen ("Failed to validate requested source locale of en", `TranslationErrorDomain`
+    /// Code=18) y no traducía nada. Ver docs/MEJORAS.md §6 "Traducción rota".
+    private static let source = Locale.Language(identifier: "en-US")
+    private static let target = Locale.Language(identifier: "es-ES")
+
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
-            .translationTask(
-                source: Locale.Language(identifier: "en"),
-                target: Locale.Language(identifier: "es")
-            ) { session in
+            .translationTask(source: Self.source, target: Self.target) { session in
+                // Diagnóstico en la consola de Xcode: si no sale `installed`, el problema es de
+                // idiomas descargados (Ajustes → Apps → Traducir → Idiomas descargados), no de código.
+                let status = await LanguageAvailability().status(from: Self.source, to: Self.target)
+                print("[Traductor] Disponibilidad en-US → es-ES: \(status)")
                 try? await session.prepareTranslation()
                 for await request in TranslationBridge.shared.requests() {
                     do {

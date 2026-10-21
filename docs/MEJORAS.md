@@ -19,7 +19,8 @@ hasta que se confirme en el Mac/iPhone.**
 | 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho — funciona en el iPhone, con acierto parcial (21/10/2026)** |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Falló en el iPhone (lento + app bloqueada) → desactivado**, se usa el motor anterior. Pendiente de diagnóstico |
-| 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — iOS 27.0.1 confirmado; **falta saber si el iPhone tiene Apple Intelligence** |
+| 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — **desbloqueado**: iPhone 16 Pro Max con Apple Intelligence, iOS 27.0.1 |
+| — | **Arreglo urgente: la traducción dejó de funcionar** (idioma `en` rechazado) | Fiabilidad | **Arreglo en código — pendiente de probar** (ver §6 "Traducción rota") |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
@@ -458,6 +459,40 @@ bloqueando. Con eso el arreglo es directo.
 así que el beneficio de este paso es menor de lo previsto. Opciones: diagnosticarlo con la
 captura de arriba, o aparcarlo y seguir con las funcionalidades (paso 7 en adelante).
 
+### Traducción rota tras volver al motor anterior (21/10/2026)
+
+Con `preferSpeechAnalyzer = false`, la app reconoce el inglés pero **no traduce nada**. Log de
+Xcode, repetido en cada frase:
+
+```
+Failed to validate requested source locale of en; reporting it's invalid
+Failed to determine all preflight information, won't proceed with translation:
+Error Domain=TranslationErrorDomain Code=18 "(null)" UserInfo={sourceLocale=…}
+```
+
+- **Causa:** `TranslationSessionHost` (al final de `ContentView.swift`) pedía traducir de
+  `Locale.Language(identifier: "en")`, sin región, y el framework Translation de iOS 27.0.1 lo
+  rechaza como idioma de origen no válido. Antes funcionaba con "en"; no está claro qué lo cambió
+  (quizá la descarga del modelo de `SpeechAnalyzer` vía `AssetInventory` en la prueba del motor
+  nuevo, o un cambio de iOS). No es culpa del motor de reconocimiento.
+- **Arreglo:** origen `en-US` y destino `es-ES` explícitos.
+- **Diagnóstico añadido:** al abrir la app se imprime en la consola de Xcode
+  `[Traductor] Disponibilidad en-US → es-ES: …`. Si **no** dice `installed`, faltan idiomas
+  descargados: Ajustes → Apps → Traducir → Idiomas descargados → descargar inglés (EE. UU.) y
+  español (España).
+
+Para probarlo: `git pull` y Run (no hay archivos nuevos). Buscar la línea `[Traductor]` en la
+consola y comprobar que vuelve a traducir. Si sigue fallando, pasar la línea `[Traductor]` y el
+error nuevo.
+
+### Otro aviso en el log (no urgente)
+
+`AVAudioSession_iOS.mm:978 This method can lead to UI unresponsiveness if called on the main
+thread`: `AudioSessionConfigurator.activate()`/`deactivate()` se llaman desde el hilo principal.
+iOS recomienda la versión asíncrona. No ha causado problemas visibles con el motor anterior, pero
+puede ser parte del bloqueo del motor nuevo. Pendiente: pasar la activación de la sesión de audio
+fuera del hilo principal.
+
 ### Cómo probarlo
 
 **Hay archivos nuevos: hay que regenerar el proyecto:**
@@ -495,8 +530,8 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 
 ## Siguiente paso: 7. Resumen y preguntas sobre la conversación
 
-**Falta un dato:** si el iPhone tiene Apple Intelligence (iPhone 15 Pro o posterior, y activado
-en Ajustes → Apple Intelligence y Siri). Foundation Models solo funciona con Apple Intelligence.
+**Desbloqueado:** iPhone 16 Pro Max con Apple Intelligence e iOS 27.0.1 (confirmado el
+21/10/2026). Antes de empezar: que la traducción vuelva a funcionar (arreglo de §6).
 
 Idea: en el detalle de una conversación guardada (`SavedConversationsView`), un botón
 "Resumir" que genere con el modelo del iPhone (gratis, sin red) un resumen en español con
