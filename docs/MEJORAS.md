@@ -239,7 +239,7 @@ traducir. En la línea base del paso 2 (mejor frase 0,8 s), esa pausa era casi t
 
 - `request.addsPunctuation = true`: el reconocedor pone puntos, comas e interrogaciones.
 - `pauseBeforeCommit(for:)`: si el texto parcial termina en `.`, `?` o `!`, la espera baja a
-  **250 ms** (`punctuationPause`); si no, se mantienen los **700 ms** (`silencePause`) como
+  **250 ms** (versión inicial, luego ajustada: ver "Ajuste" abajo); si no, se mantienen los **700 ms** (`silencePause`) como
   respaldo.
 - No se corta en el acto (0 ms): el reconocedor a veces pone un punto provisional y lo quita al
   oír la palabra siguiente. Si llega texto nuevo en esos 250 ms, la espera vuelve a empezar.
