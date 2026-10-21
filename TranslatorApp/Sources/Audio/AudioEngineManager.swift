@@ -45,6 +45,12 @@ nonisolated final class AudioEngineManager {
     nonisolated private struct PlaybackQueue: Sendable {
         var buffers = 0
         var seconds: Double = 0
+        /// Velocidad aplicada ahora mismo; se guarda aquí para que los callbacks del reproductor
+        /// no tengan que leer el `timePitch` (ver `enqueue`).
+        var rate: Float = 1
+        /// Se marca ANTES de parar el reproductor: los callbacks que lleguen durante la parada
+        /// no hacen nada.
+        var isStopped = false
     }
 
     private let engine = AVAudioEngine()
@@ -145,25 +151,41 @@ nonisolated final class AudioEngineManager {
             queue.seconds += bufferSeconds
             return queue.seconds
         }
-        Self.applyRate(Self.rate(forBacklog: backlog), to: timePitch)
-        // El callback corre en un hilo interno del reproductor; `AVAudioUnitTimePitch` no es
-        // Sendable, pero cambiar sus parámetros desde otro hilo es seguro (parámetros de Audio
-        // Unit), de ahí `nonisolated(unsafe)`.
-        nonisolated(unsafe) let timePitch = timePitch
+        updateRate(forBacklog: backlog)
+        // IMPORTANTE: este callback NO puede tocar el grafo de audio (`timePitch`, `player`,
+        // `engine`). `player.stop()` (en `stop()`, hilo principal) dispara los callbacks de lo que
+        // quedaba en cola y espera a que terminen; si uno de ellos toca el `timePitch` a la vez,
+        // los dos hilos se bloquean entre sí y la app se queda congelada al pulsar Detener (bug
+        // real, 21/10/2026). Por eso aquí solo se actualiza el contador, y el cambio de
+        // velocidad se manda al hilo principal.
+        nonisolated(unsafe) let manager = self
         // `.dataPlayedBack` avisa cuando el buffer ya ha sonado entero (con la latencia de salida
         // incluida); restando lo que dura el buffer se obtiene cuándo empezó a sonar. Medirlo al
         // programarlo no serviría: puede quedar en cola detrás de frases anteriores.
         player.scheduleBuffer(playable, completionCallbackType: .dataPlayedBack) { [pendingPlayback] _ in
-            // A velocidad acelerada el buffer dura menos de lo que indica su número de muestras.
-            let playedSeconds = bufferSeconds / Double(timePitch.bypass ? 1 : timePitch.rate)
-            let backlog = pendingPlayback.withLock { queue in
+            let update = pendingPlayback.withLock { (queue: inout PlaybackQueue) -> (backlog: Double, rate: Float)? in
+                guard !queue.isStopped else { return nil }
                 queue.buffers = max(0, queue.buffers - 1)
                 queue.seconds = max(0, queue.seconds - bufferSeconds)
-                return queue.seconds
+                return (queue.seconds, queue.rate)
             }
-            Self.applyRate(Self.rate(forBacklog: backlog), to: timePitch)
+            guard let update else { return }
+            DispatchQueue.main.async {
+                manager.updateRate(forBacklog: update.backlog)
+            }
+            // A velocidad acelerada el buffer dura menos de lo que indica su número de muestras.
+            let playedSeconds = bufferSeconds / Double(update.rate)
             onStartedPlaying?(ContinuousClock.now - .seconds(playedSeconds))
         }
+    }
+
+    /// Solo desde el hilo principal (`enqueue` y el `DispatchQueue.main.async` de su callback),
+    /// nunca desde los callbacks del reproductor — ver el comentario en `enqueue`.
+    private func updateRate(forBacklog backlog: Double) {
+        guard isRunning else { return }
+        let rate = Self.rate(forBacklog: backlog)
+        pendingPlayback.withLock { $0.rate = rate }
+        Self.applyRate(rate, to: timePitch)
     }
 
     func stop() {
@@ -173,6 +195,8 @@ nonisolated final class AudioEngineManager {
         }
         configurationObserver = nil
         engine.inputNode.removeTap(onBus: 0)
+        // Antes de `player.stop()`: los callbacks que dispara la parada salen sin hacer nada.
+        pendingPlayback.withLock { $0.isStopped = true }
         player.stop()
         engine.stop()
         engine.disconnectNodeOutput(player)
@@ -184,7 +208,6 @@ nonisolated final class AudioEngineManager {
             isVoiceProcessingActive = false
         }
         converter = nil
-        pendingPlayback.withLock { $0 = PlaybackQueue() }
         isRunning = false
     }
 

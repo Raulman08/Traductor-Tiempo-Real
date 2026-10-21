@@ -22,6 +22,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho — funciona en el iPhone, con acierto parcial (21/10/2026)** |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Revertido (21/10/2026)**: lento, bloqueó la app y tras desactivarlo no traducía. Código vuelto al estado del paso 5 (`41bad89`). Aparcado |
+| — | **Bug: la app se congela al pulsar Detener** | Fiabilidad | **Arreglo en código — pendiente de probar** (ver §5 "Bug: congelación al Detener") |
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | **Hecho en código — pendiente de compilar y probar** (archivos nuevos: regenerar el proyecto) |
 | — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | **Resuelto**: al revertir el paso 6 vuelve a traducir (21/10/2026) |
 | 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho — el usuario nota mejor rendimiento (21/10/2026)**. Sin cifras todavía |
@@ -390,6 +391,33 @@ una suena más tarde que la anterior: el retraso crece sin límite mientras dure
    monólogo sin él (`speedSteps = []` en `AudioEngineManager`).
 4. **Calidad:** a 1,15x y 1,3x la voz se tiene que entender bien. Si 1,3x es demasiado, bajar a
    1,2x.
+
+### Bug: congelación al Detener (21/10/2026)
+
+**Síntoma:** al pulsar Detener la app se queda congelada y hay que cerrarla.
+
+**Causa (deducida del código, sin captura del depurador):** el callback de "buffer terminado"
+del reproductor (`scheduleBuffer(…completionCallbackType: .dataPlayedBack)`) leía y cambiaba el
+`AVAudioUnitTimePitch` para ajustar la velocidad. `player.stop()`, llamado desde el hilo
+principal en `AudioEngineManager.stop()`, dispara esos callbacks para lo que quedaba en cola y
+espera a que terminen; si a la vez el callback toca el grafo de audio, los dos hilos se esperan
+mutuamente (*deadlock*). Antes del paso 5 el callback solo actualizaba un contador y Detener
+funcionaba (probado con el botón de limpiar).
+
+**Arreglo:**
+- El callback ya **no toca el grafo de audio**: solo actualiza `PlaybackQueue` (con lock). La
+  velocidad se aplica en el hilo principal (`updateRate(forBacklog:)`, vía
+  `DispatchQueue.main.async`). La velocidad actual se guarda en `PlaybackQueue.rate` para no
+  leer el `timePitch` desde el callback.
+- `PlaybackQueue.isStopped` se marca **antes** de `player.stop()`: los callbacks que llegan
+  durante la parada salen sin hacer nada.
+- Regla para el futuro (comentada en `enqueue`): **nunca tocar `player`/`timePitch`/`engine`
+  desde un callback del reproductor**.
+
+**Para probarlo:** `git pull` y Run (no hay archivos nuevos desde el paso 7; si ya regeneraste
+para el paso 7, no hace falta otra vez). Hablar varias frases y pulsar **Detener mientras aún
+suena una traducción**, que es el caso que se congelaba. Repetir varias veces. Si se sigue
+congelando: con la app congelada, pausa (⏸) en Xcode y captura del **Thread 1**.
 
 ### Si sale mal
 
