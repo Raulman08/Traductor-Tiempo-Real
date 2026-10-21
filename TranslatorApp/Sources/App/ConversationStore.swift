@@ -66,6 +66,14 @@ final class ConversationStore {
         persist()
     }
 
+    /// Borrado de varias a la vez (modo "Seleccionar" de `SavedConversationsView`): un único
+    /// guardado del JSON en vez de uno por conversación.
+    func delete(_ ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        conversations.removeAll { ids.contains($0.id) }
+        persist()
+    }
+
     private func load() {
         guard let data = try? Data(contentsOf: fileURL) else { return }
         let decoder = JSONDecoder()

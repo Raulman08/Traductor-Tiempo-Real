@@ -7,6 +7,12 @@ struct SavedConversationsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var renamingConversation: SavedConversation?
     @State private var newName = ""
+    /// Modo "Seleccionar": marcar varias conversaciones y eliminarlas a la vez.
+    @State private var editMode: EditMode = .inactive
+    @State private var selection = Set<UUID>()
+    @State private var confirmingBulkDelete = false
+
+    private var isSelecting: Bool { editMode.isEditing }
 
     var body: some View {
         NavigationStack {
@@ -18,7 +24,9 @@ struct SavedConversationsView: View {
                         description: Text("Cada sesión se guarda sola al pulsar Detener.")
                     )
                 } else {
-                    List {
+                    // Con `selection`, en modo edición cada fila muestra su casilla y tocarla la
+                    // marca en vez de abrir la conversación.
+                    List(selection: $selection) {
                         ForEach(store.conversations) { conversation in
                             NavigationLink(value: conversation) {
                                 row(for: conversation)
@@ -45,10 +53,50 @@ struct SavedConversationsView: View {
             .navigationDestination(for: SavedConversation.self) { conversation in
                 ConversationDetailView(store: store, conversation: conversation)
             }
+            .environment(\.editMode, $editMode)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if !store.conversations.isEmpty {
+                        Button(isSelecting ? "Cancelar" : "Seleccionar") {
+                            withAnimation {
+                                editMode = isSelecting ? .inactive : .active
+                                selection.removeAll()
+                            }
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Hecho") { dismiss() }
                 }
+                if isSelecting {
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Button(allSelected ? "Deseleccionar todo" : "Seleccionar todo") {
+                            selection = allSelected ? [] : Set(store.conversations.map(\.id))
+                        }
+                        Spacer()
+                        Button(role: .destructive) {
+                            confirmingBulkDelete = true
+                        } label: {
+                            Text(selection.isEmpty ? "Eliminar" : "Eliminar (\(selection.count))")
+                        }
+                        .disabled(selection.isEmpty)
+                    }
+                }
+            }
+            // Confirmación: se borran también sus resúmenes y no se puede deshacer.
+            .confirmationDialog(
+                bulkDeleteTitle,
+                isPresented: $confirmingBulkDelete,
+                titleVisibility: .visible
+            ) {
+                Button("Eliminar", role: .destructive) {
+                    store.delete(selection)
+                    selection.removeAll()
+                    withAnimation { editMode = .inactive }
+                }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text("No se puede deshacer.")
             }
             .alert("Renombrar conversación", isPresented: isRenaming) {
                 TextField("Nombre", text: $newName)
@@ -60,6 +108,16 @@ struct SavedConversationsView: View {
                 }
             }
         }
+    }
+
+    private var allSelected: Bool {
+        !store.conversations.isEmpty && selection.count == store.conversations.count
+    }
+
+    private var bulkDeleteTitle: String {
+        selection.count == 1
+            ? "¿Eliminar 1 conversación?"
+            : "¿Eliminar \(selection.count) conversaciones?"
     }
 
     private var isRenaming: Binding<Bool> {

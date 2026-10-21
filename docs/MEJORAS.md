@@ -26,7 +26,8 @@ hasta que se confirme en el Mac/iPhone.**
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | **Hecho — funciona muy bien en el iPhone (21/10/2026)** |
 | — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | **Resuelto**: al revertir el paso 6 vuelve a traducir (21/10/2026) |
 | 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho — el usuario nota mejor rendimiento (21/10/2026)**. Sin cifras todavía |
-| — | **Rediseño tipo chat** (pedido por el usuario): toda la conversación en pantalla, inglés arriba y español debajo | Funcionalidad / interfaz | **Hecho en código — pendiente de probar**. Backup de las tarjetas: rama `backup/tarjetas-2026-10-21` |
+| — | **Rediseño tipo chat** (pedido por el usuario): toda la conversación en pantalla, inglés arriba y español debajo | Funcionalidad / interfaz | **Hecho — al usuario le gusta (21/10/2026)**. Backup de las tarjetas: rama `backup/tarjetas-2026-10-21` |
+| — | Seleccionar varias conversaciones guardadas y eliminarlas a la vez | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
@@ -767,6 +768,36 @@ conversación se va llenando a medida que se habla: el inglés y debajo el espa�
 5. Mantener pulsada una frase → copiar.
 6. Detener → la conversación se queda; goma → se limpia.
 7. Modo claro y oscuro.
+
+---
+
+## Eliminar varias conversaciones a la vez (21/10/2026)
+
+### Qué se ha hecho
+
+- `SavedConversationsView` (reloj de la cabecera):
+  - Botón **"Seleccionar"** arriba a la izquierda (solo si hay conversaciones). Activa el modo
+    edición de la lista: cada fila muestra una casilla y tocarla la marca en vez de abrirla. El
+    botón pasa a "Cancelar".
+  - Barra inferior en modo selección: **"Seleccionar todo" / "Deseleccionar todo"** y
+    **"Eliminar (n)"** (desactivado si no hay nada marcado).
+  - **Confirmación** antes de borrar ("¿Eliminar 3 conversaciones? No se puede deshacer."): se
+    borran también sus resúmenes de IA.
+  - Deslizar para eliminar/renombrar una sola sigue igual.
+- `ConversationStore.delete(_ ids: Set<UUID>)`: borra todas de golpe con un único guardado del
+  JSON.
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos).
+
+1. Reloj → **Seleccionar** → marcar 2-3 → **Eliminar (n)** → confirmar. Desaparecen y sale del
+   modo selección.
+2. **Seleccionar todo** → Eliminar → confirmar → lista vacía ("Sin conversaciones guardadas").
+3. **Cancelar** sin borrar: no se borra nada.
+4. **Fuera del modo selección**, tocar una conversación la sigue abriendo (comprobar esto: con
+   `List(selection:)` hay riesgo de que la marque en vez de abrirla).
+5. Cerrar y abrir la app: lo borrado no vuelve.
 
 ---
 
