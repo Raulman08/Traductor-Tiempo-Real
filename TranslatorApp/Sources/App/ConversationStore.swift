@@ -7,6 +7,9 @@ struct SavedConversation: Identifiable, Codable, Hashable {
     var name: String
     let createdAt: Date
     let exchanges: [ConversationExchange]
+    /// Resumen generado con Apple Intelligence (`ConversationAssistant`), si se ha pedido.
+    /// Opcional: las conversaciones guardadas antes de existir este campo se siguen leyendo bien.
+    var summary: String?
 
     init(name: String, createdAt: Date, exchanges: [ConversationExchange]) {
         self.id = UUID()
@@ -49,6 +52,12 @@ final class ConversationStore {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = conversations.firstIndex(where: { $0.id == id }) else { return }
         conversations[index].name = trimmed
+        persist()
+    }
+
+    func setSummary(_ summary: String, for id: UUID) {
+        guard let index = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[index].summary = summary
         persist()
     }
 

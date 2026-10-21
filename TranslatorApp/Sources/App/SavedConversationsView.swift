@@ -43,7 +43,7 @@ struct SavedConversationsView: View {
             }
             .navigationTitle("Conversaciones")
             .navigationDestination(for: SavedConversation.self) { conversation in
-                ConversationDetailView(conversation: conversation)
+                ConversationDetailView(store: store, conversation: conversation)
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -87,18 +87,28 @@ struct SavedConversationsView: View {
 }
 
 private struct ConversationDetailView: View {
+    let store: ConversationStore
     let conversation: SavedConversation
 
     var body: some View {
-        List(conversation.exchanges) { exchange in
-            VStack(alignment: .leading, spacing: 6) {
-                Text(exchange.english)
-                    .font(.system(size: 15))
-                    .foregroundStyle(.secondary)
-                Text(exchange.spanish)
-                    .font(.system(size: 17, weight: .semibold))
+        List {
+            // Resumen y preguntas con Apple Intelligence (solo iOS 26+). Arriba del todo: es lo
+            // primero que interesa al volver a una conversación larga.
+            if #available(iOS 26.0, *) {
+                ConversationAssistantSection(store: store, conversation: conversation)
             }
-            .padding(.vertical, 4)
+            Section("Conversación") {
+                ForEach(conversation.exchanges) { exchange in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(exchange.english)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.secondary)
+                        Text(exchange.spanish)
+                            .font(.system(size: 17, weight: .semibold))
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
         }
         .navigationTitle(conversation.name)
         .navigationBarTitleDisplayMode(.inline)

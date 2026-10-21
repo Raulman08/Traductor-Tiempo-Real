@@ -22,7 +22,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho — funciona en el iPhone, con acierto parcial (21/10/2026)** |
 | 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Revertido (21/10/2026)**: lento, bloqueó la app y tras desactivarlo no traducía. Código vuelto al estado del paso 5 (`41bad89`). Aparcado |
-| 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — **desbloqueado**: iPhone 16 Pro Max con Apple Intelligence, iOS 27.0.1 |
+| 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | **Hecho en código — pendiente de compilar y probar** (archivos nuevos: regenerar el proyecto) |
 | — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | **Resuelto**: al revertir el paso 6 vuelve a traducir (21/10/2026) |
 | 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho — el usuario nota mejor rendimiento (21/10/2026)**. Sin cifras todavía |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
@@ -600,10 +600,12 @@ sesión corta de pocas frases. Sin el desglose por etapas no se puede confirmar.
 
 ### Resultado (21/10/2026)
 
-El usuario nota que **ha mejorado el rendimiento** (sin cifras todavía).
+El usuario nota que **ha mejorado el rendimiento** (sin cifras todavía). **Con auriculares
+funciona bien**, también reconociendo la frase siguiente mientras suena la traducción.
 
-**Problema observado:** mientras suena la traducción de una frase, **no se reconoce la siguiente**
-que se está diciendo. Pendiente de saber si fue con auriculares o con el altavoz:
+**Observado con el altavoz:** mientras suena la traducción de una frase, **no se reconoce la
+siguiente**. Confirmado que con auriculares no pasa, así que es la protección contra eco (por
+diseño), no un bug. Explicación:
 - **Con el altavoz:** es la protección contra eco del paso 1 (`AudioEngineManager.isEchoGuardActive`),
   que ignora el micrófono mientras suena la traducción por el altavoz. Es el coste conocido de esa
   protección; sin ella, el micro captaría la propia traducción en español.
@@ -623,12 +625,76 @@ Con eso se cierra el bloque de rendimiento y se pasa a funcionalidades.
 
 ---
 
-## Siguiente paso: 7. Resumen y preguntas sobre la conversación
+## 7. Resumen y preguntas sobre la conversación
 
-**Desbloqueado:** iPhone 16 Pro Max con Apple Intelligence e iOS 27.0.1 (confirmado el
-21/10/2026). Antes de empezar: que la traducción vuelva a funcionar (arreglo de §6).
+iPhone del usuario: 16 Pro Max con Apple Intelligence, iOS 27.0.1.
 
-Idea: en el detalle de una conversación guardada (`SavedConversationsView`), un botón
-"Resumir" que genere con el modelo del iPhone (gratis, sin red) un resumen en español con
-puntos clave, fechas y cifras; y un campo para preguntar sobre la conversación ("¿qué me dijo
-del precio?").
+### Qué se ha hecho
+
+- **`ConversationAssistant`** (nuevo, `App/ConversationAssistant.swift`): usa el modelo de
+  Apple Intelligence del propio iPhone (framework **Foundation Models**, iOS 26+). Gratis, sin
+  red, la conversación no sale del dispositivo.
+  - `summarize(_:)`: resumen en español, con una frase sobre el tema general y una lista de
+    puntos clave (fechas, horas, cifras, precios, nombres, direcciones).
+  - `ask(_:about:)`: responde preguntas libres sobre la conversación. Instrucciones: solo con la
+    información de la conversación y decir "no aparece" en vez de inventar.
+  - Al modelo se le pasa **solo el inglés original** (lo que se dijo de verdad; la traducción
+    puede tener errores, y ocupa la mitad). Máximo 7.000 caracteres: si la conversación es más
+    larga se queda el final.
+  - **Cada petición es una sesión nueva del modelo**: la ventana de contexto es pequeña (~4.000
+    tokens). Coste: una pregunta no recuerda las anteriores.
+  - `unavailableReason`: si Apple Intelligence no está activado, el iPhone no es compatible o el
+    modelo se está descargando, lo explica en vez de fallar.
+- **`ConversationAssistantSection`** (nuevo): sección "Asistente" arriba del detalle de cada
+  conversación guardada (reloj → conversación): botón "Resumir conversación" / "Volver a
+  resumir", campo para preguntar con botón de enviar, y la respuesta debajo. Texto
+  seleccionable para copiarlo.
+- **`SavedConversation.summary`** (opcional): el resumen se guarda con la conversación en el
+  JSON; las conversaciones guardadas antes siguen cargando (el campo falta y queda vacío).
+  `ConversationStore.setSummary(_:for:)`.
+- Todo con `@available(iOS 26.0, *)`: el proyecto sigue declarando iOS 18 como mínimo.
+
+### Cómo probarlo
+
+**Hay archivos nuevos: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. **Compila.** Foundation Models es API nueva y no se ha podido compilar en el servidor: si
+   falla, pásame los errores tal cual.
+2. Tener al menos una conversación guardada con varias frases (mejor si incluye una cifra, una
+   hora o un nombre).
+3. Reloj → abrir la conversación → **Resumir conversación**. Tarda unos segundos la primera vez.
+   Comprobar que el resumen es correcto y en español.
+4. Salir y volver a entrar: el resumen sigue ahí.
+5. **Preguntar** algo concreto ("¿a qué hora quedamos?") y algo que NO se dijo: en lo segundo
+   tiene que decir que no aparece, no inventar.
+6. Las conversaciones guardadas antes de este cambio se siguen viendo (no desaparecen).
+
+### Si sale mal
+
+- **Desaparecen las conversaciones guardadas:** el JSON no se ha podido leer con el campo nuevo.
+  No se borran del disco (`conversations.json` sigue ahí) hasta que se guarde una nueva; avisar
+  antes de guardar otra.
+- **"No se pudo generar el resumen"** con un error de contexto: la conversación es demasiado
+  larga incluso recortada; bajar `maxTranscriptCharacters`.
+- **Error de "guardrail"/contenido sensible:** el filtro de seguridad de Apple ha bloqueado la
+  respuesta; no se puede desactivar.
+
+---
+
+## Siguiente paso: 8. Arrancar sin abrir la app + Live Activity
+
+Idea (aún sin implementar):
+- **App Intent** "Iniciar traducción": usable desde Siri, Atajos y el **botón de Acción** del
+  iPhone 16 Pro Max.
+- **Control** en el Centro de Control (iOS 18, `ControlWidget`). Necesita un target de
+  extensión de widgets en `project.yml`: más complejo, y con cuenta gratuita hay que comprobar
+  que se puede firmar.
+- **Live Activity** en la pantalla de bloqueo y la Dynamic Island con la última traducción
+  (ActivityKit; también necesita la extensión de widgets).
+- Orden propuesto: primero el App Intent (sin extensión, poco riesgo), luego la extensión con el
+  control y la Live Activity.
