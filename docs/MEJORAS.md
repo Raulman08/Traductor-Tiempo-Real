@@ -24,7 +24,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | **Revertido (21/10/2026)**: lento, bloqueó la app y tras desactivarlo no traducía. Código vuelto al estado del paso 5 (`41bad89`). Aparcado |
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — **desbloqueado**: iPhone 16 Pro Max con Apple Intelligence, iOS 27.0.1 |
 | — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | **Resuelto**: al revertir el paso 6 vuelve a traducir (21/10/2026) |
-| 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho en código — pendiente de probar** |
+| 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho — el usuario nota mejor rendimiento (21/10/2026)**. Sin cifras todavía |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
@@ -597,6 +597,19 @@ sesión corta de pocas frases. Sin el desglose por etapas no se puede confirmar.
   `self.audio === audio` en `beginPipeline()`.
 - **Se oye "Hola" al iniciar:** no debería (los buffers se tiran); si pasa, quitar
   `warmUpSynthesizer()`.
+
+### Resultado (21/10/2026)
+
+El usuario nota que **ha mejorado el rendimiento** (sin cifras todavía).
+
+**Problema observado:** mientras suena la traducción de una frase, **no se reconoce la siguiente**
+que se está diciendo. Pendiente de saber si fue con auriculares o con el altavoz:
+- **Con el altavoz:** es la protección contra eco del paso 1 (`AudioEngineManager.isEchoGuardActive`),
+  que ignora el micrófono mientras suena la traducción por el altavoz. Es el coste conocido de esa
+  protección; sin ella, el micro captaría la propia traducción en español.
+- **Con auriculares:** no debería pasar (la protección solo actúa con el altavoz). Sería un bug:
+  revisar si la ruta se detecta mal (`outputIsSpeaker`) o si el reinicio del reconocimiento tras
+  cada frase pierde el principio de la siguiente.
 
 ### Rendimiento: lo que queda después de esto
 
