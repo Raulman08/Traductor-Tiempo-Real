@@ -31,7 +31,7 @@ flowchart LR
 | Módulo | Qué hace | Cambia al cambiar de motor |
 |---|---|---|
 | `AudioSessionConfigurator` | Configura `AVAudioSession` (categoría, ruta de entrada forzada al mic integrado, modo background) | No |
-| `AudioEngineManager` | Un único `AVAudioEngine`: captura el micrófono (tap) y reproduce el audio traducido (`AVAudioPlayerNode`), sin auriculares ignora el micrófono mientras suena la traducción (eco); si iOS para el motor (`AVAudioEngineConfigurationChange`) avisa para recrearlo. Convierte a 22.050 Hz mono si una voz entrega otro formato | No |
+| `AudioEngineManager` | Un único `AVAudioEngine`: captura el micrófono (tap) y reproduce el audio traducido (`AVAudioPlayerNode`), sin auriculares ignora el micrófono mientras suena la traducción (eco); acelera la voz sin cambiar el tono (`AVAudioUnitTimePitch`, 1,15x-1,3x) si se acumulan más de 2 s de traducción por sonar; si iOS para el motor (`AVAudioEngineConfigurationChange`) avisa para recrearlo. Convierte a 22.050 Hz mono si una voz entrega otro formato | No |
 | `TranslationEngine` (protocolo) | Contrato ASR → traducción → TTS | — |
 | `OnDeviceEngine` | Implementación con frameworks de Apple, 100% en el iPhone | Sí (es una implementación) |
 | `HomeServerEngine` | Implementación que delega en el servidor de casa vía Tailscale | Sí (es una implementación) |

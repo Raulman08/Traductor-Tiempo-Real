@@ -16,8 +16,8 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Extra: botón para limpiar la pantalla al terminar | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (20/10/2026)** |
 | 2 | Medir la latencia percibida (fin de frase → primer sonido) | Rendimiento | **Hecho — funciona en el iPhone (21/10/2026)**. Línea base: medio 1,2 s, peor 2,3 s |
 | 3 | Cortar la frase por puntuación, no solo por pausa de 700 ms | Rendimiento | **Probado (medio 0,6 s, peor 0,9 s) pero cortaba frases → ajuste a 400 ms tras punto, pendiente de probar** |
-| 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho en código — pendiente de compilar y probar** (archivos nuevos: regenerar el proyecto) |
-| 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | Pendiente |
+| 4 | Glosario personal (`contextualStrings`) | Calidad | **Hecho — funciona en el iPhone, con acierto parcial (21/10/2026)** |
+| 5 | Ritmo de voz adaptativo si se acumulan frases | Rendimiento | **Hecho en código — pendiente de compilar y probar** |
 | 6 | `SpeechAnalyzer` (iOS 26) en vez de `SFSpeechRecognizer` | Rendimiento | Pendiente — **necesita saber la versión de iOS del iPhone** |
 | 7 | Resumen y preguntas sobre la conversación (Foundation Models) | Funcionalidad diferencial | Pendiente — **necesita iOS 26 + iPhone con Apple Intelligence** |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
@@ -337,17 +337,73 @@ Run. Luego:
 ### Observaciones de prueba (21/10/2026)
 
 - **"Raul" → reconoce "Rahul".** El reconocedor en inglés (en-US) conoce "Rahul" como nombre
-  común y lo prefiere a "Raul". Pendiente: confirmar si pasa también con "Raul" ya añadido al
-  glosario. Si es así, el sesgo de `contextualStrings` no basta y la solución es una
-  **corrección tras el reconocimiento**: entradas del tipo `Rahul → Raul` que sustituyan la
-  palabra en el texto antes de mostrarlo y traducirlo (ampliación de `GlossaryStore`).
+  común y lo prefiere a "Raul".
+- **Con "Raul" en el glosario: a veces acierta y pone "Raul", a veces sigue poniendo "Rahul".**
+  El glosario funciona y compila; el usuario lo da por bueno y se pasa al paso 5.
+- **Mejora posible (no hecha, aparcada):** corrección tras el reconocimiento: entradas del tipo
+  `Rahul → Raul` que sustituyan la palabra en el texto antes de mostrarlo y traducirlo
+  (ampliación de `GlossaryStore`). Retomar si las confusiones de nombres molestan en uso real.
 
 ---
 
-## Siguiente paso: 5. Ritmo de voz adaptativo
+## 5. Ritmo de voz adaptativo
 
-Idea (aún sin implementar): si hay frases esperando a sonar detrás de la actual (el contador
-`pendingPlayback` de `AudioEngineManager` ya lo sabe), subir un poco la velocidad de
-`AVSpeechUtterance.rate` en las siguientes, para no quedarse cada vez más atrás cuando alguien
-habla sin parar. Bajarla otra vez cuando la cola se vacíe. Medirlo con "Cola + salida" y el peor
-retraso del paso 2, hablando varias frases seguidas sin pausas.
+### Problema
+
+Si la otra persona habla varias frases seguidas sin pausas, las traducciones se encolan y cada
+una suena más tarde que la anterior: el retraso crece sin límite mientras dure el monólogo
+(el "peor retraso" del paso 2 sube).
+
+### Qué se ha hecho (`AudioEngineManager.swift`)
+
+- Grafo de reproducción: `player → AVAudioUnitTimePitch → mezclador`. El time-pitch cambia la
+  velocidad **sin cambiar el tono** de la voz (no suena "de ardilla").
+- `PlaybackQueue` lleva, además del número de buffers pendientes (protección contra eco del paso
+  1), **los segundos de audio en cola**. Se actualiza al programar cada buffer y al terminar de
+  sonar.
+- Velocidad según lo que queda en cola (`speedSteps`):
+
+  | Audio en cola | Velocidad |
+  |---|---|
+  | < 2 s | 1x (efecto desactivado con `bypass`, sin coste ni latencia) |
+  | 2-4 s | 1,15x |
+  | ≥ 4 s | 1,3x |
+
+- Decisión: se hace en el reproductor y no en el sintetizador (`AVSpeechUtterance.rate`): así se
+  acelera también lo que **ya** está en cola, reacciona al instante y vale para cualquier motor
+  (también el futuro `HomeServerEngine`).
+- La medida del paso 2 tiene en cuenta la velocidad (un buffer a 1,3x dura menos).
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos).
+
+1. **Frases normales con pausas:** todo suena igual que antes, a velocidad normal.
+2. **Monólogo:** leer en voz alta un párrafo en inglés de 30-60 s sin pausas largas. La voz en
+   español debería acelerar un poco cuando se acumula y volver a la normalidad al final.
+3. Apuntar el **peor retraso** del monólogo con este paso. Para comparar habría que hacer el mismo
+   monólogo sin él (`speedSteps = []` en `AudioEngineManager`).
+4. **Calidad:** a 1,15x y 1,3x la voz se tiene que entender bien. Si 1,3x es demasiado, bajar a
+   1,2x.
+
+### Si sale mal
+
+- **Se oyen artefactos o "metálico" a velocidad normal:** el `bypass` no se está aplicando;
+  revisar `applyRate`.
+- **Acelera demasiado pronto o demasiado tarde:** ajustar los umbrales de `speedSteps`.
+- **No acelera nunca:** con frases normales es lo esperado. Si en un monólogo largo tampoco
+  acelera, la cola no llega a 2 s: la traducción va al ritmo de quien habla y este paso no hace
+  falta en la práctica.
+
+---
+
+## Siguiente paso: 6. `SpeechAnalyzer` (iOS 26)
+
+**Bloqueado:** antes de empezar hay que saber qué versión de iOS tiene el iPhone del usuario
+(Ajustes → General → Información → Versión de iOS). `SpeechAnalyzer` solo existe en iOS 26.
+
+Idea: un `OnDeviceEngine` alternativo que use `SpeechAnalyzer` + `SpeechTranscriber` en vez de
+`SFSpeechRecognizer`, detrás de `if #available(iOS 26, *)`. Ventajas esperadas: sin el límite de
+~1 minuto ni la renovación cada 50 s, sin reiniciar el reconocimiento tras cada frase (hoy se
+pueden perder las primeras palabras de la siguiente), y mejor detección del fin de frase (podría
+sustituir a la heurística de puntuación del paso 3). Se compararía con la línea base del paso 2.

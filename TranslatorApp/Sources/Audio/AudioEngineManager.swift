@@ -13,6 +13,12 @@ import os
 /// "de verdad", pero en dispositivo real dejó el micrófono muerto en cuanto se hablaba — ver
 /// docs/MEJORAS.md §1.
 ///
+/// Ritmo adaptativo: si se acumula audio traducido por sonar (alguien habla sin parar), el
+/// reproductor acelera un poco (`AVAudioUnitTimePitch`, sin cambiar el tono de la voz) para no
+/// quedarse cada vez más atrás, y vuelve a velocidad normal cuando la cola se vacía. Se hace aquí
+/// y no en el sintetizador porque así acelera también lo que YA está en cola, y vale para
+/// cualquier motor. Ver docs/MEJORAS.md §5.
+///
 /// Siempre se usa después de `AudioSessionConfigurator.activate()`, para que la entrada sea el
 /// micrófono integrado y no el de los auriculares.
 ///
@@ -30,8 +36,20 @@ nonisolated final class AudioEngineManager {
     /// `enqueue(_:)` lo convierte en vez de reconectar el grafo con el motor en marcha.
     private static let playbackFormat = AVAudioFormat(standardFormatWithSampleRate: 22_050, channels: 1)!
 
+    /// Umbrales del ritmo adaptativo: segundos de traducción en cola → velocidad. Más de 1,3x
+    /// empieza a costar entenderlo.
+    private static let speedSteps: [(backlogSeconds: Double, rate: Float)] = [(4, 1.3), (2, 1.15)]
+
+    /// Lo que queda por sonar: cuántos buffers (para la protección contra eco) y cuántos segundos
+    /// de audio (para el ritmo adaptativo).
+    nonisolated private struct PlaybackQueue: Sendable {
+        var buffers = 0
+        var seconds: Double = 0
+    }
+
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
+    private let timePitch = AVAudioUnitTimePitch()
     private var converter: AVAudioConverter?
     private(set) var isRunning = false
     /// Si el procesado de voz se llegó a activar de verdad (puede fallar en algún dispositivo o
@@ -41,9 +59,9 @@ nonisolated final class AudioEngineManager {
     /// protección contra el eco. Se calcula al arrancar; un cambio de ruta recrea este objeto
     /// (`SessionViewModel.recoverPipeline()`), así que no hace falta seguirlo en vivo.
     private var outputIsSpeaker = false
-    /// Buffers de traducción programados que aún no han terminado de sonar. Se toca desde el
-    /// hilo del tap, el de los callbacks del reproductor y el main actor, de ahí el lock.
-    private let pendingPlayback = OSAllocatedUnfairLock(initialState: 0)
+    /// Traducción programada que aún no ha terminado de sonar. Se toca desde el hilo del tap, el
+    /// de los callbacks del reproductor y el main actor, de ahí el lock.
+    private let pendingPlayback = OSAllocatedUnfairLock(initialState: PlaybackQueue())
     private var configurationObserver: NSObjectProtocol?
 
     /// Se invoca (en el main actor) si iOS para el motor por un cambio de configuración de audio
@@ -71,9 +89,12 @@ nonisolated final class AudioEngineManager {
             self.onBuffer?(buffer, time)
         }
         // El micrófono NO se conecta al mezclador (se oiría a sí mismo por los auriculares): solo
-        // el reproductor del audio traducido va hacia la salida.
+        // el reproductor del audio traducido va hacia la salida, pasando por el cambio de ritmo.
         engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: Self.playbackFormat)
+        engine.attach(timePitch)
+        engine.connect(player, to: timePitch, format: Self.playbackFormat)
+        engine.connect(timePitch, to: engine.mainMixerNode, format: Self.playbackFormat)
+        Self.applyRate(1, to: timePitch)
         engine.prepare()
         try engine.start()
         player.play()
@@ -94,7 +115,19 @@ nonisolated final class AudioEngineManager {
     /// entra en ese rato. Con auriculares no hace falta y no se ignora nada (se puede seguir
     /// escuchando a la otra persona mientras suena la traducción).
     private var isEchoGuardActive: Bool {
-        outputIsSpeaker && pendingPlayback.withLock { $0 } > 0
+        outputIsSpeaker && pendingPlayback.withLock { $0.buffers } > 0
+    }
+
+    private static func rate(forBacklog seconds: Double) -> Float {
+        speedSteps.first { seconds >= $0.backlogSeconds }?.rate ?? 1
+    }
+
+    /// A velocidad normal se desactiva el efecto (`bypass`): así no añade latencia ni artefactos
+    /// cuando no hace falta.
+    private static func applyRate(_ rate: Float, to timePitch: AVAudioUnitTimePitch) {
+        guard timePitch.rate != rate || timePitch.bypass != (rate == 1) else { return }
+        timePitch.rate = rate
+        timePitch.bypass = rate == 1
     }
 
     /// `onStartedPlaying` (opcional) recibe el instante en que este buffer EMPEZÓ a sonar. Se
@@ -106,14 +139,30 @@ nonisolated final class AudioEngineManager {
         guard isRunning else { return }
         let playable = buffer.format == Self.playbackFormat ? buffer : convert(buffer)
         guard let playable else { return }
-        let bufferDuration = Duration.seconds(Double(playable.frameLength) / playable.format.sampleRate)
-        pendingPlayback.withLock { $0 += 1 }
+        let bufferSeconds = Double(playable.frameLength) / playable.format.sampleRate
+        let backlog = pendingPlayback.withLock { queue in
+            queue.buffers += 1
+            queue.seconds += bufferSeconds
+            return queue.seconds
+        }
+        Self.applyRate(Self.rate(forBacklog: backlog), to: timePitch)
+        // El callback corre en un hilo interno del reproductor; `AVAudioUnitTimePitch` no es
+        // Sendable, pero cambiar sus parámetros desde otro hilo es seguro (parámetros de Audio
+        // Unit), de ahí `nonisolated(unsafe)`.
+        nonisolated(unsafe) let timePitch = timePitch
         // `.dataPlayedBack` avisa cuando el buffer ya ha sonado entero (con la latencia de salida
         // incluida); restando lo que dura el buffer se obtiene cuándo empezó a sonar. Medirlo al
         // programarlo no serviría: puede quedar en cola detrás de frases anteriores.
         player.scheduleBuffer(playable, completionCallbackType: .dataPlayedBack) { [pendingPlayback] _ in
-            pendingPlayback.withLock { $0 = max(0, $0 - 1) }
-            onStartedPlaying?(ContinuousClock.now - bufferDuration)
+            // A velocidad acelerada el buffer dura menos de lo que indica su número de muestras.
+            let playedSeconds = bufferSeconds / Double(timePitch.bypass ? 1 : timePitch.rate)
+            let backlog = pendingPlayback.withLock { queue in
+                queue.buffers = max(0, queue.buffers - 1)
+                queue.seconds = max(0, queue.seconds - bufferSeconds)
+                return queue.seconds
+            }
+            Self.applyRate(Self.rate(forBacklog: backlog), to: timePitch)
+            onStartedPlaying?(ContinuousClock.now - .seconds(playedSeconds))
         }
     }
 
@@ -127,13 +176,15 @@ nonisolated final class AudioEngineManager {
         player.stop()
         engine.stop()
         engine.disconnectNodeOutput(player)
+        engine.disconnectNodeOutput(timePitch)
         engine.detach(player)
+        engine.detach(timePitch)
         if isVoiceProcessingActive {
             try? engine.inputNode.setVoiceProcessingEnabled(false)
             isVoiceProcessingActive = false
         }
         converter = nil
-        pendingPlayback.withLock { $0 = 0 }
+        pendingPlayback.withLock { $0 = PlaybackQueue() }
         isRunning = false
     }
 
