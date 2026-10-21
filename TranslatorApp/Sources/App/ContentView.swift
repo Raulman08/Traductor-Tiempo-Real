@@ -54,12 +54,25 @@ struct ContentView: View {
             if !granted {
                 viewModel.reportMicrophonePermissionDenied()
             }
+            // Si un atajo (Siri, Atajos, botón de Acción) ha abierto la app en frío, su petición
+            // llegó antes de que existiera esta pantalla: se atiende aquí, ya con el permiso.
+            handleShortcutCommands()
+        }
+        // Atajo con la app ya abierta (o en segundo plano).
+        .onChange(of: AppCommands.shared.pendingToggles) {
+            handleShortcutCommands()
         }
         .sheet(isPresented: $showSavedConversations) {
             SavedConversationsView(store: conversationStore)
         }
         .sheet(isPresented: $showGlossary) {
             GlossaryView(store: glossaryStore)
+        }
+    }
+
+    private func handleShortcutCommands() {
+        if AppCommands.shared.consumeToggle() {
+            viewModel.toggle()
         }
     }
 

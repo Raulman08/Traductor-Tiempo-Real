@@ -27,8 +27,8 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Traducción rota tras el paso 6 (idioma `en` rechazado) | Fiabilidad | **Resuelto**: al revertir el paso 6 vuelve a traducir (21/10/2026) |
 | 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho — el usuario nota mejor rendimiento (21/10/2026)**. Sin cifras todavía |
 | — | **Rediseño tipo chat** (pedido por el usuario): toda la conversación en pantalla, inglés arriba y español debajo | Funcionalidad / interfaz | **Hecho — al usuario le gusta (21/10/2026)**. Backup de las tarjetas: rama `backup/tarjetas-2026-10-21` |
-| — | Seleccionar varias conversaciones guardadas y eliminarlas a la vez | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
-| 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | Pendiente |
+| — | Seleccionar varias conversaciones guardadas y eliminarlas a la vez | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (21/10/2026)** |
+| 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | **8a (atajo: Siri, Atajos, botón de Acción) hecho en código — pendiente de probar** (archivo nuevo: regenerar). 8b (Centro de Control + Live Activity) pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | Pendiente |
@@ -798,6 +798,8 @@ conversación se va llenando a medida que se habla: el inglés y debajo el espa�
 4. **Fuera del modo selección**, tocar una conversación la sigue abriendo (comprobar esto: con
    `List(selection:)` hay riesgo de que la marque en vez de abrirla).
 5. Cerrar y abrir la app: lo borrado no vuelve.
+
+**Resultado:** el usuario confirma que funciona correctamente (21/10/2026).
 
 ---
 
