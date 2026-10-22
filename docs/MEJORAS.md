@@ -69,7 +69,7 @@ y base directa del modo de dos.
    adaptativo, monólogo de 30-60 s).
 2. **Preparación: sentido de traducción configurable + quién habla en cada frase.** Hecho y
    probado (todo sigue igual, 21/10/2026).
-3. **Responder hablando** (sustituye al 9). ← en curso
+3. **Responder hablando** (sustituye al 9). Hecho y probado: funciona bien (22/10/2026).
 4. 11 (palabras dudosas) y 13 (buscar y exportar).
 5. Prototipo del modo de dos iPhones (MultipeerConnectivity: wifi/Bluetooth directo, gratis,
    sin servidor). Necesita el segundo iPhone.
@@ -954,6 +954,10 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 6. **Detener a mitad de una respuesta:** no se queda pillado.
 7. Guardar la conversación y abrirla en el reloj: las respuestas salen a la derecha. Resumir con
    IA: debe distinguir lo que dijiste tú de lo que dijo la otra persona.
+
+### Resultado (22/10/2026)
+
+**El usuario confirma que funciona bien.**
 
 ### Riesgos conocidos (a vigilar en la prueba)
 
