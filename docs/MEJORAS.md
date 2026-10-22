@@ -32,10 +32,10 @@ hasta que se confirme en el Mac/iPhone.**
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | **8a: compila y el atajo aparece en Atajos (21/10/2026); sin probar a fondo (botón de Acción, app cerrada, Siri) — aparcado por decisión del usuario.** 8b (Centro de Control + Live Activity) pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
-| 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
-| 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **1ª versión probada: funciona (22/10/2026)**. 2ª versión (repaso hablado) en código, pendiente de probar |
-| — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho en código — pendiente de probar** |
-| — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
+| 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Compila y no rompe nada; todavía no ha salido ninguna palabra en naranja** (22/10/2026). El usuario avisará si sale |
+| 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **Hecho — funciona en el iPhone (22/10/2026)**, incluido el repaso hablado |
+| — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
+| — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | Pendiente |
 
 ## Plan revisado (21/10/2026): pensando en el modo de dos iPhones
@@ -1084,6 +1084,14 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
    palabras en naranja y el aviso.
 4. **El retraso no debe empeorar** (comparar con el desplegable "Detalles técnicos").
 5. Conversaciones guardadas antiguas: se siguen viendo.
+
+### Resultado (22/10/2026)
+
+Compila y todo funciona, pero **en el uso normal todavía no ha salido ninguna palabra en
+naranja**. Puede ser lo esperado (si se habla claro, el reconocedor está seguro) o que no lleguen
+las confianzas (ver abajo). El usuario avisará si alguna vez sale. Para salir de dudas antes:
+probar a propósito hablando bajo, rápido o lejos del iPhone, o añadir un `print` temporal con
+las confianzas.
 
 ### Si sale mal
 
