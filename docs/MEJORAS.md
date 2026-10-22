@@ -38,6 +38,7 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Menú lateral a pantalla completa en vez del flotante | Interfaz (pedida por el usuario) | **Hecho — el usuario se queda con este (22/10/2026)**. Backup del flotante: carpeta `backup-menu-flotante-2026-10-22/` y rama `backup/menu-flotante-2026-10-22` |
 | — | Editar frases a mano (en vivo y en el historial) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
 | — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Funciona, con 2 bugs → arreglo en código, pendiente de probar** (ver "Bugs de la pausa") |
+| — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Arreglo en código — pendiente de probar** (ver al final) |
 | — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | **Hecho — funciona (22/10/2026)** |
@@ -1484,3 +1485,27 @@ Al probar la pausa el usuario encontró:
 la traducción → la frase aparece en el chat igualmente. Reanudar y hablar varias frases → se
 traducen. **Si vuelve a quedarse en "Traduciendo…"**, copiar las líneas `[Traductor]` de la
 consola de Xcode: dirán si la petición llega, si responde o si el traductor se ha cerrado.
+
+---
+
+## Bug: al abrir la app sale (dos veces) el aviso de idiomas (22/10/2026)
+
+**Síntoma:** a veces, al abrir la app, aparece el menú del sistema con los idiomas del iPhone, se
+cierra y se abre unas 2 veces rápido, y luego ya no sale.
+
+**Causa:** cada `TranslationSessionHost` (hay dos: inglés → español y español → inglés) llamaba
+a `session.prepareTranslation()` al abrir. Esa llamada puede mostrar el aviso de descarga/
+confirmación de idiomas **aunque ya estén descargados**, y al haber dos traductores salía dos
+veces seguidas.
+
+**Arreglo** (`TranslationSessionHost`, al final de `ContentView.swift`):
+- Se consulta antes `LanguageAvailability().status(from:to:)` (y se imprime en la consola:
+  `[Traductor] Idiomas …: installed/supported`).
+- **Si ya está `installed`, no se llama a `prepareTranslation()`**: no sale ningún aviso.
+- Si faltan idiomas, solo lo pide el sentido principal (inglés → español), una vez. Los dos
+  sentidos usan los mismos paquetes de inglés y español.
+- El sentido español → inglés sigue atendiendo peticiones siempre; su precalentamiento solo se
+  hace si todo está instalado (la traducción de prueba también podría abrir el aviso).
+
+**Probarlo:** `git pull` y Run. Cerrar la app del todo y abrirla varias veces: no debe salir el
+aviso. En la consola, las dos líneas `[Traductor] Idiomas …` deberían decir `installed`.
