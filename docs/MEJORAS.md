@@ -41,8 +41,9 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Repaso: guardar solo una parte de una frase (palabras o un trozo) | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | — | Bug: con auriculares, la respuesta en inglés sonaba bajito por el auricular de llamadas | Fiabilidad | **Resuelto — confirmado (22/10/2026)** |
 | — | Batería: exploración de cómo bajar la CPU | Rendimiento | **Análisis hecho** (ver al final) |
-| — | **Batería: puerta de voz (VAD)** + anillos solo con voz + voz cercana en dos iPhones | Rendimiento | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
-| — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Resuelto — no ha vuelto a salir (22/10/2026)**; el usuario avisará si vuelve |
+| — | **Batería: puerta de voz (VAD)** + anillos solo con voz + voz cercana en dos iPhones | Rendimiento | **Hecho; ajustada (4 s, pre-escucha 1 s) tras perderse el principio de las frases — pendiente de probar** |
+| — | **Reconocimiento continuo** (como el Traducir de Apple) en vez de reiniciarlo en cada frase | Rendimiento / calidad | **Hecho en código — pendiente de probar** (ver "Principio de las frases…") |
+| — | Bug: al abrir la app sale el aviso de idiomas del sistema | Interfaz | **Volvió a salir → 3er arreglo en código, pendiente de probar** (ver "Principio de las frases…") |
 | — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | **Hecho — funciona (22/10/2026)** |
@@ -1974,3 +1975,72 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 6. Dos iPhones en "Siempre escuchando": cada iPhone debería traducir solo a su dueño. Si no
    recoge al dueño cuando habla normal, la sensibilidad cercana es demasiado estricta (bajar
    `minimumDB` de `nearVoiceOnly`).
+
+---
+
+## Principio de las frases perdido + comparación con el Traducir de Apple (22/10/2026)
+
+**Síntoma (usuario):** "no suele escuchar el principio de las frases". Pide quitar lo que lo
+cause y aplicar lo que hace mejor el Traducir de Apple (reconoce mejor y no corta igual).
+
+### Causas encontradas
+
+1. **Paso 11 (palabras dudosas):** al cerrar una frase, su reconocimiento se dejaba vivo 2 s
+   (`endRecognition(lettingFinalResultArrive:)`) para recibir las confianzas, mientras arrancaba
+   el de la frase siguiente. Pero el iPhone **solo permite un reconocimiento activo a la vez**
+   (descubierto con "Responder"): el viejo le quitaba el sitio al nuevo justo al empezar la
+   frase siguiente. **Quitado:** el anterior se cancela al momento.
+2. **De fondo: reinicio en cada frase.** Cada frase cerraba el reconocimiento y abría otro
+   (`endRecognition` + `beginRecognition`); en cada arranque se pierden décimas, y con ellas el
+   principio de la frase siguiente si se habla seguido.
+3. **Puerta de voz con 1,5 s:** en las pausas normales entre frases se pausaba el reconocedor y
+   cada reanudación era otro arranque nuevo.
+
+### Por qué el Traducir de Apple va mejor
+
+| | Traducir / Traducción en directo de Apple | Esta app (hasta hoy) |
+|---|---|---|
+| Reconocimiento | **Un único reconocimiento continuo** (API `SpeechAnalyzer`/`SpeechTranscriber` de iOS 26, pensada para audio largo) | Se cerraba y reabría en cada frase |
+| Dónde cortar | El propio modelo decide qué trozo es definitivo (resultados "volátiles" y "finales") | Temporizadores de pausa (0,25/0,4/0,7 s) |
+| Micrófono | Aislamiento de voz de los AirPods (varios micrófonos + procesado) | Un micro del iPhone sin procesar (el procesado de voz de Apple dejó el micro mudo en el paso 1) |
+| Integración | Del sistema, sin límites de app | Límite de ~1 minuto por reconocimiento (`SFSpeechRecognizer`) |
+
+### Qué se ha aplicado
+
+- **Reconocimiento continuo** (`OnDeviceEngine`): el reconocimiento ya **no se reinicia en cada
+  frase**. El reconocedor devuelve todo lo dicho desde que empezó; `committedWordCount` cuenta
+  las palabras ya mandadas a traducir, y la frase en curso es lo que viene después
+  (`pendingPart`, con la posición de cada palabra en el texto, `endOffset`). Al cerrar una frase
+  por pausa solo se avanza ese contador. Se reinicia únicamente cuando hace falta: resultado
+  definitivo (fin del reconocimiento), error, suspensión, o la **renovación de los ~50 s**, que
+  ahora **espera** (hasta 8 s) a que no se esté hablando. La tarjeta "en vivo" muestra solo la
+  frase en curso.
+- **Sin dos reconocimientos a la vez:** fuera el retraso de 2 s del paso 11. Las palabras dudosas
+  solo se marcan cuando llega un resultado definitivo (menos a menudo; nunca habían salido).
+- **Puerta de voz menos agresiva:** pausa el reconocedor tras **4 s** de silencio (no 1,5 s), así
+  que no se pausa entre las frases de una conversación normal; pre-escucha de **1 s**.
+- **No aplicado (y por qué):**
+  - `SpeechAnalyzer` (la API que usa Apple): falló en el paso 6 (bloqueó la app); el
+    reconocimiento continuo da su principal ventaja con el motor que ya funciona. Si no basta,
+    se puede reintentar con lo aprendido (todo fuera del hilo principal, `.fastResults`).
+  - Aislamiento de voz: el procesado de voz de Apple dejó el micro mudo en el paso 1; ahora hay
+    reinicio ante cambios de configuración, así que se podría reintentar como opción aparte.
+
+### Aviso de idiomas al abrir (3er arreglo)
+
+Seguía saliendo. Ahora **nunca** se llama a `prepareTranslation()` al abrir; la traducción de
+prueba solo se hace si el par está `installed`. Si faltara un idioma de verdad, el sistema lo
+pedirá al traducir la primera frase. **Si vuelve a salir:** pasar las líneas `[Traductor] Idiomas
+…` de la consola (dicen qué estado ve la app).
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos).
+1. Hablar varias frases seguidas, con pausas cortas: **no debe perderse el principio** de
+   ninguna. La frase en vivo solo muestra lo que se está diciendo ahora.
+2. Que no corte frases a la mitad más que antes, y que las traducciones lleguen igual de rápido.
+3. Una conversación de más de un minuto: en la renovación (~50 s) no debe cortarse una frase.
+4. Silencio de más de 4 s → consola "silencio → reconocedor en pausa"; al volver a hablar, no se
+   pierde el principio.
+5. Responder y la pausa siguen funcionando.
+6. Abrir la app varias veces: sin aviso de idiomas.

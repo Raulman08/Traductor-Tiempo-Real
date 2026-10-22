@@ -31,11 +31,17 @@ final class OnDeviceEngine: TranslationEngine {
     /// Para frenar los reabrir automáticos si el reconocimiento se corta una y otra vez.
     private var lastAutoRestartAt: ContinuousClock.Instant?
 
-    /// Cada reconocimiento (uno por frase) lleva un número, para saber si un resultado es de la
-    /// frase en curso o el definitivo tardío de una ya cerrada (paso 11: palabras dudosas).
+    /// Cada reconocimiento lleva un número: los resultados que lleguen de uno ya cerrado se
+    /// ignoran.
     private var phraseNumber = 0
-    /// Texto con el que se cerró cada frase, a la espera de su resultado definitivo.
-    private var committedTexts: [Int: String] = [:]
+    /// RECONOCIMIENTO CONTINUO (como el Traducir de Apple): ya no se cierra y se vuelve a abrir
+    /// el reconocimiento en cada frase — en cada arranque se perdían décimas y con ellas el
+    /// principio de la frase siguiente (bug 22/10/2026). El reconocedor devuelve todo lo dicho
+    /// desde que empezó; esto cuenta cuántas palabras de eso ya se han mandado a traducir, y la
+    /// frase en curso es lo que viene después.
+    private var committedWordCount = 0
+    /// Palabras del último resultado (para saber hasta dónde se ha traducido al cerrar una frase).
+    private var latestWords: [WordConfidence] = []
     /// Por debajo de esto una palabra se marca como dudosa. Las confianzas del reconocedor van de
     /// 0 a 1; 0 significa "sin dato" (resultados parciales) y no cuenta como dudosa.
     private static let uncertaintyThreshold: Float = 0.5
@@ -142,7 +148,7 @@ final class OnDeviceEngine: TranslationEngine {
         segmentTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1500))
             guard !Task.isCancelled else { return }
-            self?.commitSegment()
+            self?.commitSegment(restart: true)
         }
     }
 
@@ -187,12 +193,21 @@ final class OnDeviceEngine: TranslationEngine {
         phraseNumber += 1
         let phrase = phraseNumber
 
+        committedWordCount = 0
+        latestWords = []
+
         recognitionTask = recognizer?.recognitionTask(with: newRequest) { [weak self] result, error in
             // Solo se extraen valores Sendable (String/Bool/Float) del resultado antes de saltar
             // al main actor — `SFSpeechRecognitionResult`/`Error` no están auditados como Sendable.
             let text = result?.bestTranscription.formattedString
             let isFinal = result?.isFinal ?? false
-            let words = result?.bestTranscription.segments.map { WordConfidence(word: $0.substring, confidence: $0.confidence) } ?? []
+            let words = result?.bestTranscription.segments.map {
+                WordConfidence(
+                    word: $0.substring,
+                    confidence: $0.confidence,
+                    endOffset: $0.substringRange.location + $0.substringRange.length
+                )
+            } ?? []
             let errorDescription = error?.localizedDescription
             Task { @MainActor in
                 self?.handle(phrase: phrase, text: text, isFinal: isFinal, words: words, errorDescription: errorDescription)
@@ -204,46 +219,48 @@ final class OnDeviceEngine: TranslationEngine {
     nonisolated private struct WordConfidence: Sendable {
         let word: String
         let confidence: Float
+        /// Dónde acaba la palabra en el texto completo (UTF-16, como `NSRange`).
+        let endOffset: Int
+    }
+
+    /// Lo dicho después de las `count` primeras palabras (ya traducidas): la frase en curso. Sin
+    /// los signos que quedaran al principio ("Hello. How are" → "How are").
+    private static func pendingPart(of text: String, words: [WordConfidence], after count: Int) -> String {
+        guard count > 0 else { return text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        // El reconocedor a veces rehace palabras ya dichas y devuelve menos: nada nuevo todavía.
+        guard words.count > count else { return "" }
+        let utf16 = text.utf16
+        guard let index = utf16.index(utf16.startIndex, offsetBy: words[count - 1].endOffset, limitedBy: utf16.endIndex),
+              let start = String.Index(index, within: text) else { return "" }
+        let rest = text[start...].drop { $0.isWhitespace || $0.isPunctuation }
+        return String(rest).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func uncertain(_ words: [WordConfidence]) -> [String] {
         words.filter { $0.confidence > 0 && $0.confidence < uncertaintyThreshold }.map(\.word)
     }
 
-    /// Resultado definitivo tardío de una frase ya cerrada y mandada a traducir: solo interesa
-    /// para marcar las palabras dudosas (sus errores, p. ej. "no speech detected" o
-    /// "cancelado", son ruido del cierre y se ignoran).
-    private func handleLateResult(phrase: Int, isFinal: Bool, words: [WordConfidence]) {
-        guard isFinal, let source = committedTexts.removeValue(forKey: phrase) else { return }
-        let uncertainWords = Self.uncertain(words)
-        if !uncertainWords.isEmpty {
-            continuation.yield(.uncertainWords(source: source, words: uncertainWords))
-        }
-    }
-
     private func handle(phrase: Int, text: String?, isFinal: Bool, words: [WordConfidence], errorDescription: String?) {
-        guard phrase == phraseNumber else {
-            handleLateResult(phrase: phrase, isFinal: isFinal, words: words)
-            return
-        }
+        // Resultado de un reconocimiento ya cerrado: se ignora (su frase ya se tradujo).
+        guard phrase == phraseNumber else { return }
         if let text {
-            continuation.yield(isFinal ? .finalTranscript(text) : .partialTranscript(text))
-            if pendingText.isEmpty, !text.isEmpty {
+            latestWords = words
+            let pending = Self.pendingPart(of: text, words: words, after: committedWordCount)
+            continuation.yield(isFinal ? .finalTranscript(pending) : .partialTranscript(pending))
+            if pendingText.isEmpty, !pending.isEmpty {
                 segmentStart = .now
             }
-            pendingText = text
+            pendingText = pending
             lastUpdateTime = .now
             if isFinal {
-                // El definitivo llegó antes de cerrar la frase por pausa (p. ej. al soltar
-                // "Responder"): aquí ya vienen las confianzas.
-                if let source = commitSegment() {
-                    let uncertainWords = Self.uncertain(words)
-                    if !uncertainWords.isEmpty {
-                        continuation.yield(.uncertainWords(source: source, words: uncertainWords))
-                    }
+                // El reconocimiento ha terminado (p. ej. al soltar "Responder", o el límite de
+                // ~1 minuto de Apple): aquí vienen las confianzas de cada palabra.
+                let uncertainWords = Self.uncertain(Array(words.dropFirst(committedWordCount)))
+                if let source = commitSegment(restart: true), !uncertainWords.isEmpty {
+                    continuation.yield(.uncertainWords(source: source, words: uncertainWords))
                 }
-            } else {
-                scheduleSegmentCommit(after: Self.pauseBeforeCommit(for: text))
+            } else if !pending.isEmpty {
+                scheduleSegmentCommit(after: Self.pauseBeforeCommit(for: pending))
             }
         }
         // "No speech detected" llega cuando el reconocimiento no oye nada durante un rato: no es
@@ -277,7 +294,7 @@ final class OnDeviceEngine: TranslationEngine {
             if self.pendingText.isEmpty {
                 self.restartRecognitionUnlessFinishing()
             } else {
-                self.commitSegment()
+                self.commitSegment(restart: true)
             }
         }
     }
@@ -295,12 +312,10 @@ final class OnDeviceEngine: TranslationEngine {
         renewalTask = nil
         segmentTask?.cancel()
         segmentTask = nil
-        if pendingText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            endRecognition()
-        } else {
-            // Cierra la frase y cancela su reconocimiento (sin reabrir: está suspendido).
-            commitSegment()
-        }
+        // Lo dicho a medias se traduce, y el reconocimiento se cancela (sin reabrir: está
+        // suspendido).
+        commitSegment()
+        endRecognition()
     }
 
     func resumeListening() {
@@ -348,13 +363,19 @@ final class OnDeviceEngine: TranslationEngine {
         return abbreviations.contains(lastWord) ? silencePause : periodPause
     }
 
-    /// Devuelve el texto mandado a traducir (`nil` si no había nada).
+    /// Cierra la frase en curso y la manda a traducir. Devuelve el texto (`nil` si no había nada).
+    ///
+    /// `restart`: cerrar también el reconocimiento y abrir uno nuevo. Solo cuando hace falta (el
+    /// reconocimiento ha terminado, o la renovación por el límite de ~1 minuto); al cerrar una
+    /// frase normal, el reconocimiento SIGUE (continuo) y solo se apunta hasta qué palabra se ha
+    /// traducido.
     @discardableResult
-    private func commitSegment() -> String? {
+    private func commitSegment(restart: Bool = false) -> String? {
         segmentTask?.cancel()
         segmentTask = nil
         let text = pendingText.trimmingCharacters(in: .whitespacesAndNewlines)
         pendingText = ""
+        committedWordCount = latestWords.count
         let now = ContinuousClock.now
         // Última palabra reconocida = cuando la persona terminó de hablar. Es el punto de partida
         // del retraso percibido, que se cierra cuando la traducción empieza a sonar.
@@ -368,11 +389,11 @@ final class OnDeviceEngine: TranslationEngine {
         }
         segmentStart = nil
         guard !text.isEmpty else {
-            restartRecognitionUnlessFinishing()
+            if restart {
+                restartRecognitionUnlessFinishing()
+            }
             return nil
         }
-        // Para cuando llegue su resultado definitivo con las confianzas (`handleLateResult`).
-        committedTexts[phraseNumber] = text
         // No se cancela la frase anterior: se encolan en orden (tanto `TranslationBridge` como
         // `AVSpeechSynthesizer` procesan/hablan una detrás de otra en el orden en que llegan),
         // así se oye todo lo dicho aunque vaya con algo de retraso, en vez de perder frases
@@ -390,17 +411,21 @@ final class OnDeviceEngine: TranslationEngine {
                 continuation.yield(.failure(.translationFailed(error.localizedDescription)))
             }
         }
-        restartRecognitionUnlessFinishing()
+        if restart {
+            restartRecognitionUnlessFinishing()
+        }
         return text
     }
 
-    /// Tras cada frase se abre un reconocimiento nuevo para la siguiente, salvo si el usuario ya
-    /// ha dicho que terminó (`finishSpeaking()`).
+    /// Cierra el reconocimiento y abre uno nuevo, salvo si el usuario ya ha dicho que terminó
+    /// (`finishSpeaking()`) o está suspendido.
+    ///
+    /// El anterior se cancela AL MOMENTO. Antes (paso 11, palabras dudosas) se dejaba vivo 2 s
+    /// para recibir sus confianzas, pero el iPhone solo permite un reconocimiento activo a la vez:
+    /// le quitaba el sitio al nuevo justo cuando empezaba la frase siguiente, y se perdía su
+    /// principio (bug 22/10/2026).
     private func restartRecognitionUnlessFinishing() {
-        // Dejar terminar el reconocimiento de la frase cerrada (para las palabras dudosas) solo
-        // si el motor sigue escuchando; si se suspende o termina, cancelarlo ya: solo puede haber
-        // un reconocimiento activo y otro motor va a necesitarlo.
-        endRecognition(lettingFinalResultArrive: !isFinishing && !isSuspended)
+        endRecognition()
         if !isFinishing && !isSuspended {
             beginRecognition()
         }
@@ -459,31 +484,27 @@ final class OnDeviceEngine: TranslationEngine {
             ?? AVSpeechSynthesisVoice(language: direction.fallbackVoiceLanguage)
     }
 
-    /// `lettingFinalResultArrive`: al cerrar una frase no se cancela su reconocimiento en el acto,
-    /// solo se le deja de pasar audio; así da su resultado definitivo (con la confianza de cada
-    /// palabra) unas décimas después, sin retrasar la traducción, que ya ha salido. Se cancela
-    /// igualmente a los 2 s por si ese resultado no llega. Al parar la sesión, cancelación
-    /// inmediata.
-    private func endRecognition(lettingFinalResultArrive: Bool = false) {
+    private func endRecognition() {
         request?.endAudio()
-        if lettingFinalResultArrive, let finishingTask = recognitionTask {
-            Task {
-                try? await Task.sleep(for: .seconds(2))
-                finishingTask.cancel()
-            }
-        } else {
-            recognitionTask?.cancel()
-        }
+        recognitionTask?.cancel()
         request = nil
         recognitionTask = nil
     }
 
+    /// Apple limita cada reconocimiento a ~1 minuto: cada 50 s se cierra y se abre otro. Si en
+    /// ese momento se está hablando, se espera (hasta 8 s) a que acabe la frase, para no
+    /// cortarla.
     private func scheduleRenewal() {
         renewalTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(50))
+                var waited = 0
+                while !Task.isCancelled, let self, !self.pendingText.isEmpty, waited < 8 {
+                    try? await Task.sleep(for: .seconds(1))
+                    waited += 1
+                }
                 guard !Task.isCancelled, let self else { return }
-                self.commitSegment()
+                self.commitSegment(restart: true)
             }
         }
     }

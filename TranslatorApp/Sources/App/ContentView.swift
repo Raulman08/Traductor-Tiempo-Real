@@ -1052,27 +1052,17 @@ private struct TranslationSessionHost: View {
         Color.clear
             .frame(width: 0, height: 0)
             .translationTask(source: direction.translationSource, target: direction.translationTarget) { session in
-                // `prepareTranslation()` puede abrir el aviso del sistema con los idiomas aunque ya
-                // estén descargados, y con dos traductores salía dos veces seguidas al abrir la
-                // app (22/10/2026). Solo se pide si de verdad faltan idiomas, y solo desde el
-                // sentido principal: los dos usan los mismos paquetes de inglés y español, así
-                // que una descarga vale para ambos.
                 let availability = await LanguageAvailability().status(
                     from: direction.translationSource,
                     to: direction.translationTarget
                 )
                 print("[Traductor] Idiomas \(direction.rawValue): \(availability)")
-                let isMainDirection = direction == .englishToSpanish
-                if availability != .installed && isMainDirection {
-                    try? await session.prepareTranslation()
-                }
-                // Precalentamiento: la primera traducción carga el modelo en memoria y es la más
-                // lenta. Se hace una de prueba al abrir la app, para que no la pague la primera
-                // frase real de la conversación. En el otro sentido, solo si ya está todo
-                // instalado (si no, la traducción de prueba también podría abrir el aviso).
-                // En cualquier caso se sigue atendiendo peticiones (bucle de abajo): si faltara
-                // algo, el sistema lo pediría al traducir la primera frase de ese sentido.
-                if availability == .installed || isMainDirection {
+                // NUNCA se pide preparar los idiomas al abrir la app: `prepareTranslation()` (y
+                // también una traducción de prueba si falta algo) abre el aviso del sistema con los
+                // idiomas, y salía al abrir la app aunque estuvieran descargados (22/10/2026, dos
+                // intentos). Si de verdad faltara un idioma, el sistema lo pedirá al traducir la
+                // primera frase. El precalentamiento solo se hace con todo instalado.
+                if availability == .installed {
                     _ = try? await session.translate(direction.translationWarmUpText)
                 }
                 for await request in TranslationBridge.bridge(for: direction).requests() {

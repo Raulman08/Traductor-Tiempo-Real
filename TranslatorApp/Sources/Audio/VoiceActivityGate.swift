@@ -44,11 +44,14 @@ nonisolated final class VoiceActivityGate: @unchecked Sendable {
     private let marginDB: Float
     private let minimumDB: Float
 
-    /// Silencio tras la última voz antes de cerrar la puerta. Más que la pausa de 0,7 s que
-    /// cierra una frase, para no cortar a mitad.
-    private static let hangover: Duration = .milliseconds(1500)
-    /// Audio de antes de la voz que se guarda para no perder el principio.
-    private static let preRollSeconds: Double = 0.5
+    /// Silencio tras la última voz antes de cerrar la puerta (y pausar el reconocedor). 4 s: en
+    /// una conversación normal, las pausas entre frases son más cortas, así que el reconocedor
+    /// no se pausa entre ellas (cada reanudación arranca un reconocimiento nuevo, y eso es lo
+    /// que se comía el principio de las frases); solo en los silencios largos, que es donde
+    /// está el ahorro. Antes 1,5 s (22/10/2026).
+    private static let hangover: Duration = .seconds(4)
+    /// Audio de antes de la voz que se guarda para no perder el principio (antes 0,5 s).
+    private static let preRollSeconds: Double = 1.0
     /// Tope de audio retenido mientras el reconocedor arranca.
     private static let maxPendingSeconds: Double = 4
 
