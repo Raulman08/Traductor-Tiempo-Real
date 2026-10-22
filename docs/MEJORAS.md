@@ -1584,3 +1584,31 @@ al pausar el contenido encoge (desaparece la frase en vivo) y la vista quedaba e
 sin filas dibujadas. Arreglo: quitado ese anclaje (se mantiene `defaultScrollAnchor(.bottom)`
 para empezar abajo) y se recoloca abajo sin animar también al cambiar de estado (pausa/reanudar).
 **Probarlo:** hablar, pausar, reanudar → el chat sigue visible.
+
+---
+
+## Bug: tras "Responder hablando" tarda en volver a reconocer el inglés, o no lo reconoce (22/10/2026)
+
+**Síntoma:** después de soltar el botón de responder, el inglés de la otra persona tarda un rato
+en detectarse o no se detecta.
+
+**Causa:** mientras se responde, el micro va al motor español → inglés y el de la otra persona
+no recibe audio. El reconocedor de Apple, tras un rato sin oír nada, **termina solo** con un
+error ("no speech detected"). `OnDeviceEngine` filtraba ese error (para no enseñarlo) pero **no
+volvía a abrir el reconocimiento**: el motor quedaba sordo hasta la renovación de los 50 s, o
+para siempre si se había cancelado.
+
+**Arreglo:**
+- `OnDeviceEngine.restartAfterRecognitionEnded()`: cualquier error en la frase en curso (= su
+  reconocimiento ha terminado) reabre el reconocimiento tras 300 ms (pausa para no entrar en
+  bucle si el error se repite); si había texto a medias, se traduce. No actúa tras `stop()` /
+  `finishSpeaking()` (`isFinishing`). Protege también ante silencios largos en una conversación
+  normal.
+- `TranslationEngine.resumeListening()` (vacío por defecto) y su versión en `OnDeviceEngine`:
+  vuelve a escuchar desde cero al momento. `SessionViewModel.finishReply()` lo llama al terminar
+  la respuesta, así que el inglés se detecta en cuanto acaba de sonar la respuesta.
+
+**Probarlo:** `git pull` y Run. Iniciar, responder (mantener, hablar en español, soltar),
+esperar a que suene en inglés y que la otra persona (o un vídeo) hable en inglés: se tiene que
+detectar enseguida. Probar también una respuesta larga (más de 10 s manteniendo el botón) y un
+silencio largo (un minuto sin hablar) seguido de una frase en inglés.

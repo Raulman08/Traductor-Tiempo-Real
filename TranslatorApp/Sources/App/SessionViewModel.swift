@@ -453,6 +453,11 @@ final class SessionViewModel {
         replyEngine = nil
         inputRouter.setReplyEngine(nil)
         inputRouter.setMode(.main)
+        // El motor de la otra persona ha estado sin audio mientras se respondía: su
+        // reconocimiento puede haber caducado. Se reabre ya, en vez de esperar (bug 22/10/2026).
+        if state == .listening {
+            engine?.resumeListening()
+        }
         AudioSessionConfigurator.setForceSpeaker(false)
         replyPhase = .idle
         replyTranscript = ""

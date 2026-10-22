@@ -233,11 +233,48 @@ final class OnDeviceEngine: TranslationEngine {
                 scheduleSegmentCommit(after: Self.pauseBeforeCommit(for: text))
             }
         }
-        // "No speech detected" llega casi siempre justo al llamar a `endAudio()` en
-        // `endRecognition()` (se cierra la sesión de la frase anterior al confirmar la
-        // siguiente) — es ruido esperado del propio ciclo de reinicio, no un fallo real.
-        if let errorDescription, !errorDescription.localizedCaseInsensitiveContains("no speech detected") {
-            continuation.yield(.failure(.recognitionFailed(errorDescription)))
+        // "No speech detected" llega cuando el reconocimiento no oye nada durante un rato: no es
+        // un fallo que haya que enseñar.
+        if let errorDescription {
+            if !errorDescription.localizedCaseInsensitiveContains("no speech detected") {
+                continuation.yield(.failure(.recognitionFailed(errorDescription)))
+            }
+            restartAfterRecognitionEnded()
+        }
+    }
+
+    /// Un error en la frase en curso significa que su reconocimiento ha TERMINADO. Antes no se
+    /// volvía a abrir y el motor se quedaba sordo hasta la renovación de los 50 s (o nunca): pasaba
+    /// sobre todo tras "Responder hablando", porque mientras tanto este motor no recibe audio y
+    /// el reconocedor acaba por silencio (bug 22/10/2026). Se reabre tras una pausa corta (para no
+    /// entrar en bucle si el error se repite al instante), y lo que se hubiera oído se traduce.
+    private func restartAfterRecognitionEnded() {
+        guard !isFinishing else { return }
+        let endedPhrase = phraseNumber
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let self, !self.isFinishing, self.phraseNumber == endedPhrase else { return }
+            if self.pendingText.isEmpty {
+                self.restartRecognitionUnlessFinishing()
+            } else {
+                self.commitSegment()
+            }
+        }
+    }
+
+    /// Volver a escuchar desde cero, ya: tras "Responder hablando" (este motor ha estado unos
+    /// segundos sin audio y su reconocimiento puede haber caducado). Lo que hubiera a medias se
+    /// descarta (era silencio o el eco de la respuesta).
+    func resumeListening() {
+        guard !isFinishing else { return }
+        segmentTask?.cancel()
+        segmentTask = nil
+        pendingText = ""
+        segmentStart = nil
+        endRecognition()
+        beginRecognition()
+        if renewalTask == nil {
+            scheduleRenewal()
         }
     }
 

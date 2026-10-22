@@ -31,11 +31,16 @@ protocol TranslationEngine: AnyObject {
     /// "Ya he terminado de hablar": cierra la frase en curso sin esperar la pausa de silencio y
     /// no empieza a escuchar otra. Lo usa "Responder hablando" al soltar el botón.
     func finishSpeaking()
+
+    /// Volver a escuchar desde cero al terminar "Responder hablando" (mientras tanto el motor no
+    /// ha recibido audio).
+    func resumeListening()
 }
 
 extension TranslationEngine {
     /// Por defecto no hace nada: solo los motores que soportan "Responder hablando" lo necesitan.
     func finishSpeaking() {}
+    func resumeListening() {}
 }
 
 /// A single event surfaced by a `TranslationEngine` while processing one session.
