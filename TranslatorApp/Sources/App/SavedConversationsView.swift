@@ -14,8 +14,18 @@ struct SavedConversationsView: View {
     @State private var editMode: EditMode = .inactive
     @State private var selection = Set<UUID>()
     @State private var confirmingBulkDelete = false
+    /// Buscador (paso 13): filtra por nombre, resumen o cualquier frase, en inglés o español.
+    @State private var query = ""
 
     private var isSelecting: Bool { editMode.isEditing }
+
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var visibleConversations: [SavedConversation] {
+        trimmedQuery.isEmpty ? store.conversations : store.conversations.filter { $0.matches(trimmedQuery) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -30,7 +40,10 @@ struct SavedConversationsView: View {
                     // Con `selection`, en modo edición cada fila muestra su casilla y tocarla la
                     // marca en vez de abrir la conversación.
                     List(selection: $selection) {
-                        ForEach(store.conversations) { conversation in
+                        if visibleConversations.isEmpty {
+                            ContentUnavailableView.search(text: trimmedQuery)
+                        }
+                        ForEach(visibleConversations) { conversation in
                             NavigationLink(value: conversation) {
                                 row(for: conversation)
                             }
@@ -50,11 +63,17 @@ struct SavedConversationsView: View {
                             }
                         }
                     }
+                    .searchable(text: $query, prompt: "Buscar palabras o frases")
                 }
             }
             .navigationTitle("Conversaciones")
             .navigationDestination(for: SavedConversation.self) { conversation in
-                ConversationDetailView(store: store, studyStore: studyStore, conversation: conversation)
+                ConversationDetailView(
+                    store: store,
+                    studyStore: studyStore,
+                    conversation: conversation,
+                    highlightQuery: trimmedQuery
+                )
             }
             .environment(\.editMode, $editMode)
             .toolbar {
@@ -74,7 +93,8 @@ struct SavedConversationsView: View {
                 if isSelecting {
                     ToolbarItemGroup(placement: .bottomBar) {
                         Button(allSelected ? "Deseleccionar todo" : "Seleccionar todo") {
-                            selection = allSelected ? [] : Set(store.conversations.map(\.id))
+                            // Con una búsqueda activa, "todo" son los resultados visibles.
+                            selection = allSelected ? [] : Set(visibleConversations.map(\.id))
                         }
                         Spacer()
                         Button(role: .destructive) {
@@ -114,7 +134,7 @@ struct SavedConversationsView: View {
     }
 
     private var allSelected: Bool {
-        !store.conversations.isEmpty && selection.count == store.conversations.count
+        !visibleConversations.isEmpty && Set(visibleConversations.map(\.id)).isSubset(of: selection)
     }
 
     private var bulkDeleteTitle: String {
@@ -142,6 +162,12 @@ struct SavedConversationsView: View {
             )
             .font(.system(size: 13))
             .foregroundStyle(.secondary)
+            // Buscando: la frase donde aparece, con la coincidencia resaltada.
+            if !trimmedQuery.isEmpty, let match = conversation.firstMatchingExchange(trimmedQuery) {
+                Text(SearchHighlight.highlight(match.original, query: trimmedQuery))
+                    .font(.system(size: 13))
+                    .lineLimit(2)
+            }
         }
         .padding(.vertical, 2)
     }
@@ -151,6 +177,15 @@ private struct ConversationDetailView: View {
     let store: ConversationStore
     let studyStore: StudyStore
     let conversation: SavedConversation
+    /// Lo que se estaba buscando al abrirla: se resalta en las frases.
+    var highlightQuery = ""
+    @State private var pdfURL: URL?
+
+    /// La versión actual del store (con el resumen si se ha generado después de abrirla), para
+    /// exportar.
+    private var current: SavedConversation {
+        store.conversations.first { $0.id == conversation.id } ?? conversation
+    }
 
     var body: some View {
         List {
@@ -165,10 +200,10 @@ private struct ConversationDetailView: View {
                 ForEach(conversation.exchanges) { exchange in
                     let isMine = exchange.speaker == .me
                     VStack(alignment: isMine ? .trailing : .leading, spacing: 6) {
-                        Text(exchange.highlightedOriginal)
+                        Text(SearchHighlight.highlight(exchange.highlightedOriginal, query: highlightQuery))
                             .font(.system(size: 15))
                             .foregroundStyle(.secondary)
-                        Text(exchange.translation)
+                        Text(SearchHighlight.highlight(exchange.translation, query: highlightQuery))
                             .font(.system(size: 17, weight: .semibold))
                         if !exchange.uncertainWords.isEmpty {
                             UncertainTranslationNote()
@@ -190,6 +225,33 @@ private struct ConversationDetailView: View {
         }
         .navigationTitle(conversation.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                exportMenu
+            }
+        }
+        // El PDF se genera al abrir y cada vez que cambia el resumen, para que el botón de
+        // compartir lo tenga listo (generarlo es rápido; las conversaciones son cortas).
+        .task(id: current.summary) {
+            pdfURL = try? ConversationExport.makePDF(for: current)
+        }
+    }
+
+    /// Compartir como texto (WhatsApp, Notas, correo…) o como PDF con formato (Archivos, Mail…).
+    private var exportMenu: some View {
+        Menu {
+            ShareLink(item: ConversationExport.plainText(for: current)) {
+                Label("Compartir como texto", systemImage: "doc.plaintext")
+            }
+            if let pdfURL {
+                ShareLink(item: pdfURL) {
+                    Label("Compartir como PDF", systemImage: "doc.richtext")
+                }
+            }
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+        }
+        .accessibilityLabel("Exportar conversación")
     }
 }
 

@@ -36,7 +36,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **Hecho — funciona en el iPhone (22/10/2026)**, incluido el repaso hablado |
 | — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
-| 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | Pendiente |
+| 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
 
 ## Plan revisado (21/10/2026): pensando en el modo de dos iPhones
 
@@ -1225,3 +1225,50 @@ y que la app le enseñe a pronunciarlas y su significado.
 **Probarlo:** Repaso → + → escribir p. ej. "thought" (sin significado) → escuchar normal y
 despacio → Guardar → abrir la tarjeta: significado traducido y, a los pocos segundos, la
 explicación con la pronunciación → repasarla diciéndola.
+
+---
+
+## 13. Buscar en el historial y exportar (22/10/2026)
+
+Después de este paso: **prototipo del modo de dos iPhones**, cuando el usuario dé el OK (con el
+iPhone de su pareja).
+
+### Qué se ha hecho
+
+- **Buscar** (`SavedConversationsView`): buscador nativo (`.searchable`) en Conversaciones
+  guardadas. Encuentra el texto en el **nombre, el resumen o cualquier frase** (original o
+  traducción), sin distinguir mayúsculas ni tildes (`localizedStandardContains`).
+  - Cada resultado muestra la **frase donde aparece**, con la coincidencia **resaltada en
+    amarillo**.
+  - Al abrir la conversación desde la búsqueda, las coincidencias salen resaltadas en todas sus
+    frases (conservando el naranja de las palabras dudosas).
+  - "Sin resultados" nativo si no hay nada. Con búsqueda activa, "Seleccionar todo" marca solo
+    los resultados visibles.
+- **Exportar** (botón compartir en el detalle de una conversación):
+  - **Como texto:** nombre, fecha, resumen (si lo hay) y cada frase con quién la dijo ("Yo" /
+    "Otra persona") y su traducción. Para WhatsApp, Notas, correo…
+  - **Como PDF** A4 con formato: título, fecha, resumen en un recuadro, frases de la otra
+    persona a la izquierda y las propias a la derecha, varias páginas si hace falta. Se genera
+    al abrir la conversación (y si cambia el resumen) desde HTML con el motor de impresión de
+    iOS (`UIMarkupTextPrintFormatter`).
+- Todo en `App/ConversationExport.swift` (nuevo): `SavedConversation.matches`,
+  `SearchHighlight`, `ConversationExport.plainText` / `makePDF`.
+
+### Cómo probarlo
+
+**Archivo nuevo: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. Compila (si no, pasarme el error).
+2. ⋯ → Conversaciones guardadas → tirar hacia abajo para ver el buscador → buscar una palabra
+   dicha (en inglés o en español, con o sin tilde) → la fila muestra la frase resaltada.
+3. Abrir el resultado: la palabra sale resaltada en la conversación.
+4. Buscar algo que no existe: "Sin resultados".
+5. En una conversación: botón compartir (arriba a la derecha) → **Compartir como texto** →
+   WhatsApp o Notas: comprobar el formato.
+6. **Compartir como PDF** → Guardar en Archivos o Mail → abrirlo: título, resumen, frases a
+   izquierda/derecha.

@@ -47,6 +47,7 @@ flowchart LR
 | `ConversationAssistant` / `ConversationAssistantSection` | Resumen y preguntas sobre una conversación guardada con Apple Intelligence en el iPhone (Foundation Models, iOS 26+); el resumen se guarda en `SavedConversation.summary` | No |
 | `ToggleTranslationIntent` / `TranslatorShortcuts` / `AppCommands` | Atajo "Iniciar o detener traducción" para Siri, Atajos y el botón de Acción; `AppCommands` pasa la petición a `ContentView`, que es quien tiene el `SessionViewModel` | No |
 | `StudyStore` / `StudyView` | Aprender inglés: frases guardadas desde el chat o el historial, repaso con tarjetas y repetición espaciada (1-3-7-14-30 días), pronunciación y explicación con Apple Intelligence | No |
+| `ConversationExport` / `SearchHighlight` | Búsqueda en el historial (nombre, resumen, frases) con resaltado, y exportación de una conversación a texto o PDF | No |
 | `SavedConversationsView` | Pantalla (lista nativa de iOS) para ver, renombrar y eliminar conversaciones guardadas | No |
 
 El resto de la app solo conoce el protocolo `TranslationEngine`: ni la UI ni los módulos de
