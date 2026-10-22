@@ -30,8 +30,6 @@ hasta que se confirme en el Mac/iPhone.**
 | — | **Rediseño tipo chat** (pedido por el usuario): toda la conversación en pantalla, inglés arriba y español debajo | Funcionalidad / interfaz | **Hecho — al usuario le gusta (21/10/2026)**. Backup de las tarjetas: rama `backup/tarjetas-2026-10-21` |
 | — | Seleccionar varias conversaciones guardadas y eliminarlas a la vez | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (21/10/2026)** |
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | **8a: compila y el atajo aparece en Atajos (21/10/2026); sin probar a fondo (botón de Acción, app cerrada, Siri) — aparcado por decisión del usuario.** 8b (Centro de Control + Live Activity) pendiente |
-| 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
-| 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Compila y no rompe nada; todavía no ha salido ninguna palabra en naranja** (22/10/2026). El usuario avisará si sale |
 | 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **Hecho — funciona en el iPhone (22/10/2026)**, incluido el repaso hablado |
 | — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
@@ -59,9 +57,9 @@ Revisión de lo pendiente:
 
 | Mejora | Con dos iPhones | Decisión |
 |---|---|---|
-| 9. Frases rápidas | Pierde casi todo el sentido (el otro ya oye tu traducción) | **Sustituida por "Responder hablando"** |
+| 9. Frases rápidas | Pierde casi todo el sentido (el otro ya oye tu traducción) | **Sustituida por "Responder hablando"; eliminada del plan (22/10/2026)** |
 | 8b. Centro de Control + pantalla de bloqueo | Sigue sirviendo | Mantener, prioridad baja |
-| 10. Modos de contexto | El glosario por modo sí; las frases rápidas no | Mantener solo glosario por contexto |
+| 10. Modos de contexto | El glosario por modo sí; las frases rápidas no | **Eliminada del plan por el usuario (22/10/2026)** |
 | 11. Palabras dudosas | Más útil todavía (no ves el original del otro iPhone) | Mantener |
 | 12. Aprender inglés | Independiente | Mantener, prioridad baja |
 | 13. Buscar y exportar | Sirve (cada uno guarda su copia) | Mantener |
@@ -82,7 +80,8 @@ y base directa del modo de dos.
    del usuario (22/10/2026); luego 13 (buscar y exportar).
 5. Prototipo del modo de dos iPhones (MultipeerConnectivity: wifi/Bluetooth directo, gratis,
    sin servidor). Necesita el segundo iPhone.
-6. Después: 12, 10 (solo glosario), 8b.
+6. Después: 12 y 8b. (Los pasos 9 —frases rápidas— y 10 —modos de contexto— se eliminaron del
+   plan a petición del usuario el 22/10/2026; el 9 ya lo cubre "Responder hablando".)
 
 **Contexto de mercado:** iOS 26 trae "Traducción en directo" con AirPods, que cubre el núcleo de
 esta app (escuchar inglés → oír español). Lo que distingue a esta app:
@@ -382,7 +381,7 @@ trabajo) con palabras parecidas, y una palabra mal reconocida da una traducción
 - `OnDeviceEngine.beginRecognition()`: `request.contextualStrings = GlossaryStore.savedTerms()`.
   Se relee en cada frase: lo añadido a mitad de sesión se aplica desde la frase siguiente.
 - Decisión: pantalla editable en vez de lista fija en el código. Así el usuario lo ajusta sin
-  pasar por el Mac, y es la base del paso 10 (modos de contexto = un glosario por modo).
+  pasar por el Mac. (Iba a ser la base del paso 10, modos de contexto, eliminado del plan.)
 
 ### Cómo probarlo
 
