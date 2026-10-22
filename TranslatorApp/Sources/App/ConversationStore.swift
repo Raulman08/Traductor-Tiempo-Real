@@ -6,7 +6,8 @@ struct SavedConversation: Identifiable, Codable, Hashable {
     let id: UUID
     var name: String
     let createdAt: Date
-    let exchanges: [ConversationExchange]
+    /// `var`: las frases se pueden corregir a mano desde el historial.
+    var exchanges: [ConversationExchange]
     /// Resumen generado con Apple Intelligence (`ConversationAssistant`), si se ha pedido.
     /// Opcional: las conversaciones guardadas antes de existir este campo se siguen leyendo bien.
     var summary: String?
@@ -63,6 +64,15 @@ final class ConversationStore {
 
     func delete(_ id: UUID) {
         conversations.removeAll { $0.id == id }
+        persist()
+    }
+
+    /// Corrección a mano de una frase de una conversación guardada.
+    func updateExchange(_ exchangeID: UUID, in conversationID: UUID, original: String, translation: String) {
+        guard let conversationIndex = conversations.firstIndex(where: { $0.id == conversationID }),
+              let exchangeIndex = conversations[conversationIndex].exchanges.firstIndex(where: { $0.id == exchangeID })
+        else { return }
+        conversations[conversationIndex].exchanges[exchangeIndex].update(original: original, translation: translation)
         persist()
     }
 

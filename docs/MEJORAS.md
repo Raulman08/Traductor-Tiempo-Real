@@ -35,7 +35,9 @@ hasta que se confirme en el Mac/iPhone.**
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Compila y no rompe nada; todavía no ha salido ninguna palabra en naranja** (22/10/2026). El usuario avisará si sale |
 | 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **Hecho — funciona en el iPhone (22/10/2026)**, incluido el repaso hablado |
 | — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
-| — | **Prueba: menú lateral a pantalla completa** en vez del flotante | Interfaz (pedida por el usuario) | **Hecho en código — pendiente de probar**. Backup del flotante: carpeta `backup-menu-flotante-2026-10-22/` y rama `backup/menu-flotante-2026-10-22` |
+| — | Menú lateral a pantalla completa en vez del flotante | Interfaz (pedida por el usuario) | **Hecho — el usuario se queda con este (22/10/2026)**. Backup del flotante: carpeta `backup-menu-flotante-2026-10-22/` y rama `backup/menu-flotante-2026-10-22` |
+| — | Editar frases a mano (en vivo y en el historial) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
+| — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | **Hecho — funciona (22/10/2026)** |
 
@@ -1319,3 +1321,58 @@ abra con el ⋯ **o deslizando el dedo desde el borde de la pantalla**.
 4. Cada opción abre su pantalla.
 5. Comprobar que el gesto del borde no molesta al usar el chat ni el botón de responder.
 6. Modo claro y oscuro.
+
+**Resultado:** el usuario se queda con el menú lateral (22/10/2026).
+
+---
+
+## Editar frases a mano + botón de pausa (22/10/2026)
+
+Peticiones del usuario.
+
+### Editar frases
+
+Para corregir una frase que no se entendió bien, **en la conversación en marcha y en el
+historial**:
+- Mantener pulsada la frase → **"Editar frase"** → hoja `EditExchangeView` (nuevo,
+  `App/EditExchangeView.swift`): lo que se dijo (en su idioma) y la traducción, los dos
+  editables. **"Volver a traducir"** rehace la traducción a partir del original corregido (mismo
+  traductor de la app), o se corrige la traducción a mano.
+- `ConversationExchange.update(original:translation:)`: cambia los textos según el sentido de la
+  frase, quita las palabras dudosas (ya revisada) y marca `isEdited` (se guarda; las antiguas se
+  leen como no editadas). Las frases corregidas muestran una etiqueta **"Editada"**.
+- En vivo: `SessionViewModel.updateExchange` — la corrección se guarda al pulsar Detener. En el
+  historial: `ConversationStore.updateExchange(_:in:original:translation:)` — se guarda al
+  momento; el detalle ahora lee las frases del store (`current`), así que se ve enseguida, y el
+  PDF, el resumen y las preguntas usan la versión corregida.
+
+### Botón de pausa
+
+- Nuevo estado **`SessionState.paused`**. Botón **pequeño** (54 pt) a la izquierda del botón
+  principal, solo con una conversación en marcha: **pausa** ↔ **reanudar** (▶ verde en pausa).
+- **Pausar** (`pauseSession`): deja de escuchar y libera micrófono y audio (como al detener),
+  pero **no guarda ni borra**: la conversación sigue en pantalla. La frase que se estuviera
+  traduciendo en ese momento todavía llega al chat.
+- **Reanudar** (`resumeSession`): motor y audio nuevos, misma conversación.
+- **Detener** (botón grande) termina y guarda, también desde la pausa. La cabecera muestra
+  **"En pausa"** en amarillo. En pausa no aparece la goma (la conversación aún no está guardada).
+- "Responder hablando" en pausa reanuda la misma conversación (no empieza otra).
+
+### Cómo probarlo
+
+**Archivo nuevo: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. Compila (si no, pasarme el error).
+2. **Editar en vivo:** con la conversación en marcha, mantener una frase → Editar → cambiar lo
+   que se dijo → Volver a traducir → Guardar: se ve corregida con "Editada". Detener y abrirla
+   en el historial: sigue corregida.
+3. **Editar en el historial:** abrir una conversación → mantener una frase → Editar → Guardar.
+   Salir y entrar: sigue corregida. Exportar a PDF: sale la versión corregida.
+4. **Pausa:** iniciar, hablar, pulsar pausa → "En pausa", no escucha (hablar y comprobar que no
+   aparece nada). Reanudar → sigue la misma conversación. Detener → se guarda entera.
+5. En pausa, mantener "Responder" → reanuda y responde en la misma conversación.

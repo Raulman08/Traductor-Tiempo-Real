@@ -78,12 +78,22 @@ final class SessionViewModel {
         !transcript.isEmpty || !translation.isEmpty || !exchanges.isEmpty
     }
 
+    /// Hay una conversación en marcha, escuchando o en pausa: el botón principal es "Detener".
+    var isInSession: Bool {
+        state == .listening || state == .paused
+    }
+
+    /// Solo con la conversación terminada: en pausa todavía no se ha guardado.
+    var canClearConversation: Bool {
+        !isInSession && hasConversationOnScreen
+    }
+
     /// Quita de la pantalla la última conversación al terminar. No borra nada guardado: la
     /// conversación ya se guardó entera en `ConversationStore` al pulsar "Detener". Solo con la
-    /// sesión parada, para no vaciar `exchanges` a mitad de una conversación que aún se va a
-    /// guardar.
+    /// sesión terminada, para no vaciar `exchanges` a mitad de una conversación que aún se va a
+    /// guardar (también en pausa).
     func clearConversation() {
-        guard state != .listening else { return }
+        guard !isInSession else { return }
         transcript = ""
         translation = ""
         exchanges = []
@@ -92,13 +102,60 @@ final class SessionViewModel {
         latency.reset()
     }
 
+    /// Botón principal (y el atajo de Siri/botón de Acción): iniciar, o terminar la conversación
+    /// (también desde la pausa).
     func toggle() {
         switch state {
         case .idle, .error:
             startSession()
-        case .listening:
+        case .listening, .paused:
             stopSession()
         }
+    }
+
+    // MARK: - Pausa
+
+    /// Botón de pausa: escuchando → en pausa, en pausa → escuchando.
+    func togglePause() {
+        switch state {
+        case .listening: pauseSession()
+        case .paused: resumeSession()
+        case .idle, .error: break
+        }
+    }
+
+    /// Deja de escuchar sin terminar la conversación: libera el micrófono y el audio (como al
+    /// detener), pero no guarda ni borra nada. La frase que se estuviera traduciendo en ese
+    /// momento todavía llega al chat: no se cancela la escucha de eventos del motor, que termina
+    /// sola cuando el motor acaba su trabajo.
+    private func pauseSession() {
+        guard state == .listening else { return }
+        if replyPhase != .idle {
+            finishReply()
+        }
+        stopObservingAudioSessionNotifications()
+        eventsTask = nil
+        audio?.stop()
+        audio = nil
+        AudioSessionConfigurator.deactivate()
+        if let engine {
+            Task { await engine.stop() }
+        }
+        engine = nil
+        transcript = ""
+        isTranslating = false
+        state = .paused
+    }
+
+    /// Sigue la misma conversación: motor y audio nuevos (como siempre tras parar), mismas
+    /// frases en pantalla.
+    private func resumeSession() {
+        guard state == .paused else { return }
+        state = .listening
+        lastError = nil
+        inputRouter.setMode(.main)
+        beginPipeline()
+        observeAudioSessionNotifications()
     }
 
     private func startSession() {
@@ -290,7 +347,10 @@ final class SessionViewModel {
     /// del iPhone aunque haya auriculares (la otra persona tiene que oír la respuesta).
     func beginReply() {
         guard replyPhase == .idle else { return }
-        if state != .listening {
+        // En pausa se reanuda la misma conversación; parada, se empieza una nueva.
+        if state == .paused {
+            resumeSession()
+        } else if state != .listening {
             startSession()
         }
         guard state == .listening else { return }
@@ -399,6 +459,16 @@ final class SessionViewModel {
         case .failure(let error):
             lastError = error.message
         }
+    }
+
+    // MARK: - Editar frases
+
+    /// Corrección a mano de una frase de la conversación en curso (escuchando, en pausa o recién
+    /// terminada): se guarda tal cual al pulsar Detener. Ver también
+    /// `ConversationStore.updateExchange` para las ya guardadas.
+    func updateExchange(_ id: UUID, original: String, translation: String) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].update(original: original, translation: translation)
     }
 
     // MARK: - Palabras dudosas (paso 11)

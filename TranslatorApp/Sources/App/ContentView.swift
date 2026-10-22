@@ -26,6 +26,8 @@ struct ContentView: View {
     /// Desplazamiento del dedo mientras se arrastra el menú (abriéndolo desde el borde o
     /// cerrándolo); 0 cuando no se arrastra.
     @State private var menuDrag: CGFloat = 0
+    /// Frase que se está corrigiendo a mano (hoja `EditExchangeView`).
+    @State private var editingExchange: ConversationExchange?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -86,6 +88,11 @@ struct ContentView: View {
         .sheet(isPresented: $showStudy) {
             StudyView(store: studyStore)
         }
+        .sheet(item: $editingExchange) { exchange in
+            EditExchangeView(exchange: exchange) { original, translation in
+                viewModel.updateExchange(exchange.id, original: original, translation: translation)
+            }
+        }
         // Confirmación al guardar una frase para repasar (el menú se cierra solo).
         .sensoryFeedback(.success, trigger: studyStore.cards.count) { old, new in
             new > old
@@ -106,7 +113,7 @@ struct ContentView: View {
             Spacer()
             HStack(spacing: 14) {
                 languageChip
-                if viewModel.state != .listening && viewModel.hasConversationOnScreen {
+                if viewModel.canClearConversation {
                     clearConversationButton
                         .transition(.opacity)
                 }
@@ -400,6 +407,7 @@ struct ContentView: View {
         switch viewModel.state {
         case .idle: "Detenido"
         case .listening: viewModel.isTranslating ? "Traduciendo…" : "Escuchando…"
+        case .paused: "En pausa"
         case .error: "Necesita atención"
         }
     }
@@ -408,6 +416,7 @@ struct ContentView: View {
         switch viewModel.state {
         case .idle: palette.muted
         case .listening: viewModel.isTranslating ? .orange : Palette.accent
+        case .paused: .yellow
         case .error: .red
         }
     }
@@ -488,6 +497,9 @@ struct ContentView: View {
             if !exchange.uncertainWords.isEmpty {
                 UncertainTranslationNote()
             }
+            if exchange.isEdited {
+                EditedBadge()
+            }
         }
         .animation(.spring(response: 0.3, dampingFraction: 1.0), value: exchange.uncertainWords)
         .multilineTextAlignment(textAlignment)
@@ -496,6 +508,12 @@ struct ContentView: View {
         .contentShape(Rectangle())
         // Mantener pulsado para copiar (sustituye al botón "Copiar" de la tarjeta).
         .contextMenu {
+            // Corregir una frase que no se entendió bien (también con la conversación en marcha).
+            Button {
+                editingExchange = exchange
+            } label: {
+                Label("Editar frase", systemImage: "pencil")
+            }
             StudySaveButton(studyStore: studyStore, exchange: exchange)
             Button {
                 UIPasteboard.general.string = exchange.translation
@@ -590,13 +608,22 @@ struct ContentView: View {
 
     private var micArea: some View {
         VStack(spacing: 14) {
-            ZStack {
-                if viewModel.state == .listening && !reduceMotion {
-                    PulsingRings(color: Palette.accent, diameter: 88, duration: 2, maxScale: 1.9)
+            // Pausa a la izquierda del botón principal, más pequeña; a la derecha un hueco del
+            // mismo ancho para que el botón principal siga centrado.
+            HStack(spacing: 28) {
+                pauseButton
+                    .opacity(viewModel.isInSession ? 1 : 0)
+                    .disabled(!viewModel.isInSession)
+                ZStack {
+                    if viewModel.state == .listening && !reduceMotion {
+                        PulsingRings(color: Palette.accent, diameter: 88, duration: 2, maxScale: 1.9)
+                    }
+                    micButton
                 }
-                micButton
+                .frame(width: 88, height: 88)
+                Color.clear.frame(width: 54, height: 54)
             }
-            .frame(width: 88, height: 88)
+            .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.isInSession)
 
             Text(micLabel)
                 .font(.system(size: 15, weight: .semibold))
@@ -657,6 +684,27 @@ struct ContentView: View {
         }
     }
 
+    /// Pausar sin terminar la conversación (petición del usuario, 22/10/2026): deja de escuchar
+    /// y libera el micrófono, la conversación sigue en pantalla y se reanuda con el mismo botón.
+    /// Detener (el botón grande) la termina y la guarda, también desde la pausa.
+    private var pauseButton: some View {
+        let isPaused = viewModel.state == .paused
+        return Button {
+            viewModel.togglePause()
+        } label: {
+            Image(systemName: isPaused ? "play.fill" : "pause.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(isPaused ? Color(hex: 0x06210f) : palette.ink)
+                .frame(width: 54, height: 54)
+                .background(isPaused ? Palette.accent : palette.chip, in: Circle())
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(PressableButtonStyle())
+        .sensoryFeedback(.impact(weight: .light), trigger: isPaused)
+        .accessibilityLabel(isPaused ? "Reanudar" : "Pausar")
+        .accessibilityHint(isPaused ? "Sigue escuchando la misma conversación" : "Deja de escuchar sin terminar la conversación")
+    }
+
     private var micButton: some View {
         Button(action: viewModel.toggle) {
             ZStack {
@@ -664,7 +712,7 @@ struct ContentView: View {
                     .fill(micButtonBackground)
                     .frame(width: 88, height: 88)
                     .shadow(color: micGlowColor, radius: micGlowRadius, y: micGlowY)
-                if viewModel.state == .listening {
+                if viewModel.isInSession {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(micButtonInk)
                         .frame(width: 26, height: 26)
@@ -680,36 +728,36 @@ struct ContentView: View {
         .buttonStyle(PressableButtonStyle())
         .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.state)
         .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.state)
-        .accessibilityLabel(viewModel.state == .listening ? "Detener" : "Iniciar traducción")
+        .accessibilityLabel(viewModel.isInSession ? "Detener" : "Iniciar traducción")
         .accessibilityHint(
-            viewModel.state == .listening
+            viewModel.isInSession
                 ? "Detiene la escucha y la traducción"
                 : "Empieza a escuchar y traducir en voz alta"
         )
     }
 
     private var micLabel: String {
-        viewModel.state == .listening ? "Detener" : "Iniciar"
+        viewModel.isInSession ? "Detener" : "Iniciar"
     }
 
     private var micLabelColor: Color {
-        viewModel.state == .listening ? Palette.accent : palette.ink
+        viewModel.isInSession ? Palette.accent : palette.ink
     }
 
     private var micButtonBackground: Color {
-        viewModel.state == .listening ? Palette.accent : palette.idleButton
+        viewModel.isInSession ? Palette.accent : palette.idleButton
     }
 
     private var micButtonInk: Color {
-        viewModel.state == .listening ? Color(hex: 0x06210f) : palette.idleButtonInk
+        viewModel.isInSession ? Color(hex: 0x06210f) : palette.idleButtonInk
     }
 
     private var micGlowColor: Color {
-        viewModel.state == .listening ? Palette.accent.opacity(0.45) : .black.opacity(0.25)
+        viewModel.isInSession ? Palette.accent.opacity(0.45) : .black.opacity(0.25)
     }
 
-    private var micGlowRadius: CGFloat { viewModel.state == .listening ? 18 : 12 }
-    private var micGlowY: CGFloat { viewModel.state == .listening ? 6 : 5 }
+    private var micGlowRadius: CGFloat { viewModel.isInSession ? 18 : 12 }
+    private var micGlowY: CGFloat { viewModel.isInSession ? 6 : 5 }
 
     // MARK: - Latencia (info de depuración, oculta por defecto)
 

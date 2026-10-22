@@ -180,6 +180,7 @@ private struct ConversationDetailView: View {
     /// Lo que se estaba buscando al abrirla: se resalta en las frases.
     var highlightQuery = ""
     @State private var pdfURL: URL?
+    @State private var editingExchange: ConversationExchange?
 
     /// La versión actual del store (con el resumen si se ha generado después de abrirla), para
     /// exportar.
@@ -192,12 +193,14 @@ private struct ConversationDetailView: View {
             // Resumen y preguntas con Apple Intelligence (solo iOS 26+). Arriba del todo: es lo
             // primero que interesa al volver a una conversación larga.
             if #available(iOS 26.0, *) {
-                ConversationAssistantSection(store: store, conversation: conversation)
+                ConversationAssistantSection(store: store, conversation: current)
             }
             Section("Conversación") {
                 // Como en el chat en vivo: lo dicho en pequeño, la traducción debajo; las frases
                 // del usuario ("Responder hablando") a la derecha.
-                ForEach(conversation.exchanges) { exchange in
+                // De `current` (el store), no de `conversation` (copia de cuando se abrió): así
+                // las correcciones a mano se ven al momento.
+                ForEach(current.exchanges) { exchange in
                     let isMine = exchange.speaker == .me
                     VStack(alignment: isMine ? .trailing : .leading, spacing: 6) {
                         Text(SearchHighlight.highlight(exchange.highlightedOriginal, query: highlightQuery))
@@ -208,11 +211,19 @@ private struct ConversationDetailView: View {
                         if !exchange.uncertainWords.isEmpty {
                             UncertainTranslationNote()
                         }
+                        if exchange.isEdited {
+                            EditedBadge()
+                        }
                     }
                     .multilineTextAlignment(isMine ? .trailing : .leading)
                     .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
                     .padding(.vertical, 4)
                     .contextMenu {
+                        Button {
+                            editingExchange = exchange
+                        } label: {
+                            Label("Editar frase", systemImage: "pencil")
+                        }
                         StudySaveButton(studyStore: studyStore, exchange: exchange)
                         Button {
                             UIPasteboard.general.string = exchange.translation
@@ -230,9 +241,14 @@ private struct ConversationDetailView: View {
                 exportMenu
             }
         }
-        // El PDF se genera al abrir y cada vez que cambia el resumen, para que el botón de
-        // compartir lo tenga listo (generarlo es rápido; las conversaciones son cortas).
-        .task(id: current.summary) {
+        .sheet(item: $editingExchange) { exchange in
+            EditExchangeView(exchange: exchange) { original, translation in
+                store.updateExchange(exchange.id, in: conversation.id, original: original, translation: translation)
+            }
+        }
+        // El PDF se genera al abrir y cada vez que cambia la conversación (resumen o frases
+        // corregidas), para que el botón de compartir lo tenga listo (es rápido).
+        .task(id: current) {
             pdfURL = try? ConversationExport.makePDF(for: current)
         }
     }
