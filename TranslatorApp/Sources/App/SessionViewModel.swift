@@ -51,6 +51,8 @@ final class SessionViewModel {
     private var replyFinishTask: Task<Void, Never>?
     private var replyTranslated = false
     private var lastReplyAudioAt: ContinuousClock.Instant?
+    /// Palabras dudosas que llegaron antes que la traducción de su frase (por texto original).
+    private var pendingUncertainWords: [String: [String]] = [:]
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
 
@@ -106,6 +108,7 @@ final class SessionViewModel {
         lastError = nil
         isTranslating = false
         exchanges = []
+        pendingUncertainWords = [:]
         latency.reset()
         inputRouter.setMode(.main)
         beginPipeline()
@@ -240,7 +243,7 @@ final class SessionViewModel {
             translation = target
             // De momento la sesión solo escucha a la otra persona en inglés (motor
             // `makeCurrentEngine()`); con "Responder hablando" habrá frases en el otro sentido.
-            exchanges.append(ConversationExchange(
+            appendExchange(ConversationExchange(
                 original: source,
                 translation: target,
                 direction: .englishToSpanish,
@@ -248,6 +251,8 @@ final class SessionViewModel {
             ))
             lastError = nil
             isTranslating = false
+        case .uncertainWords(let source, let words):
+            markUncertain(words, in: source, speaker: .other)
         case .synthesizedAudio(let buffer, let phraseEndedAt):
             guard let audio else { return }
             guard let phraseEndedAt else {
@@ -374,7 +379,7 @@ final class SessionViewModel {
                 replyTranscript = text
             }
         case .translatedText(let source, let target):
-            exchanges.append(ConversationExchange(
+            appendExchange(ConversationExchange(
                 original: source,
                 translation: target,
                 direction: .spanishToEnglish,
@@ -386,11 +391,33 @@ final class SessionViewModel {
         case .synthesizedAudio(let buffer, _):
             audio?.enqueue(buffer)
             lastReplyAudioAt = .now
+        case .uncertainWords(let source, let words):
+            markUncertain(words, in: source, speaker: .me)
         case .stageLatency:
             // Las latencias del desplegable son de la otra persona (lo que oye el usuario).
             break
         case .failure(let error):
             lastError = error.message
+        }
+    }
+
+    // MARK: - Palabras dudosas (paso 11)
+
+    /// Añade una frase al chat, con sus palabras dudosas si ya habían llegado.
+    private func appendExchange(_ exchange: ConversationExchange) {
+        var exchange = exchange
+        exchange.uncertainWords = pendingUncertainWords.removeValue(forKey: exchange.original) ?? []
+        exchanges.append(exchange)
+    }
+
+    /// Las palabras dudosas llegan con el resultado definitivo del reconocedor, que puede ser
+    /// antes o después de la traducción: si la frase ya está en el chat se marca ahí; si no, se
+    /// guarda hasta que llegue (`appendExchange`).
+    private func markUncertain(_ words: [String], in source: String, speaker: ConversationExchange.Speaker) {
+        if let index = exchanges.lastIndex(where: { $0.original == source && $0.speaker == speaker }) {
+            exchanges[index].uncertainWords = words
+        } else {
+            pendingUncertainWords[source] = words
         }
     }
 

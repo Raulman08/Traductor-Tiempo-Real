@@ -161,11 +161,14 @@ private struct ConversationDetailView: View {
                 ForEach(conversation.exchanges) { exchange in
                     let isMine = exchange.speaker == .me
                     VStack(alignment: isMine ? .trailing : .leading, spacing: 6) {
-                        Text(exchange.original)
+                        Text(exchange.highlightedOriginal)
                             .font(.system(size: 15))
                             .foregroundStyle(.secondary)
                         Text(exchange.translation)
                             .font(.system(size: 17, weight: .semibold))
+                        if !exchange.uncertainWords.isEmpty {
+                            UncertainTranslationNote()
+                        }
                     }
                     .multilineTextAlignment(isMine ? .trailing : .leading)
                     .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)

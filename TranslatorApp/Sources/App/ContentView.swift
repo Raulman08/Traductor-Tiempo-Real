@@ -254,13 +254,18 @@ struct ContentView: View {
         let alignment: HorizontalAlignment = isMine ? .trailing : .leading
         let textAlignment: TextAlignment = isMine ? .trailing : .leading
         return VStack(alignment: alignment, spacing: 6) {
-            Text(exchange.original)
+            // Palabras dudosas en naranja (paso 11): si la traducción suena rara, es por ellas.
+            Text(exchange.highlightedOriginal)
                 .font(.system(size: 15))
                 .foregroundStyle(palette.muted)
             Text(exchange.translation)
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(palette.ink)
+            if !exchange.uncertainWords.isEmpty {
+                UncertainTranslationNote()
+            }
         }
+        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: exchange.uncertainWords)
         .multilineTextAlignment(textAlignment)
         .padding(isMine ? .leading : .trailing, 32)
         .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)

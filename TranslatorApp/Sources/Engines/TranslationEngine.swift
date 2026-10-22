@@ -50,6 +50,11 @@ enum TranslationEngineEvent {
     /// frase). Solo viene en el PRIMER buffer de cada frase traducida, `nil` en el resto: con él
     /// se mide el retraso percibido (fin de frase → empieza a sonar la traducción).
     case synthesizedAudio(AVAudioPCMBuffer, phraseEndedAt: ContinuousClock.Instant?)
+    /// Palabras de la frase `source` que el reconocedor no tenía claras (confianza baja). Puede
+    /// llegar antes o después de su `translatedText`: el reconocedor solo da la confianza en el
+    /// resultado definitivo, que llega unas décimas después de cerrar la frase. Ver
+    /// docs/MEJORAS.md §11.
+    case uncertainWords(source: String, words: [String])
     case stageLatency(PipelineStage, Duration)
     case failure(TranslationEngineError)
 }

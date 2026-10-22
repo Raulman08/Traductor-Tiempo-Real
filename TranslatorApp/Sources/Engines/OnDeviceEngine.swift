@@ -25,6 +25,15 @@ final class OnDeviceEngine: TranslationEngine {
     /// Tras `finishSpeaking()`: al cerrar la frase no se vuelve a abrir el reconocimiento.
     private var isFinishing = false
 
+    /// Cada reconocimiento (uno por frase) lleva un número, para saber si un resultado es de la
+    /// frase en curso o el definitivo tardío de una ya cerrada (paso 11: palabras dudosas).
+    private var phraseNumber = 0
+    /// Texto con el que se cerró cada frase, a la espera de su resultado definitivo.
+    private var committedTexts: [Int: String] = [:]
+    /// Por debajo de esto una palabra se marca como dudosa. Las confianzas del reconocedor van de
+    /// 0 a 1; 0 significa "sin dato" (resultados parciales) y no cuenta como dudosa.
+    private static let uncertaintyThreshold: Float = 0.5
+
     /// `write(_:toBufferCallback:)` invoca el callback desde un hilo interno de AVSpeechSynthesis,
     /// no el main actor — igual que `request`, necesita `nonisolated(unsafe)` para poder tocarlo
     /// desde el método `nonisolated` que registra ese callback.
@@ -145,20 +154,48 @@ final class OnDeviceEngine: TranslationEngine {
         // usuario añada a mitad de sesión se aplica desde la frase siguiente.
         newRequest.contextualStrings = GlossaryStore.savedTerms()
         request = newRequest
+        phraseNumber += 1
+        let phrase = phraseNumber
 
         recognitionTask = recognizer?.recognitionTask(with: newRequest) { [weak self] result, error in
-            // Solo se extraen valores Sendable (String/Bool) del resultado antes de saltar al
-            // main actor — `SFSpeechRecognitionResult`/`Error` no están auditados como Sendable.
+            // Solo se extraen valores Sendable (String/Bool/Float) del resultado antes de saltar
+            // al main actor — `SFSpeechRecognitionResult`/`Error` no están auditados como Sendable.
             let text = result?.bestTranscription.formattedString
             let isFinal = result?.isFinal ?? false
+            let words = result?.bestTranscription.segments.map { WordConfidence(word: $0.substring, confidence: $0.confidence) } ?? []
             let errorDescription = error?.localizedDescription
             Task { @MainActor in
-                self?.handle(text: text, isFinal: isFinal, errorDescription: errorDescription)
+                self?.handle(phrase: phrase, text: text, isFinal: isFinal, words: words, errorDescription: errorDescription)
             }
         }
     }
 
-    private func handle(text: String?, isFinal: Bool, errorDescription: String?) {
+    /// Una palabra reconocida y lo seguro que estaba el reconocedor de ella.
+    nonisolated private struct WordConfidence: Sendable {
+        let word: String
+        let confidence: Float
+    }
+
+    private static func uncertain(_ words: [WordConfidence]) -> [String] {
+        words.filter { $0.confidence > 0 && $0.confidence < uncertaintyThreshold }.map(\.word)
+    }
+
+    /// Resultado definitivo tardío de una frase ya cerrada y mandada a traducir: solo interesa
+    /// para marcar las palabras dudosas (sus errores, p. ej. "no speech detected" o
+    /// "cancelado", son ruido del cierre y se ignoran).
+    private func handleLateResult(phrase: Int, isFinal: Bool, words: [WordConfidence]) {
+        guard isFinal, let source = committedTexts.removeValue(forKey: phrase) else { return }
+        let uncertainWords = Self.uncertain(words)
+        if !uncertainWords.isEmpty {
+            continuation.yield(.uncertainWords(source: source, words: uncertainWords))
+        }
+    }
+
+    private func handle(phrase: Int, text: String?, isFinal: Bool, words: [WordConfidence], errorDescription: String?) {
+        guard phrase == phraseNumber else {
+            handleLateResult(phrase: phrase, isFinal: isFinal, words: words)
+            return
+        }
         if let text {
             continuation.yield(isFinal ? .finalTranscript(text) : .partialTranscript(text))
             if pendingText.isEmpty, !text.isEmpty {
@@ -167,7 +204,14 @@ final class OnDeviceEngine: TranslationEngine {
             pendingText = text
             lastUpdateTime = .now
             if isFinal {
-                commitSegment()
+                // El definitivo llegó antes de cerrar la frase por pausa (p. ej. al soltar
+                // "Responder"): aquí ya vienen las confianzas.
+                if let source = commitSegment() {
+                    let uncertainWords = Self.uncertain(words)
+                    if !uncertainWords.isEmpty {
+                        continuation.yield(.uncertainWords(source: source, words: uncertainWords))
+                    }
+                }
             } else {
                 scheduleSegmentCommit(after: Self.pauseBeforeCommit(for: text))
             }
@@ -210,7 +254,9 @@ final class OnDeviceEngine: TranslationEngine {
         return abbreviations.contains(lastWord) ? silencePause : periodPause
     }
 
-    private func commitSegment() {
+    /// Devuelve el texto mandado a traducir (`nil` si no había nada).
+    @discardableResult
+    private func commitSegment() -> String? {
         segmentTask?.cancel()
         segmentTask = nil
         let text = pendingText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -229,8 +275,10 @@ final class OnDeviceEngine: TranslationEngine {
         segmentStart = nil
         guard !text.isEmpty else {
             restartRecognitionUnlessFinishing()
-            return
+            return nil
         }
+        // Para cuando llegue su resultado definitivo con las confianzas (`handleLateResult`).
+        committedTexts[phraseNumber] = text
         // No se cancela la frase anterior: se encolan en orden (tanto `TranslationBridge` como
         // `AVSpeechSynthesizer` procesan/hablan una detrás de otra en el orden en que llegan),
         // así se oye todo lo dicho aunque vaya con algo de retraso, en vez de perder frases
@@ -247,12 +295,13 @@ final class OnDeviceEngine: TranslationEngine {
             }
         }
         restartRecognitionUnlessFinishing()
+        return text
     }
 
     /// Tras cada frase se abre un reconocimiento nuevo para la siguiente, salvo si el usuario ya
     /// ha dicho que terminó (`finishSpeaking()`).
     private func restartRecognitionUnlessFinishing() {
-        endRecognition()
+        endRecognition(lettingFinalResultArrive: true)
         if !isFinishing {
             beginRecognition()
         }
@@ -290,9 +339,21 @@ final class OnDeviceEngine: TranslationEngine {
             ?? AVSpeechSynthesisVoice(language: direction.fallbackVoiceLanguage)
     }
 
-    private func endRecognition() {
+    /// `lettingFinalResultArrive`: al cerrar una frase no se cancela su reconocimiento en el acto,
+    /// solo se le deja de pasar audio; así da su resultado definitivo (con la confianza de cada
+    /// palabra) unas décimas después, sin retrasar la traducción, que ya ha salido. Se cancela
+    /// igualmente a los 2 s por si ese resultado no llega. Al parar la sesión, cancelación
+    /// inmediata.
+    private func endRecognition(lettingFinalResultArrive: Bool = false) {
         request?.endAudio()
-        recognitionTask?.cancel()
+        if lettingFinalResultArrive, let finishingTask = recognitionTask {
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                finishingTask.cancel()
+            }
+        } else {
+            recognitionTask?.cancel()
+        }
         request = nil
         recognitionTask = nil
     }

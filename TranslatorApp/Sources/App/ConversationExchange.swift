@@ -24,6 +24,10 @@ struct ConversationExchange: Identifiable, Codable, Hashable {
     let spanish: String
     let direction: TranslationDirection
     let speaker: Speaker
+    /// Palabras del original que el reconocedor no tenía claras: si la traducción suena rara,
+    /// probablemente sea por ellas. Se rellena unas décimas después de crear la frase (ver
+    /// `TranslationEngineEvent.uncertainWords`), de ahí `var`. Paso 11 de docs/MEJORAS.md.
+    var uncertainWords: [String] = []
 
     init(english: String, spanish: String, direction: TranslationDirection = .englishToSpanish, speaker: Speaker = .other) {
         self.id = UUID()
@@ -54,7 +58,7 @@ struct ConversationExchange: Identifiable, Codable, Hashable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, english, spanish, direction, speaker
+        case id, english, spanish, direction, speaker, uncertainWords
     }
 
     /// Lectura a mano en vez de la sintetizada: las conversaciones guardadas antes de existir
@@ -68,5 +72,11 @@ struct ConversationExchange: Identifiable, Codable, Hashable {
         spanish = try container.decode(String.self, forKey: .spanish)
         direction = try container.decodeIfPresent(TranslationDirection.self, forKey: .direction) ?? .englishToSpanish
         speaker = try container.decodeIfPresent(Speaker.self, forKey: .speaker) ?? .other
+        uncertainWords = try container.decodeIfPresent([String].self, forKey: .uncertainWords) ?? []
+    }
+
+    /// Para comparar palabras sin que molesten mayúsculas ni signos ("Rahul," == "rahul").
+    static func normalized(_ word: some StringProtocol) -> String {
+        word.lowercased().trimmingCharacters(in: .punctuationCharacters)
     }
 }

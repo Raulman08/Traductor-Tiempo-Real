@@ -32,7 +32,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | **8a: compila y el atajo aparece en Atajos (21/10/2026); sin probar a fondo (botón de Acción, app cerrada, Siri) — aparcado por decisión del usuario.** 8b (Centro de Control + Live Activity) pendiente |
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
-| 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | Pendiente |
+| 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
 | 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | Pendiente |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | Pendiente |
 
@@ -70,7 +70,8 @@ y base directa del modo de dos.
 2. **Preparación: sentido de traducción configurable + quién habla en cada frase.** Hecho y
    probado (todo sigue igual, 21/10/2026).
 3. **Responder hablando** (sustituye al 9). Hecho y probado: funciona bien (22/10/2026).
-4. 11 (palabras dudosas) y 13 (buscar y exportar).
+4. 11 (palabras dudosas) ← en curso; después **12 (aprender inglés)**, adelantado por petición
+   del usuario (22/10/2026); luego 13 (buscar y exportar).
 5. Prototipo del modo de dos iPhones (MultipeerConnectivity: wifi/Bluetooth directo, gratis,
    sin servidor). Necesita el segundo iPhone.
 6. Después: 12, 10 (solo glosario), 8b.
@@ -1031,3 +1032,66 @@ Idea (aún sin implementar):
 - Los dos necesitan un **target de extensión de widgets** nuevo en `project.yml` (más
   complejo). Hay que comprobar que la cuenta gratuita lo puede firmar: las cuentas gratuitas
   tienen límites de App IDs y algunas capacidades no están disponibles.
+
+---
+
+## 11. Marcar palabras dudosas (22/10/2026)
+
+### Problema y obstáculo técnico
+
+Cuando el reconocedor entiende mal una palabra ("Raul" → "Rahul"), la traducción sale rara y no
+hay forma de saber por qué. `SFSpeechRecognizer` da la **confianza** de cada palabra
+(`SFTranscriptionSegment.confidence`, de 0 a 1), pero **solo en el resultado definitivo**: en
+los parciales es 0. Y la app no esperaba ese resultado: al cerrar una frase cancelaba su
+reconocimiento al instante para empezar el siguiente (rapidez).
+
+### Qué se ha hecho
+
+- **Sin retrasar la traducción:** al cerrar una frase se traduce igual que antes, pero su
+  reconocimiento ya no se cancela en el acto. Solo se le deja de pasar audio (`endAudio`), así
+  da su resultado definitivo unas décimas después, en segundo plano. Se cancela a los 2 s por si
+  no llega (`endRecognition(lettingFinalResultArrive:)`). Al parar la sesión, cancelación
+  inmediata como antes.
+- **`OnDeviceEngine`:** cada reconocimiento lleva un número de frase. Un resultado de una frase
+  ya cerrada (`handleLateResult`) solo se usa para las confianzas; sus errores ("no speech
+  detected", "cancelado") se ignoran — antes podían aparecer como aviso.
+  - Palabra dudosa = confianza > 0 y < **0,5** (`uncertaintyThreshold`). 0 = sin dato, no cuenta.
+  - Nuevo evento `TranslationEngineEvent.uncertainWords(source:words:)`.
+- **`ConversationExchange.uncertainWords`** (se guarda en el JSON; las conversaciones antiguas
+  se leen con la lista vacía).
+- **`SessionViewModel`:** las palabras dudosas pueden llegar antes o después de la traducción;
+  `markUncertain` las pone en la frase si ya está en el chat o las guarda hasta que llegue
+  (`appendExchange`). Igual para "Responder hablando".
+- **Pantalla** (`UncertainWordsHighlight.swift`, nuevo): en el chat en vivo y en las
+  conversaciones guardadas, las palabras dudosas del original salen **en naranja y
+  subrayadas**, y bajo la traducción un aviso pequeño: **"Puede que no se haya entendido
+  bien"**.
+
+### Cómo probarlo
+
+**Archivo nuevo: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. Compila (si no, pasarme el error).
+2. Hablar normal y claro: casi ninguna frase debería tener aviso.
+3. Decir frases con nombres raros, hablando bajo, rápido o lejos del iPhone: deberían salir
+   palabras en naranja y el aviso.
+4. **El retraso no debe empeorar** (comparar con el desplegable "Detalles técnicos").
+5. Conversaciones guardadas antiguas: se siguen viendo.
+
+### Si sale mal
+
+- **Nunca sale ninguna palabra en naranja**, ni hablando mal: puede que el reconocimiento en el
+  iPhone (`requiresOnDeviceRecognition`) no dé confianzas, o que el resultado definitivo no
+  llegue tras `endAudio`. Habría que mirar los valores con un `print` en `handleLateResult`.
+- **Salen demasiadas:** subir/bajar `uncertaintyThreshold` (p. ej. 0,35).
+
+---
+
+## Siguiente: 12. Aprender inglés con las conversaciones
+
+Pendiente de diseñar (el usuario lo quiere justo después del 11).
