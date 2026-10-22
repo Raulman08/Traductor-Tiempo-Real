@@ -21,6 +21,11 @@ struct ContentView: View {
     /// El dedo está sobre el botón "Responder" (para no llamar a `beginReply()` en cada
     /// movimiento del gesto).
     @State private var isHoldingReply = false
+    /// Menú lateral a pantalla completa (se abre con ⋯ o deslizando desde el borde derecho).
+    @State private var isMenuOpen = false
+    /// Desplazamiento del dedo mientras se arrastra el menú (abriéndolo desde el borde o
+    /// cerrándolo); 0 cuando no se arrastra.
+    @State private var menuDrag: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -48,6 +53,8 @@ struct ContentView: View {
                 chatArea
                 micArea
             }
+
+            sideMenuLayer
         }
         // Una sesión de traducción por sentido (inglés → español para la otra persona, español →
         // inglés para "Responder hablando" y el modo de dos iPhones).
@@ -131,26 +138,13 @@ struct ContentView: View {
         .accessibilityHint("Quita la última conversación de la pantalla. Sigue disponible en Conversaciones guardadas.")
     }
 
-    /// Menú ⋯ con las pantallas secundarias. Antes eran tres iconos sueltos en la cabecera y,
-    /// junto a "EN → ES" y la goma, la llenaban demasiado (petición del usuario, 22/10/2026).
-    /// El punto naranja avisa de que hay frases para repasar hoy.
+    /// Botón ⋯: abre el menú lateral con las pantallas secundarias. Antes eran tres iconos
+    /// sueltos en la cabecera (demasiado llena) y después un menú flotante; el usuario prefirió
+    /// probar un menú entero (22/10/2026; el flotante está en la rama
+    /// `backup/menu-flotante-2026-10-22`). El punto naranja avisa de frases para repasar hoy.
     private var moreMenu: some View {
-        Menu {
-            Button {
-                showSavedConversations = true
-            } label: {
-                Label("Conversaciones guardadas", systemImage: "clock.arrow.circlepath")
-            }
-            Button {
-                openStudy()
-            } label: {
-                Label(studyMenuTitle, systemImage: "graduationcap")
-            }
-            Button {
-                showGlossary = true
-            } label: {
-                Label("Glosario", systemImage: "character.book.closed")
-            }
+        Button {
+            setMenuOpen(true)
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 18, weight: .semibold))
@@ -165,12 +159,206 @@ struct ContentView: View {
                 }
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("Más opciones")
+        .accessibilityLabel("Menú")
     }
 
-    private var studyMenuTitle: String {
+    // MARK: - Menú lateral
+
+    /// Ancho del panel: casi toda la pantalla, sin pasar de 340 pt.
+    private static func menuWidth(for screenWidth: CGFloat) -> CGFloat {
+        min(340, screenWidth * 0.84)
+    }
+
+    /// Fondo oscurecido + panel que entra desde la derecha, y una franja invisible en el borde
+    /// derecho para abrirlo deslizando el dedo. El panel sigue al dedo (`menuDrag`) y al soltar
+    /// se abre o se cierra según lo lejos o rápido que se haya arrastrado.
+    private var sideMenuLayer: some View {
+        GeometryReader { geometry in
+            let width = Self.menuWidth(for: geometry.size.width)
+            let hidden = width + 24
+            // Abierto: 0 (más lo que se arrastre hacia la derecha). Cerrado: fuera de pantalla
+            // (menos lo que se arrastre desde el borde hacia la izquierda).
+            let offset = isMenuOpen ? max(0, menuDrag) : max(0, hidden + menuDrag)
+            let progress = 1 - offset / hidden
+
+            ZStack(alignment: .trailing) {
+                Color.black
+                    .opacity(0.45 * progress)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(isMenuOpen)
+                    .onTapGesture { setMenuOpen(false) }
+
+                sideMenuPanel
+                    .frame(width: width)
+                    .frame(maxHeight: .infinity)
+                    .background(palette.background.ignoresSafeArea())
+                    .shadow(color: .black.opacity(0.25 * progress), radius: 24, x: -6)
+                    .offset(x: offset)
+                    .gesture(
+                        DragGesture()
+                            .onChanged { value in
+                                guard isMenuOpen else { return }
+                                menuDrag = max(0, value.translation.width)
+                            }
+                            .onEnded { value in
+                                guard isMenuOpen else { return }
+                                let shouldClose = value.translation.width > width * 0.3
+                                    || value.predictedEndTranslation.width > width * 0.6
+                                setMenuOpen(!shouldClose)
+                            }
+                    )
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityHidden(!isMenuOpen)
+
+                // Franja de 22 pt en el borde derecho para abrir deslizando hacia la izquierda.
+                if !isMenuOpen {
+                    Color.clear
+                        .frame(width: 22)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 8)
+                                .onChanged { value in
+                                    menuDrag = min(0, value.translation.width)
+                                }
+                                .onEnded { value in
+                                    let shouldOpen = -value.translation.width > width * 0.3
+                                        || -value.predictedEndTranslation.width > width * 0.6
+                                    setMenuOpen(shouldOpen)
+                                }
+                        )
+                }
+            }
+        }
+    }
+
+    private func setMenuOpen(_ open: Bool) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 1.0)) {
+            isMenuOpen = open
+            menuDrag = 0
+        }
+    }
+
+    /// Cierra el menú y abre la pantalla elegida (la hoja aparece mientras el panel se va).
+    private func openFromMenu(_ action: () -> Void) {
+        setMenuOpen(false)
+        action()
+    }
+
+    private var sideMenuPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Menú")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(palette.ink)
+                Spacer()
+                Button {
+                    setMenuOpen(false)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(palette.muted)
+                        .frame(width: 34, height: 34)
+                        .background(palette.chip, in: Circle())
+                }
+                .accessibilityLabel("Cerrar menú")
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 20)
+            .padding(.bottom, 24)
+
+            VStack(spacing: 10) {
+                menuRow(
+                    icon: "clock.arrow.circlepath",
+                    title: "Conversaciones guardadas",
+                    subtitle: conversationsSubtitle
+                ) {
+                    openFromMenu { showSavedConversations = true }
+                }
+                menuRow(
+                    icon: "graduationcap",
+                    title: "Repaso",
+                    subtitle: studySubtitle,
+                    badge: studyStore.dueCards.isEmpty ? nil : "\(studyStore.dueCards.count)"
+                ) {
+                    openFromMenu { openStudy() }
+                }
+                menuRow(
+                    icon: "character.book.closed",
+                    title: "Glosario",
+                    subtitle: glossaryStore.terms.isEmpty
+                        ? "Nombres y palabras difíciles"
+                        : "\(glossaryStore.terms.count) palabras"
+                ) {
+                    openFromMenu { showGlossary = true }
+                }
+            }
+            .padding(.horizontal, 14)
+
+            Spacer()
+
+            Text("Traductor · inglés ⇄ español en el iPhone, sin conexión")
+                .font(.system(size: 12))
+                .foregroundStyle(palette.muted)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 16)
+        }
+    }
+
+    private func menuRow(
+        icon: String,
+        title: String,
+        subtitle: String,
+        badge: String? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(palette.ink)
+                    .frame(width: 42, height: 42)
+                    .background(palette.chip, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(palette.ink)
+                    Text(subtitle)
+                        .font(.system(size: 13))
+                        .foregroundStyle(palette.muted)
+                }
+                Spacer(minLength: 8)
+                if let badge {
+                    Text(badge)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.orange, in: Capsule())
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.muted)
+            }
+            .padding(10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var conversationsSubtitle: String {
+        switch conversationStore.conversations.count {
+        case 0: "Todavía no hay ninguna"
+        case 1: "1 conversación"
+        case let count: "\(count) conversaciones"
+        }
+    }
+
+    private var studySubtitle: String {
         let due = studyStore.dueCards.count
-        return due == 0 ? "Repaso" : "Repaso (\(due) para hoy)"
+        if studyStore.cards.isEmpty { return "Aprende inglés con tus frases" }
+        return due == 0 ? "\(studyStore.cards.count) frases · nada para hoy" : "\(due) para repasar hoy"
     }
 
     /// El repaso usa el micrófono para escuchar cómo dices cada frase: si hay una sesión de

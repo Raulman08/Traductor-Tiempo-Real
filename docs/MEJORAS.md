@@ -35,8 +35,9 @@ hasta que se confirme en el Mac/iPhone.**
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Compila y no rompe nada; todavía no ha salido ninguna palabra en naranja** (22/10/2026). El usuario avisará si sale |
 | 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **Hecho — funciona en el iPhone (22/10/2026)**, incluido el repaso hablado |
 | — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
+| — | **Prueba: menú lateral a pantalla completa** en vez del flotante | Interfaz (pedida por el usuario) | **Hecho en código — pendiente de probar**. Backup del flotante: carpeta `backup-menu-flotante-2026-10-22/` y rama `backup/menu-flotante-2026-10-22` |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
-| 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
+| 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | **Hecho — funciona (22/10/2026)** |
 
 ## Plan revisado (21/10/2026): pensando en el modo de dos iPhones
 
@@ -1272,3 +1273,49 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
    WhatsApp o Notas: comprobar el formato.
 6. **Compartir como PDF** → Guardar en Archivos o Mail → abrirlo: título, resumen, frases a
    izquierda/derecha.
+
+**Resultado:** el usuario confirma que funciona (22/10/2026).
+
+---
+
+## Prueba: menú lateral a pantalla completa (22/10/2026)
+
+Petición del usuario, **como prueba**: en vez del menú flotante del ⋯, un menú entero que se
+abra con el ⋯ **o deslizando el dedo desde el borde de la pantalla**.
+
+### Backup antes del cambio
+
+- Carpeta **`backup-menu-flotante-2026-10-22/`** en la raíz del repo: copia de `TranslatorApp/`
+  (sin `.xcodeproj`) con un README de cómo restaurarla. No se compila (el proyecto solo usa
+  `TranslatorApp/Sources`).
+- Rama **`backup/menu-flotante-2026-10-22`** y etiqueta **`backup-menu-flotante-2026-10-22`**:
+  `git checkout backup/menu-flotante-2026-10-22` para probar esa versión, `git checkout main`
+  para volver.
+
+### Qué se ha hecho (`ContentView.swift`)
+
+- El ⋯ ya no abre un `Menu` flotante: abre un **panel lateral** (`sideMenuLayer` /
+  `sideMenuPanel`) que entra **desde la derecha** (el mismo lado que el ⋯), ocupa casi todo el
+  ancho (84 %, máx. 340 pt) y todo el alto, y oscurece el resto.
+- **Abrir deslizando:** franja invisible de 22 pt en el borde derecho; el panel sigue al dedo y
+  se abre si se arrastra más de un 30 % (o con un gesto rápido).
+- **Cerrar:** tocar fuera, la X, o arrastrar el panel hacia la derecha.
+- Contenido: título "Menú" y filas grandes con icono, título y subtítulo:
+  - **Conversaciones guardadas** — "N conversaciones".
+  - **Repaso** — "N para repasar hoy" + insignia naranja con el número.
+  - **Glosario** — "N palabras".
+- Al elegir una opción, el panel se cierra y se abre la pantalla correspondiente.
+- **Si se prefiere desde la izquierda:** cambiar la alineación a `.leading`, el signo de los
+  desplazamientos y mover la franja al borde izquierdo.
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos).
+
+1. Tocar ⋯ → entra el panel desde la derecha con el fondo oscurecido.
+2. Cerrar tocando fuera, con la X y arrastrando el panel hacia la derecha.
+3. Desde la pantalla principal, deslizar desde el borde derecho hacia la izquierda → el panel
+   sigue al dedo; soltar a medias → vuelve; soltar pasado el 30 % → se abre.
+4. Cada opción abre su pantalla.
+5. Comprobar que el gesto del borde no molesta al usar el chat ni el botón de responder.
+6. Modo claro y oscuro.
