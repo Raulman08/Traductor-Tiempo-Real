@@ -33,7 +33,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
-| 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | Pendiente |
+| 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **Hecho en código — pendiente de probar** (archivos nuevos: regenerar) |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | Pendiente |
 
 ## Plan revisado (21/10/2026): pensando en el modo de dos iPhones
@@ -1092,6 +1092,52 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 
 ---
 
-## Siguiente: 12. Aprender inglés con las conversaciones
+## 12. Aprender inglés con las conversaciones (22/10/2026)
 
-Pendiente de diseñar (el usuario lo quiere justo después del 11).
+Propuesta aceptada por el usuario, con un añadido suyo: guardar frases también desde el
+historial de conversaciones, no solo desde el chat en vivo.
+
+### Qué se ha hecho
+
+- **Guardar frases:** al mantener pulsada una frase, **en el chat en vivo y en el detalle de
+  una conversación guardada**, el menú tiene **"Guardar para repasar"** (`StudySaveButton`). Si
+  ya está guardada, sale "Ya está en Repaso". Vibración de confirmación al guardar. Valen las
+  frases de la otra persona y las propias ("Responder hablando").
+- **`StudyStore`** (nuevo, `App/StudyStore.swift`): las tarjetas (`StudyCard`: inglés,
+  español, nivel, próximo repaso, veces repasada, explicación) en `Documents/study_cards.json`.
+  Sin duplicados (misma frase en inglés y español).
+- **Repetición espaciada (sistema Leitner):** cada acierto sube un nivel y aleja el siguiente
+  repaso **1, 3, 7, 14 y 30 días**; un fallo vuelve al nivel 0. Las falladas se vuelven a
+  preguntar al final de la misma sesión.
+- **Pantalla "Repaso"** (`App/StudyView.swift`, nuevo), con el icono del **birrete** en la
+  cabecera (punto naranja si hay frases para hoy):
+  - Botón "Repasar N frases" (las que tocan hoy) y lista de todas con su nivel y próximo
+    repaso; deslizar para borrar.
+  - **Detalle de una frase:** inglés con botón de **pronunciación** (voz inglesa de mejor
+    calidad, un poco más lenta), español, progreso, y **"Explicar con IA"**: 2-4 puntos en
+    español sobre vocabulario, expresiones y gramática, con Apple Intelligence en el iPhone
+    (`ConversationAssistant.explain`). Se guarda con la tarjeta.
+  - **Repaso a pantalla completa:** "¿Cómo se dice en inglés?" + la frase en español → "Ver
+    respuesta" (inglés, pronunciación y explicación si la hay) → **"No la sabía" / "La
+    sabía"**. Al acabar: respuestas y aciertos.
+
+### Cómo probarlo
+
+**Archivos nuevos: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. Compila (si no, pasarme el error).
+2. **Chat en vivo:** mantener pulsada una frase → "Guardar para repasar" → vibra. Volver a
+   mantenerla: "Ya está en Repaso".
+3. **Historial:** reloj → una conversación → mantener pulsada una frase → guardar.
+4. Birrete (con punto naranja) → "Repasar N frases" → hacer el repaso: fallar una (debe volver
+   a salir al final) y acertar otras.
+5. Al volver a la lista: las acertadas dicen "próximo repaso: <mañana>"; la fallada, "para
+   repasar hoy".
+6. Abrir una frase → altavoz (pronunciación) → **Explicar con IA**. Luego, en un repaso, la
+   explicación aparece al ver la respuesta.
+7. Cerrar y abrir la app: las frases y su progreso siguen ahí.

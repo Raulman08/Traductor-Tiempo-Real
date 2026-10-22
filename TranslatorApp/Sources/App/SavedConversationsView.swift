@@ -1,9 +1,12 @@
 import SwiftUI
+import UIKit
 
 /// Pantalla de utilidad (lista nativa, no la paleta a medida de `ContentView`): el usuario la
 /// espera con el aspecto estándar de iOS, no con el tema oscuro/claro del traductor en vivo.
 struct SavedConversationsView: View {
     let store: ConversationStore
+    /// Para "Guardar para repasar" desde las frases de una conversación (paso 12).
+    let studyStore: StudyStore
     @Environment(\.dismiss) private var dismiss
     @State private var renamingConversation: SavedConversation?
     @State private var newName = ""
@@ -51,7 +54,7 @@ struct SavedConversationsView: View {
             }
             .navigationTitle("Conversaciones")
             .navigationDestination(for: SavedConversation.self) { conversation in
-                ConversationDetailView(store: store, conversation: conversation)
+                ConversationDetailView(store: store, studyStore: studyStore, conversation: conversation)
             }
             .environment(\.editMode, $editMode)
             .toolbar {
@@ -146,6 +149,7 @@ struct SavedConversationsView: View {
 
 private struct ConversationDetailView: View {
     let store: ConversationStore
+    let studyStore: StudyStore
     let conversation: SavedConversation
 
     var body: some View {
@@ -173,6 +177,14 @@ private struct ConversationDetailView: View {
                     .multilineTextAlignment(isMine ? .trailing : .leading)
                     .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
                     .padding(.vertical, 4)
+                    .contextMenu {
+                        StudySaveButton(studyStore: studyStore, exchange: exchange)
+                        Button {
+                            UIPasteboard.general.string = exchange.translation
+                        } label: {
+                            Label("Copiar traducción", systemImage: "doc.on.doc")
+                        }
+                    }
                 }
             }
         }
@@ -182,5 +194,5 @@ private struct ConversationDetailView: View {
 }
 
 #Preview {
-    SavedConversationsView(store: ConversationStore())
+    SavedConversationsView(store: ConversationStore(), studyStore: StudyStore())
 }

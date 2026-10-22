@@ -46,6 +46,7 @@ flowchart LR
 | `GlossaryStore` / `GlossaryView` | Glosario personal (nombres y términos en inglés) en `UserDefaults`; `OnDeviceEngine` lo pasa como `contextualStrings` en cada frase. Pantalla desde el icono del libro en la cabecera | No (lo lee `OnDeviceEngine`; un motor nuevo tendría que usarlo a su manera) |
 | `ConversationAssistant` / `ConversationAssistantSection` | Resumen y preguntas sobre una conversación guardada con Apple Intelligence en el iPhone (Foundation Models, iOS 26+); el resumen se guarda en `SavedConversation.summary` | No |
 | `ToggleTranslationIntent` / `TranslatorShortcuts` / `AppCommands` | Atajo "Iniciar o detener traducción" para Siri, Atajos y el botón de Acción; `AppCommands` pasa la petición a `ContentView`, que es quien tiene el `SessionViewModel` | No |
+| `StudyStore` / `StudyView` | Aprender inglés: frases guardadas desde el chat o el historial, repaso con tarjetas y repetición espaciada (1-3-7-14-30 días), pronunciación y explicación con Apple Intelligence | No |
 | `SavedConversationsView` | Pantalla (lista nativa de iOS) para ver, renombrar y eliminar conversaciones guardadas | No |
 
 El resto de la app solo conoce el protocolo `TranslationEngine`: ni la UI ni los módulos de

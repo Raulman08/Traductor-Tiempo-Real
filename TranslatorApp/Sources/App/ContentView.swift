@@ -16,6 +16,8 @@ struct ContentView: View {
     @State private var showSavedConversations = false
     @State private var glossaryStore = GlossaryStore()
     @State private var showGlossary = false
+    @State private var studyStore = StudyStore()
+    @State private var showStudy = false
     /// El dedo está sobre el botón "Responder" (para no llamar a `beginReply()` en cada
     /// movimiento del gesto).
     @State private var isHoldingReply = false
@@ -69,10 +71,17 @@ struct ContentView: View {
             handleShortcutCommands()
         }
         .sheet(isPresented: $showSavedConversations) {
-            SavedConversationsView(store: conversationStore)
+            SavedConversationsView(store: conversationStore, studyStore: studyStore)
         }
         .sheet(isPresented: $showGlossary) {
             GlossaryView(store: glossaryStore)
+        }
+        .sheet(isPresented: $showStudy) {
+            StudyView(store: studyStore)
+        }
+        // Confirmación al guardar una frase para repasar (el menú se cierra solo).
+        .sensoryFeedback(.success, trigger: studyStore.cards.count) { old, new in
+            new > old
         }
     }
 
@@ -95,6 +104,7 @@ struct ContentView: View {
                         .transition(.opacity)
                 }
                 glossaryButton
+                studyButton
                 savedConversationsButton
             }
             .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.hasConversationOnScreen)
@@ -133,6 +143,27 @@ struct ContentView: View {
         }
         .accessibilityLabel("Glosario")
         .accessibilityHint("Palabras y nombres que el traductor debe reconocer mejor.")
+    }
+
+    /// Repaso para aprender inglés (paso 12). Un punto naranja si hay frases para repasar hoy.
+    private var studyButton: some View {
+        Button {
+            showStudy = true
+        } label: {
+            Image(systemName: "graduationcap")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(palette.muted)
+                .overlay(alignment: .topTrailing) {
+                    if !studyStore.dueCards.isEmpty {
+                        Circle()
+                            .fill(.orange)
+                            .frame(width: 7, height: 7)
+                            .offset(x: 3, y: -2)
+                    }
+                }
+        }
+        .accessibilityLabel("Repaso")
+        .accessibilityHint(studyStore.dueCards.isEmpty ? "" : "Hay frases para repasar hoy.")
     }
 
     private var savedConversationsButton: some View {
@@ -272,6 +303,7 @@ struct ContentView: View {
         .contentShape(Rectangle())
         // Mantener pulsado para copiar (sustituye al botón "Copiar" de la tarjeta).
         .contextMenu {
+            StudySaveButton(studyStore: studyStore, exchange: exchange)
             Button {
                 UIPasteboard.general.string = exchange.translation
             } label: {

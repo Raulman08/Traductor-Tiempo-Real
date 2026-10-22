@@ -52,6 +52,23 @@ enum ConversationAssistant {
         return try await session.respond(to: question).content
     }
 
+    /// Para el repaso (paso 12): vocabulario, expresiones y gramática de una frase en inglés,
+    /// explicados en español para alguien que está aprendiendo.
+    static func explain(english: String, spanish: String) async throws -> String {
+        let session = LanguageModelSession(
+            instructions: "Eres un profesor de inglés para hispanohablantes. Explicas en español, breve y práctico."
+        )
+        let prompt = """
+            Frase en inglés: "\(english)"
+            Traducción: "\(spanish)"
+
+            Explica en 2 a 4 puntos cortos, con guiones, el vocabulario, las expresiones o la \
+            gramática útiles de la frase en inglés. Si hay algún phrasal verb o expresión hecha, \
+            explícala. No repitas la traducción completa.
+            """
+        return try await session.respond(to: prompt).content
+    }
+
     private static func instructions(for conversation: SavedConversation) -> String {
         """
         Ayudas a una persona hispanohablante a repasar una conversación que tuvo con alguien que \

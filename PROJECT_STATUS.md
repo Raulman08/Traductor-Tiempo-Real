@@ -51,6 +51,9 @@ Lo que funciona hoy, de punta a punta, en un iPhone real con auriculares:
   preferir. Pendiente de probar en dispositivo real — ver `docs/MEJORAS.md` §4.
 - Resumen y preguntas sobre conversaciones guardadas con Apple Intelligence (en el iPhone, sin
   red). Probado en dispositivo real — ver `docs/MEJORAS.md` §7.
+- Aprender inglés (birrete en la cabecera): frases guardadas desde el chat o el historial,
+  repaso con tarjetas y repetición espaciada, pronunciación y explicación con IA. Pendiente de
+  probar — ver `docs/MEJORAS.md` §12.
 - Conversaciones guardadas: cada sesión se guarda al pulsar "Detener" (`ConversationStore`, JSON
   en `Documents`) y se consulta/renombra/elimina desde `SavedConversationsView`.
 - Recuperación del audio tras llamadas o cambio de auriculares (`recoverPipeline()`; pendiente
