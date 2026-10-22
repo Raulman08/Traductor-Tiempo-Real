@@ -27,6 +27,16 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>La app usa reconocimiento de voz para transcribir el inglés que capta el micrófono antes de traducirlo.</string>
 
+	<!-- Modo de dos iPhones (MultipeerConnectivity): permiso de red local y el servicio con el
+	     que se encuentran los dos iPhones (tiene que coincidir con PeerLink.serviceType). -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Para conectar con el iPhone de la otra persona y traducir la conversación entre los dos, sin internet.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_traductor-chat._tcp</string>
+		<string>_traductor-chat._udp</string>
+	</array>
+
 	<!-- Permite seguir reproduciendo el audio traducido con la pantalla bloqueada. -->
 	<key>UIBackgroundModes</key>
 	<array>

@@ -39,6 +39,8 @@ targets:
         INFOPLIST_FILE: Resources/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Traductor
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "La app necesita el micrófono para escuchar a la persona que habla en inglés y traducirla al español."
+        # Modo de dos iPhones. `NSBonjourServices` (lista) solo puede ir en Resources/Info.plist.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Para conectar con el iPhone de la otra persona y traducir la conversación entre los dos, sin internet."
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "La app usa reconocimiento de voz para transcribir el inglés que capta el micrófono antes de traducirlo."
         # Sin `UILaunchScreen` iOS ejecuta la app en modo de compatibilidad (pantalla de
         # iPhone antiguo con bandas negras arriba y abajo): esa era la "pantalla cortada".

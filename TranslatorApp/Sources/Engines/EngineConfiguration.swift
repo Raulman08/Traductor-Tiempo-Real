@@ -12,8 +12,9 @@ enum EngineConfiguration {
 
     /// Cualquier sentido: el contrario (español → inglés) es para "Responder hablando" y el modo
     /// de dos iPhones.
+    /// `speaksTranslation: false` para el modo de dos iPhones (la voz la pone el otro iPhone).
     @MainActor
-    static func makeEngine(direction: TranslationDirection) -> any TranslationEngine {
-        OnDeviceEngine(direction: direction)
+    static func makeEngine(direction: TranslationDirection, speaksTranslation: Bool = true) -> any TranslationEngine {
+        OnDeviceEngine(direction: direction, speaksTranslation: speaksTranslation)
     }
 }

@@ -36,7 +36,9 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Menú lateral a pantalla completa en vez del flotante | Interfaz (pedida por el usuario) | **Hecho — el usuario se queda con este (22/10/2026)**. Backup del flotante: carpeta `backup-menu-flotante-2026-10-22/` y rama `backup/menu-flotante-2026-10-22` |
 | — | Editar frases a mano (en vivo y en el historial) | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Hecho — funciona, incluidos los arreglos (22/10/2026)** |
-| — | Rendimiento: animaciones, redibujado del chat, desplazamiento, PDF, guardado en disco | Rendimiento | **Hecho en código — pendiente de probar** (ver al final) |
+| — | Rendimiento: animaciones, redibujado del chat, desplazamiento, PDF, guardado en disco | Rendimiento | **Hecho (22/10/2026)** |
+| — | **Modo de dos iPhones** (prototipo) | Funcionalidad | **Hecho en código — pendiente de probar con el iPhone de la pareja** (archivos nuevos: regenerar) |
+| — | Batería: exploración de cómo bajar la CPU | Rendimiento | **Análisis hecho, sin implementar** (ver al final) |
 | — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Arreglo en código — pendiente de probar** (ver al final) |
 | — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
@@ -1687,3 +1689,120 @@ hablar en inglés → se reconoce. En la consola deberían salir, en orden: `Res
 
 **Resultado del 3er intento: funciona (22/10/2026).** Responder y volver a detectar el inglés
 va bien.
+
+---
+
+## Backup antes del modo de dos iPhones (22/10/2026)
+
+Carpeta **`backup-antes-dos-iphones-2026-10-22/`** (con README), rama
+**`backup/antes-dos-iphones-2026-10-22`** y etiqueta del mismo nombre: la app completa y probada
+justo antes de empezar el modo de dos iPhones. Los backups anteriores se mantienen.
+
+---
+
+## Modo de dos iPhones — prototipo (22/10/2026)
+
+Petición del usuario: un modo **aparte** del actual (que no cambia) para conversar con otro
+iPhone que tenga la app: cada persona habla en su idioma por su iPhone y oye a la otra traducida
+en el suyo; los dos ven el mismo chat y cada uno guarda la conversación.
+
+### Cómo funciona
+
+- **Menú lateral → "Dos iPhones"** → pantalla completa `TwoPhoneView`. Si había una
+  conversación normal en marcha o en pausa, se termina y se guarda antes (usa su propio micro).
+- **1. Preparar:** "Yo hablo: Español / English" y un nombre (lo ve el otro iPhone; se
+  recuerda). "Buscar el otro iPhone".
+- **2. Conectar:** los dos iPhones se anuncian y se buscan a la vez (MultipeerConnectivity:
+  wifi/Bluetooth directo, **sin internet ni servidor, gratis**, cifrado). Uno toca al otro en
+  "iPhones cercanos" (se ve qué idioma habla) y el otro acepta la invitación.
+- **3. Conversación:** cada iPhone escucha **solo a su dueño en su idioma**, reconoce, traduce y
+  **envía el texto ya traducido**; el otro iPhone lo **dice en voz alta** en su idioma (por
+  auriculares o altavoz) y lo añade al chat. Lo propio a la derecha, lo del otro a la izquierda.
+  - El iPhone que habla **no sintetiza** su traducción (`OnDeviceEngine.speaksTranslation =
+    false`): la voz la pone el otro → menos CPU.
+  - Botón de micro: silenciar/activar el micro propio (suspende el reconocedor); **se sigue
+    oyendo al otro**.
+  - Sin auriculares, la protección contra eco evita que el micro recoja la voz del otro que
+    suena por el altavoz.
+  - La pantalla no se apaga sola mientras se está conectado.
+  - Avisos: si los dos eligen el mismo idioma, si se pierde la conexión (vuelve a buscar) o si
+    el otro termina.
+- **Terminar:** avisa al otro, desconecta y guarda la conversación en el historial de **este**
+  iPhone (el otro guarda la suya).
+
+### Piezas (`Sources/TwoPhone/`, nuevo)
+
+- **`PeerLink`**: conexión (`MCSession` cifrada, anunciante + buscador). Anuncia el idioma en
+  `discoveryInfo`. Invitaciones con aceptar/rechazar. Mensajes `PeerMessage` en JSON: `hello`
+  (idioma), `phrase` (original + traducción + sentido), `bye`.
+- **`TwoPhoneSession`**: motor propio en el idioma del dueño (sin voz), audio propio,
+  `AudioInputRouter` para silenciar, `AVSpeechSynthesizer` para decir las frases que llegan (voz
+  del idioma propio) por `AudioEngineManager`.
+- **`TwoPhoneView`**: las tres pantallas.
+- **Info.plist:** `NSLocalNetworkUsageDescription` (también como `INFOPLIST_KEY_*` en
+  `project.yml`) y `NSBonjourServices` (`_traductor-chat._tcp` / `_udp`, solo en
+  `Resources/Info.plist` porque es una lista).
+
+### Cómo probarlo (con el iPhone de la pareja)
+
+**Archivos nuevos y cambios en Info.plist: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. **Instalar en el segundo iPhone:** conectarlo al Mac, elegirlo como destino en Xcode y Run.
+   La primera vez: en ese iPhone, Ajustes → General → VPN y gestión de dispositivos → confiar en
+   el perfil de desarrollador. La cuenta gratuita permite hasta 3 dispositivos; caduca a los 7
+   días como en el tuyo. En ese iPhone tienen que estar descargados los idiomas de Traducir
+   (inglés y español).
+2. En los dos: menú → Dos iPhones. Cada uno elige su idioma (uno Español, otro English) y un
+   nombre → Buscar. **La primera vez, iOS pide permiso de "red local": aceptar** (si se
+   rechaza, no se encuentran; se cambia en Ajustes → Privacidad → Red local).
+3. En uno, tocar al otro en la lista; en el otro, Aceptar.
+4. Hablar cada uno en su idioma: el otro iPhone debe decir la traducción en voz alta y los dos
+   chats deben mostrar lo mismo.
+5. Silenciar el micro en uno: deja de enviar, pero sigue oyendo al otro.
+6. Terminar en uno: el otro ve el aviso. Las conversaciones aparecen en el historial de cada uno.
+7. Consola: líneas `[Traductor] Dos iPhones: …` (búsqueda, estados de conexión, errores).
+
+### Riesgos conocidos del prototipo
+
+- **En la misma habitación**, el micro de cada iPhone puede oír también a la otra persona (en
+  otro idioma) y reconocer algo raro. Con cada uno hablando cerca de su iPhone debería ir bien;
+  si molesta, siguiente paso: modo "mantener para hablar".
+- Si un iPhone se bloquea o la app pasa a segundo plano, la conexión puede caerse (vuelve a
+  buscar sola).
+- La primera vez puede tardar unos segundos en verse el otro iPhone.
+
+---
+
+## Batería: cómo bajar la CPU sin perder rendimiento (exploración, 22/10/2026)
+
+Medida de partida (Xcode, modo normal): Energy Impact "High" (zona baja), CPU 70 % del consumo,
+GPU 17 %, pantalla 13 %; CPU instantánea ~12 %.
+
+**Dónde se va la CPU** (de más a menos, estimado):
+1. **Reconocimiento de voz continuo**: procesa audio sin parar, también en los silencios (que
+   en una conversación son buena parte del tiempo). Es lo que más pesa.
+2. **Motor de audio** (entrada + salida a 48 kHz siempre en marcha; la salida es necesaria
+   porque comparte motor con la entrada).
+3. Traducción y síntesis: a ráfagas, solo al cerrar frases.
+4. Nuestro código en el hilo principal: ya bajo tras las mejoras de rendimiento.
+
+**Opciones**, por relación ahorro/riesgo:
+
+| # | Idea | Ahorro | Riesgo / coste | Recomendación |
+|---|---|---|---|---|
+| A | **Puerta de voz (VAD) con pre-escucha**: medir la energía de cada búfer del micro (muy barato); tras ~1,5 s de silencio, suspender el reconocimiento (`suspendListening`, ya existe); guardar siempre el último ~0,5 s de audio; al detectar voz, reanudar y pasarle primero ese medio segundo para no perder el principio de la frase | **Alto** (el reconocedor no trabaja en los silencios) | Medio: unas décimas más de retraso en la primera palabra tras un silencio; umbral a ajustar con ruido ambiente | **Sí, la siguiente** |
+| B | Anillos del botón: atenuarlos/pararlos mientras no hay voz (usa la misma señal de A) | Medio en GPU (17 %) | Bajo | Sí, junto con A |
+| C | Búfer del micro de 1024 a 4096 muestras: 4 veces menos llamadas por segundo | Bajo | Bajo (≤ 60 ms de retraso) | Opcional, medir |
+| D | Dar al reconocedor audio ya a 16 kHz mono | Dudoso (movemos el trabajo, no lo quitamos) | Medio | No |
+| E | Parar la salida de audio cuando no suena nada | Muy bajo | Medio (comparte motor con el micro) | No |
+
+En el modo de dos iPhones ya se ahorra: cada iPhone tiene un solo reconocedor y no sintetiza
+sus propias frases.
+
+**Cómo medirlo:** misma prueba antes y después (p. ej. 2 minutos de conversación con pausas
+normales), mirando Energy Impact y CPU en Xcode (⌘7).

@@ -18,6 +18,8 @@ struct ContentView: View {
     @State private var showGlossary = false
     @State private var studyStore = StudyStore()
     @State private var showStudy = false
+    /// Modo conversación con dos iPhones (pantalla aparte, `TwoPhoneView`).
+    @State private var showTwoPhone = false
     /// El dedo está sobre el botón "Responder" (para no llamar a `beginReply()` en cada
     /// movimiento del gesto).
     @State private var isHoldingReply = false
@@ -99,6 +101,9 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showStudy) {
             StudyView(store: studyStore)
+        }
+        .fullScreenCover(isPresented: $showTwoPhone) {
+            TwoPhoneView(conversationStore: conversationStore)
         }
         .sheet(item: $editingExchange) { exchange in
             EditExchangeView(exchange: exchange) { original, translation in
@@ -303,6 +308,13 @@ struct ContentView: View {
                     openFromMenu { openStudy() }
                 }
                 menuRow(
+                    icon: "iphone.radiowaves.left.and.right",
+                    title: "Dos iPhones",
+                    subtitle: "Conversación con otro iPhone cercano"
+                ) {
+                    openFromMenu { openTwoPhone() }
+                }
+                menuRow(
                     icon: "character.book.closed",
                     title: "Glosario",
                     subtitle: glossaryStore.terms.isEmpty
@@ -378,6 +390,15 @@ struct ContentView: View {
         let due = studyStore.dueCount
         if studyStore.cards.isEmpty { return "Aprende inglés con tus frases" }
         return due == 0 ? "\(studyStore.cards.count) frases · nada para hoy" : "\(due) para repasar hoy"
+    }
+
+    /// El modo de dos iPhones usa su propio micrófono y audio: si hay una conversación normal en
+    /// marcha (o en pausa), se termina y se guarda antes.
+    private func openTwoPhone() {
+        if viewModel.isInSession {
+            viewModel.toggle()
+        }
+        showTwoPhone = true
     }
 
     /// El repaso usa el micrófono para escuchar cómo dices cada frase: si hay una sesión de

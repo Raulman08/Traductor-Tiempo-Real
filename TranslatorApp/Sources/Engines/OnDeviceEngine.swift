@@ -71,8 +71,13 @@ final class OnDeviceEngine: TranslationEngine {
     /// `synthesizer`: la usa `synthesize(_:phraseEndedAt:)`, que no está en el main actor.
     private nonisolated let voice: AVSpeechSynthesisVoice?
 
-    init(direction: TranslationDirection = .englishToSpanish) {
+    /// `false` en el modo de dos iPhones: la traducción la dice en voz alta el OTRO iPhone, así
+    /// que aquí no se sintetiza (ahorra CPU y batería).
+    nonisolated let speaksTranslation: Bool
+
+    init(direction: TranslationDirection = .englishToSpanish, speaksTranslation: Bool = true) {
         self.direction = direction
+        self.speaksTranslation = speaksTranslation
         voice = Self.cachedVoice(for: direction)
         (events, continuation) = AsyncStream.makeStream()
     }
@@ -97,8 +102,10 @@ final class OnDeviceEngine: TranslationEngine {
         pendingText = ""
         // También fuera del hilo principal: cargar la voz es lento. `warmUpSynthesizer` es
         // `nonisolated` y el sintetizador es seguro desde cualquier hilo.
-        Task.detached(priority: .utility) { [weak self] in
-            self?.warmUpSynthesizer()
+        if speaksTranslation {
+            Task.detached(priority: .utility) { [weak self] in
+                self?.warmUpSynthesizer()
+            }
         }
         beginRecognition()
         scheduleRenewal()
@@ -376,7 +383,9 @@ final class OnDeviceEngine: TranslationEngine {
                 let translated = try await TranslationBridge.bridge(for: direction).translate(text)
                 continuation.yield(.stageLatency(.translation, translateStart.duration(to: .now)))
                 continuation.yield(.translatedText(source: text, target: translated))
-                synthesize(translated, phraseEndedAt: phraseEndedAt)
+                if speaksTranslation {
+                    synthesize(translated, phraseEndedAt: phraseEndedAt)
+                }
             } catch {
                 continuation.yield(.failure(.translationFailed(error.localizedDescription)))
             }
