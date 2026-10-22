@@ -51,6 +51,16 @@ final class SessionViewModel {
     private var replyFinishTask: Task<Void, Never>?
     private var replyTranslated = false
     private var lastReplyAudioAt: ContinuousClock.Instant?
+    /// Frases de la respuesta mandadas a traducir que aún no han vuelto (una respuesta larga se
+    /// puede partir en varias por las pausas al hablar).
+    private var replyPendingTranslations = 0
+    /// Ha llegado el resultado definitivo del reconocedor tras soltar el botón: ya no va a salir
+    /// más texto de esta respuesta.
+    private var replyFinalSeen = false
+    /// Cuándo debería acabar de sonar la respuesta, calculado con la duración de cada trozo de
+    /// audio. No depende de los avisos del reproductor, que se pueden perder al cambiar la salida
+    /// al altavoz y dejaban el micro sordo hasta 30 s (bug 22/10/2026).
+    private var replyAudioEndsAt: ContinuousClock.Instant?
     /// Palabras dudosas que llegaron antes que la traducción de su frase (por texto original).
     private var pendingUncertainWords: [String: [String]] = [:]
     private var interruptionObserver: NSObjectProtocol?
@@ -385,7 +395,11 @@ final class SessionViewModel {
         replyTranscript = ""
         replyTranslated = false
         lastReplyAudioAt = nil
+        replyPendingTranslations = 0
+        replyFinalSeen = false
+        replyAudioEndsAt = nil
         replyPhase = .speaking
+        print("[Traductor] Respuesta: empieza (micro → español)")
         inputRouter.setReplyEngine(reply)
         inputRouter.setMode(.reply)
         AudioSessionConfigurator.setForceSpeaker(true)
@@ -412,33 +426,48 @@ final class SessionViewModel {
     func endReply() {
         guard replyPhase == .speaking, let reply = replyEngine else { return }
         replyPhase = .translating
+        replyFinalSeen = false
         inputRouter.setMode(.muted)
+        print("[Traductor] Respuesta: botón soltado (micro en silencio hasta que suene)")
         reply.finishSpeaking()
         let releasedAt = ContinuousClock.now
         replyFinishTask = Task { [weak self] in
-            await self?.waitForReplyToFinish(releasedAt: releasedAt)
+            guard let reason = await self?.waitForReplyToFinish(releasedAt: releasedAt) else { return }
             guard !Task.isCancelled else { return }
+            print("[Traductor] Respuesta: termina (\(reason)) → micro vuelve al inglés")
             self?.finishReply()
         }
     }
 
-    /// Espera a que la respuesta haya terminado de sonar: traducción recibida, nada en la cola
-    /// del reproductor y un margen sin audio nuevo (la síntesis llega en varios trozos). Si no
-    /// llega traducción en 5 s (no se dijo nada, o falló), se da por terminada.
-    private func waitForReplyToFinish(releasedAt: ContinuousClock.Instant) async {
+    /// Espera a que la respuesta haya terminado de sonar, y devuelve por qué (para la consola).
+    ///
+    /// 1. Que no salga más texto: llegó el resultado definitivo tras soltar (o pasaron 1,6 s, el
+    ///    respaldo de `finishSpeaking()`), y todas las frases mandadas a traducir han vuelto.
+    /// 2. Que haya sonado: pasado el final calculado (`replyAudioEndsAt`) y el reproductor sin
+    ///    nada en cola. Si el reproductor sigue diciendo que suena (aviso perdido), como mucho
+    ///    1,5 s después del final calculado.
+    /// Si no se dijo nada (sin texto ni traducción), se termina enseguida.
+    private func waitForReplyToFinish(releasedAt: ContinuousClock.Instant) async -> String {
         while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(for: .milliseconds(100))
             let now = ContinuousClock.now
             let sinceRelease = releasedAt.duration(to: now)
-            guard replyTranslated else {
-                if sinceRelease > .seconds(5) { return }
+            if sinceRelease > .seconds(20) { return "tiempo máximo" }
+
+            let noMoreText = replyFinalSeen || sinceRelease > .milliseconds(1600)
+            guard noMoreText, replyPendingTranslations == 0 else { continue }
+            guard replyTranslated else { return "no se dijo nada" }
+            guard let endsAt = replyAudioEndsAt else {
+                // Traducida, pero la voz aún no ha empezado a llegar.
+                if sinceRelease > .seconds(6) { return "sin audio" }
                 continue
             }
-            let quietFor = lastReplyAudioAt.map { $0.duration(to: now) } ?? .seconds(10)
+            let pastEnd = endsAt.duration(to: now)
             let stillPlaying = audio?.isPlaybackActive ?? false
-            if quietFor > .milliseconds(400) && !stillPlaying { return }
-            if sinceRelease > .seconds(30) { return }
+            if pastEnd > .milliseconds(300) && !stillPlaying { return "ha sonado" }
+            if pastEnd > .milliseconds(1500) { return "ha sonado (estimado)" }
         }
+        return "cancelada"
     }
 
     /// Vuelta a la normalidad: el micro vuelve a la otra persona y la salida a los auriculares.
@@ -458,6 +487,7 @@ final class SessionViewModel {
         if state == .listening {
             engine?.resumeListening()
         }
+        print("[Traductor] Micro → inglés (modo \(state == .listening ? "escuchando" : "parado"))")
         AudioSessionConfigurator.setForceSpeaker(false)
         replyPhase = .idle
         replyTranscript = ""
@@ -465,9 +495,16 @@ final class SessionViewModel {
 
     private func handleReply(_ event: TranslationEngineEvent) {
         switch event {
-        case .partialTranscript(let text), .finalTranscript(let text):
+        case .partialTranscript(let text):
             if replyPhase != .idle, replyTranscript != text {
                 replyTranscript = text
+            }
+        case .finalTranscript(let text):
+            if replyPhase != .idle, replyTranscript != text {
+                replyTranscript = text
+            }
+            if replyPhase == .translating {
+                replyFinalSeen = true
             }
         case .translatedText(let source, let target):
             appendExchange(ConversationExchange(
@@ -477,17 +514,27 @@ final class SessionViewModel {
                 speaker: .me
             ))
             replyTranslated = true
+            replyPendingTranslations = max(0, replyPendingTranslations - 1)
             replyTranscript = ""
             lastError = nil
         case .synthesizedAudio(let buffer, _):
             audio?.enqueue(buffer)
-            lastReplyAudioAt = .now
+            let now = ContinuousClock.now
+            lastReplyAudioAt = now
+            let seconds = Double(buffer.frameLength) / buffer.format.sampleRate
+            replyAudioEndsAt = max(replyAudioEndsAt ?? now, now) + .seconds(seconds)
         case .uncertainWords(let source, let words):
             markUncertain(words, in: source, speaker: .me)
-        case .stageLatency:
-            // Las latencias del desplegable son de la otra persona (lo que oye el usuario).
-            break
+        case .stageLatency(let stage, _):
+            // Las latencias del desplegable son de la otra persona (lo que oye el usuario); aquí
+            // solo interesa saber que una frase de la respuesta se ha mandado a traducir.
+            if stage == .speechRecognition {
+                replyPendingTranslations += 1
+            }
         case .failure(let error):
+            if case .translationFailed(_) = error {
+                replyPendingTranslations = max(0, replyPendingTranslations - 1)
+            }
             lastError = error.message
         }
     }

@@ -1612,3 +1612,46 @@ para siempre si se había cancelado.
 esperar a que suene en inglés y que la otra persona (o un vídeo) hable en inglés: se tiene que
 detectar enseguida. Probar también una respuesta larga (más de 10 s manteniendo el botón) y un
 silencio largo (un minuto sin hablar) seguido de una frase en inglés.
+
+### 2º intento (22/10/2026): el primero no bastó
+
+El usuario confirma que **sigue sin detectar el inglés** tras responder. Log de esa prueba: la
+respuesta se partió en dos traducciones ("Esto es una" y "Esto es una prueba") y aparecen muchas
+líneas `AVAudioBuffer.mm:291 mBuffers[0].mDataByteSize (0) should be non-zero` (del sistema, al
+sintetizar; no parecen la causa).
+
+**Causa más probable:** tras soltar, el micro queda en `.muted` (para que no se traduzca la propia
+respuesta) hasta que `waitForReplyToFinish` decide que ha terminado de sonar. Esa decisión
+dependía de `AudioEngineManager.isPlaybackActive`, que cuenta con los avisos `.dataPlayedBack`
+del reproductor; si alguno se pierde (p. ej. al cambiar la salida al altavoz forzado), el
+contador no baja y el micro seguía sordo **hasta el máximo de 30 s**. Además, si la respuesta se
+partía en varias frases, podía darse por terminada antes de la segunda.
+
+**Arreglo** (`SessionViewModel`):
+- `replyAudioEndsAt`: final de la respuesta **calculado** con la duración de cada trozo de audio
+  (no depende de los avisos del reproductor). Si el reproductor sigue diciendo que suena, como
+  mucho 1,5 s después del final calculado.
+- `replyPendingTranslations` (frases mandadas a traducir y aún sin volver) y `replyFinalSeen`
+  (llegó el resultado definitivo tras soltar, o 1,6 s): no se termina hasta tener la respuesta
+  entera.
+- Si no se dijo nada, se termina enseguida. Máximo absoluto 20 s.
+- **Consola:** `[Traductor] Respuesta: empieza / botón soltado / termina (motivo)`,
+  `[Traductor] Micro → inglés`, `[Traductor] Reconocimiento (…): se reabre tras la respuesta` y
+  `… había terminado solo, se reabre`.
+
+**Probarlo:** responder y, en cuanto acabe de sonar, hablar en inglés. Si falla, pasar las líneas
+`[Traductor]` de esa prueba (dirán si el micro volvió al inglés y si el reconocimiento se
+reabrió).
+
+### Consumo de energía (informe de Xcode del usuario, 22/10/2026)
+
+Energy Impact medio **"High"** (zona baja de "High"); reparto: CPU 70 %, GPU 17 %, pantalla 13 %;
+CPU instantánea ~12 %, memoria 43 MB, sin red ni disco. Lectura:
+- Es esperable en una app que tiene **micrófono + reconocimiento de voz + traducción + síntesis
+  funcionando continuamente**; buena parte del reconocimiento lo hace el sistema por la app. La
+  traducción en directo de Apple también consume mucho.
+- La GPU (17 %) es sobre todo la animación de los anillos mientras se escucha.
+- Ideas para bajarlo más, **sin hacer** (decidir con el usuario): (1) atenuar o parar los anillos
+  tras unos segundos sin voz; (2) pausar el reconocimiento en silencio (detección de voz) — es lo
+  que más ahorraría pero puede perder el principio de las frases; (3) búferes de micro más
+  grandes (menos llamadas por segundo, algo más de retraso).

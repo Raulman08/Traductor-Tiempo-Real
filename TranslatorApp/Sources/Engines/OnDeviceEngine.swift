@@ -254,6 +254,7 @@ final class OnDeviceEngine: TranslationEngine {
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard let self, !self.isFinishing, self.phraseNumber == endedPhrase else { return }
+            print("[Traductor] Reconocimiento (\(self.direction.rawValue)): había terminado solo, se reabre")
             if self.pendingText.isEmpty {
                 self.restartRecognitionUnlessFinishing()
             } else {
@@ -267,6 +268,7 @@ final class OnDeviceEngine: TranslationEngine {
     /// descarta (era silencio o el eco de la respuesta).
     func resumeListening() {
         guard !isFinishing else { return }
+        print("[Traductor] Reconocimiento (\(direction.rawValue)): se reabre tras la respuesta")
         segmentTask?.cancel()
         segmentTask = nil
         pendingText = ""
