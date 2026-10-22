@@ -202,8 +202,17 @@ final class SessionViewModel {
                 // Mientras se activaba, el usuario pudo pulsar Detener o la sesión pudo
                 // recrearse (`recoverPipeline()`): si este ya no es el audio actual, no se arranca.
                 guard self.audio === audio else { return }
-                // Arranca captura y reproducción a la vez, en el mismo motor.
-                try audio.start()
+                // Arranca captura y reproducción a la vez, en el mismo motor — fuera del hilo
+                // principal: `AVAudioEngine.start()` puede tardar cientos de ms, y en el hilo
+                // principal congelaba la animación del botón Iniciar a medias (bug 22/10/2026).
+                try await Task.detached(priority: .userInitiated) {
+                    try audio.start()
+                }.value
+                // Si mientras arrancaba se pulsó Detener, este audio ya sobra.
+                guard self.audio === audio else {
+                    audio.stop()
+                    return
+                }
             } catch {
                 guard self.audio === audio else { return }
                 state = .error(error.localizedDescription)

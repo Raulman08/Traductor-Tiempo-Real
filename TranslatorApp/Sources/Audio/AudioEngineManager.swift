@@ -25,7 +25,11 @@ import os
 /// No aislado al main actor a propósito: el callback del tap llega en un hilo de audio en tiempo
 /// real del sistema. Quien necesite tocar estado del main actor desde `onBuffer` tiene que saltar
 /// explícitamente y no seguir usando el buffer después — ver docs/ARCHITECTURE.md.
-nonisolated final class AudioEngineManager {
+///
+/// `@unchecked Sendable`: ya está pensado para usarse desde varios hilos (tap de audio, callbacks
+/// del reproductor, main actor), y `start()` se llama fuera del hilo principal porque arrancar
+/// `AVAudioEngine` puede tardar cientos de ms (ver `SessionViewModel.beginPipeline()`).
+nonisolated final class AudioEngineManager: @unchecked Sendable {
     /// Procesado de voz de Apple (cancelación de eco, supresión de ruido). DESACTIVADO: al
     /// activarlo, en el iPhone el micrófono dejaba de captar en cuanto se empezaba a hablar.
     /// Se deja el interruptor para volver a probarlo más adelante. Ver docs/MEJORAS.md §1.

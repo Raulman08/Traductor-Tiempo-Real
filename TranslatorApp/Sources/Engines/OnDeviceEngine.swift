@@ -78,7 +78,9 @@ final class OnDeviceEngine: TranslationEngine {
                 "Permiso de reconocimiento de voz denegado. Actívalo en Ajustes → Privacidad."
             )
         }
-        let recognizer = SFSpeechRecognizer(locale: direction.recognitionLocale)
+        // Fuera del hilo principal: crear el reconocedor carga el modelo de idioma y puede
+        // tardar; en el main actor congelaba la animación del botón Iniciar (bug 22/10/2026).
+        let recognizer = await Self.makeRecognizer(locale: direction.recognitionLocale)
         guard let recognizer, recognizer.isAvailable else {
             let language = direction == .englishToSpanish ? "inglés" : "español"
             throw TranslationEngineError.recognitionFailed(
@@ -87,9 +89,21 @@ final class OnDeviceEngine: TranslationEngine {
         }
         self.recognizer = recognizer
         pendingText = ""
-        warmUpSynthesizer()
+        // También fuera del hilo principal: cargar la voz es lento. `warmUpSynthesizer` es
+        // `nonisolated` y el sintetizador es seguro desde cualquier hilo.
+        Task.detached(priority: .utility) { [weak self] in
+            self?.warmUpSynthesizer()
+        }
         beginRecognition()
         scheduleRenewal()
+    }
+
+    /// `@concurrent`: con la concurrencia "accesible" del proyecto, una función `nonisolated
+    /// async` se ejecutaría en el actor de quien la llama (el main actor); así corre en segundo
+    /// plano. `sending`: el reconocedor se crea aquí y pasa entero al motor.
+    @concurrent
+    nonisolated private static func makeRecognizer(locale: Locale) async -> sending SFSpeechRecognizer? {
+        SFSpeechRecognizer(locale: locale)
     }
 
     /// La primera síntesis de cada sesión es la más lenta: el sistema tiene que cargar la voz

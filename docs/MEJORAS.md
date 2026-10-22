@@ -1416,3 +1416,22 @@ decir, en cada Iniciar. Antes era un `static let` calculado una sola vez.
 del botón Iniciar.
 
 **Probarlo:** `git pull` y Run. Pulsar Iniciar varias veces: tiene que ponerse verde al instante.
+
+### 2º intento (22/10/2026): el primero no bastó
+
+**Seguía pasando.** Captura del usuario: fotograma **congelado a mitad de la animación** (textos
+"Detenido"/"Escuchando…" e "Iniciar"/"Detener" superpuestos, anillos ya puestos, círculo aún
+blanco). O sea: la animación empieza al instante, pero el hilo principal se bloquea justo
+después. Las voces eran una parte; quedaban tres trabajos lentos en el hilo principal:
+
+1. **`AVAudioEngine.start()`** (`AudioEngineManager.start()`) → ahora en `Task.detached` desde
+   `SessionViewModel.beginPipeline()`. `AudioEngineManager` pasa a `@unchecked Sendable` (ya
+   estaba pensado para varios hilos). Si se pulsa Detener mientras arranca, se para y se descarta.
+2. **Crear `SFSpeechRecognizer`** (carga el modelo de idioma) → `OnDeviceEngine.makeRecognizer`,
+   `@concurrent` (con la "concurrencia accesible" del proyecto, una función `nonisolated async`
+   correría en el main actor si no) y `-> sending`.
+3. **Precalentar la voz** (`synthesizer.write`) → `Task.detached`.
+
+Si aun así se congela: con la app en ese momento, pausa (⏸) en Xcode y captura del **Thread 1**
+para ver qué más lo bloquea. Posible error de compilación nuevo: `@concurrent` necesita Swift 6.2
+(Xcode 26), que es lo que hay en el Mac.
