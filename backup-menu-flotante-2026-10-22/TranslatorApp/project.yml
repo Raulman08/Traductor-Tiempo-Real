@@ -1,0 +1,46 @@
+name: TranslatorApp
+
+options:
+  bundleIdPrefix: com.example.traductor
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    TARGETED_DEVICE_FAMILY: "1"
+
+targets:
+  TranslatorApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.traductor
+        PRODUCT_NAME: TranslatorApp
+        # Solo iPhone: tiene que ir AQUÍ, a nivel de target. El preset de XcodeGen para targets
+        # iOS fija `TARGETED_DEVICE_FAMILY: "1,2"` a nivel de target, que pisa el valor de
+        # `settings.base` del proyecto — por eso el .app instalado salía con UIDeviceFamily [1,2].
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        # Info.plist a prueba de fallos (ver docs/DEBUG_LOG.md): Xcode GENERA el Info.plist a
+        # partir de las claves `INFOPLIST_KEY_*` y además lo FUSIONA con `INFOPLIST_FILE`. Así
+        # los permisos y la launch screen llegan al .app por los dos caminos: aunque Xcode
+        # ignorase el archivo (lo que se observó en dispositivo real), las claves críticas
+        # siguen estando. Si se añade un permiso nuevo, hay que ponerlo en los dos sitios.
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Resources/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Traductor
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "La app necesita el micrófono para escuchar a la persona que habla en inglés y traducirla al español."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "La app usa reconocimiento de voz para transcribir el inglés que capta el micrófono antes de traducirlo."
+        # Sin `UILaunchScreen` iOS ejecuta la app en modo de compatibilidad (pantalla de
+        # iPhone antiguo con bandas negras arriba y abajo): esa era la "pantalla cortada".
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait

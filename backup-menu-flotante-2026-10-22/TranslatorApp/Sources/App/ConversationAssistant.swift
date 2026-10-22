@@ -1,0 +1,114 @@
+import Foundation
+import FoundationModels
+
+/// Resumen y preguntas sobre una conversación guardada, con el modelo de Apple Intelligence que
+/// corre en el propio iPhone (framework Foundation Models): gratis, sin red y sin que la
+/// conversación salga del dispositivo. Paso 7 de docs/MEJORAS.md.
+///
+/// Cada petición usa una sesión nueva del modelo en vez de una conversación larga con él: la
+/// ventana de contexto es pequeña (~4.000 tokens) y la transcripción ya ocupa buena parte, así
+/// que acumular preguntas y respuestas la desbordaría enseguida. Coste: cada pregunta se
+/// responde sin recordar las anteriores.
+@available(iOS 26.0, *)
+@MainActor
+enum ConversationAssistant {
+    /// Tope de texto de la conversación que se le pasa al modelo (~1.700 tokens), para dejar
+    /// sitio a las instrucciones, la pregunta y la respuesta. Si la conversación es más larga se
+    /// queda el final, que suele ser donde se cierran acuerdos, fechas y cifras.
+    private static let maxTranscriptCharacters = 7_000
+
+    /// `nil` si se puede usar; si no, el motivo para enseñárselo al usuario.
+    static var unavailableReason: String? {
+        let availability = SystemLanguageModel.default.availability
+        if case .available = availability { return nil }
+        if case .unavailable(let reason) = availability {
+            switch reason {
+            case .deviceNotEligible:
+                return "Este iPhone no es compatible con Apple Intelligence."
+            case .appleIntelligenceNotEnabled:
+                return "Activa Apple Intelligence en Ajustes → Apple Intelligence y Siri."
+            case .modelNotReady:
+                return "El modelo de Apple Intelligence todavía se está descargando. Prueba en unos minutos."
+            @unknown default:
+                break
+            }
+        }
+        return "Apple Intelligence no está disponible ahora mismo."
+    }
+
+    static func summarize(_ conversation: SavedConversation) async throws -> String {
+        try await ask(
+            """
+            Resume la conversación en español. Empieza con una frase sobre el tema general y \
+            después da los puntos clave en una lista con guiones. Incluye fechas, horas, cifras, \
+            precios, nombres y direcciones si aparecen. Sé breve.
+            """,
+            about: conversation
+        )
+    }
+
+    static func ask(_ question: String, about conversation: SavedConversation) async throws -> String {
+        let session = LanguageModelSession(instructions: instructions(for: conversation))
+        return try await session.respond(to: question).content
+    }
+
+    /// Para el repaso (paso 12): vocabulario, expresiones y gramática de una frase en inglés,
+    /// explicados en español para alguien que está aprendiendo. Si es una palabra suelta (o dos
+    /// o tres), significado, ejemplo y cómo se pronuncia.
+    static func explain(english: String, spanish: String) async throws -> String {
+        let session = LanguageModelSession(
+            instructions: "Eres un profesor de inglés para hispanohablantes. Explicas en español, breve y práctico."
+        )
+        if english.split(separator: " ").count <= 3 {
+            return try await session.respond(to: wordPrompt(english: english, spanish: spanish)).content
+        }
+        let prompt = """
+            Frase en inglés: "\(english)"
+            Traducción: "\(spanish)"
+
+            Explica en 2 a 4 puntos cortos, con guiones, el vocabulario, las expresiones o la \
+            gramática útiles de la frase en inglés. Si hay algún phrasal verb o expresión hecha, \
+            explícala. No repitas la traducción completa.
+            """
+        return try await session.respond(to: prompt).content
+    }
+
+    /// Palabras sueltas, sobre todo las que el usuario sabe escribir pero no pronunciar.
+    private static func wordPrompt(english: String, spanish: String) -> String {
+        """
+        Palabra o expresión en inglés: "\(english)"
+        Traducción aproximada: "\(spanish)"
+
+        Responde con estos apartados cortos, con guiones:
+        - Significado: los significados más comunes, en español.
+        - Ejemplo: una frase corta en inglés que la use, con su traducción.
+        - Pronunciación: cómo se pronuncia escrito de forma aproximada con letras del español, \
+        qué sílaba lleva el acento, y el error típico de un hispanohablante al decirla (letras \
+        mudas, vocales, etc.).
+        """
+    }
+
+    private static func instructions(for conversation: SavedConversation) -> String {
+        """
+        Ayudas a una persona hispanohablante a repasar una conversación que tuvo con alguien que \
+        hablaba en inglés. Responde siempre en español, de forma breve y concreta. Usa solo la \
+        información de la conversación; si algo no aparece en ella, dilo claramente en vez de \
+        inventarlo.
+
+        Conversación, frase a frase en el idioma en que se dijo ("Otra persona" habla en inglés; \
+        "Yo" es la persona a la que ayudas y habla en español):
+        \(transcript(for: conversation))
+        """
+    }
+
+    /// Solo el texto original de cada frase: es lo que se dijo de verdad (la traducción automática
+    /// puede tener errores) y ocupa la mitad que original + traducción. Con quién lo dijo, para
+    /// cuando haya frases del propio usuario ("Responder hablando", modo de dos iPhones).
+    private static func transcript(for conversation: SavedConversation) -> String {
+        let full = conversation.exchanges
+            .map { "- \($0.speaker == .me ? "Yo" : "Otra persona"): \($0.original)" }
+            .joined(separator: "\n")
+        guard full.count > maxTranscriptCharacters else { return full }
+        return "(principio omitido por longitud)\n" + full.suffix(maxTranscriptCharacters)
+    }
+}
