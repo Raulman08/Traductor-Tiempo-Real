@@ -67,7 +67,7 @@ final class OnDeviceEngine: TranslationEngine {
 
     init(direction: TranslationDirection = .englishToSpanish) {
         self.direction = direction
-        voice = Self.bestVoice(for: direction)
+        voice = Self.cachedVoice(for: direction)
         (events, continuation) = AsyncStream.makeStream()
     }
 
@@ -332,6 +332,25 @@ final class OnDeviceEngine: TranslationEngine {
     /// usuario ya se haya descargado una "enhanced"/"premium" en Ajustes. Busca entre las voces
     /// instaladas del idioma de destino y se queda con la de mejor calidad disponible. Se calcula
     /// una vez por motor (en `init`), no en cada frase.
+    ///
+    /// Recorrer las voces instaladas es lento (con muchas voces descargadas, lo bastante para
+    /// congelar la pantalla). Por eso se calcula **una vez por idioma** (`static let`, que Swift
+    /// inicializa una sola vez y de forma segura entre hilos) y se precalcula en segundo plano al
+    /// abrir la app (`prewarmVoices()`). Bug real (22/10/2026): calcularlo en cada `init` hacía que
+    /// el botón Iniciar se quedara en blanco un momento antes de ponerse verde.
+    private nonisolated(unsafe) static let spanishVoice = bestVoice(for: .englishToSpanish)
+    private nonisolated(unsafe) static let englishVoice = bestVoice(for: .spanishToEnglish)
+
+    nonisolated static func cachedVoice(for direction: TranslationDirection) -> AVSpeechSynthesisVoice? {
+        direction == .englishToSpanish ? spanishVoice : englishVoice
+    }
+
+    /// Al abrir la app, fuera del hilo principal: así al pulsar Iniciar la voz ya está elegida.
+    nonisolated static func prewarmVoices() {
+        _ = spanishVoice
+        _ = englishVoice
+    }
+
     private nonisolated static func bestVoice(for direction: TranslationDirection) -> AVSpeechSynthesisVoice? {
         AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.hasPrefix(direction.voiceLanguagePrefix) }

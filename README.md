@@ -61,6 +61,14 @@ del certificado en el iPhone, etc.) en [docs/SETUP.md](docs/SETUP.md).
 - [docs/ROADMAP.md](docs/ROADMAP.md) — fases del proyecto y su estado.
 - [docs/SETUP.md](docs/SETUP.md) — preparar el Mac, firmar la app, instalarla en el iPhone.
 
+## Qué la diferencia
+
+Funciona con **cualquier auricular** (Bluetooth de cualquier marca o con cable) **o sin
+auriculares**, por el altavoz — no exige AirPods como la Traducción en directo de Apple. Todo
+corre en el iPhone, sin conexión ni coste. Además: chat con toda la conversación, responder
+hablando, resumen y preguntas con IA, aprender inglés con tus frases. Ver
+[docs/MEJORAS.md](docs/MEJORAS.md).
+
 ## Restricciones del proyecto
 
 Cero dependencias de pago, ninguna API en la nube de pago. Sin clonación de voz todavía.

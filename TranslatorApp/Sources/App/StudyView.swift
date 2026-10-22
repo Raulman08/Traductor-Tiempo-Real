@@ -555,10 +555,9 @@ struct PronounceButton: View {
 final class Pronunciation {
     static let shared = Pronunciation()
     private let synthesizer = AVSpeechSynthesizer()
-    private let voice: AVSpeechSynthesisVoice? = AVSpeechSynthesisVoice.speechVoices()
-        .filter { $0.language == "en-US" }
-        .max { $0.quality.rawValue < $1.quality.rawValue }
-        ?? AVSpeechSynthesisVoice(language: "en-US")
+    /// La misma voz inglesa que "Responder hablando", ya elegida al abrir la app (recorrer las
+    /// voces instaladas es lento).
+    private let voice = OnDeviceEngine.cachedVoice(for: .spanishToEnglish)
 
     /// `slow`: a la mitad de velocidad, para oír bien cada sonido de una palabra difícil.
     func speak(_ text: String, slow: Bool = false) {

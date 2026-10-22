@@ -63,6 +63,11 @@ struct ContentView: View {
         .background(TranslationSessionHost(direction: .englishToSpanish))
         .background(TranslationSessionHost(direction: .spanishToEnglish))
         .task {
+            // Elige las voces (lento) en segundo plano ya al abrir, no al pulsar Iniciar: si no,
+            // el botón se queda en blanco un momento antes de ponerse verde.
+            Task.detached(priority: .utility) {
+                OnDeviceEngine.prewarmVoices()
+            }
             // Pide el permiso de micrófono en cuanto se abre la pantalla, no al pulsar
             // "Iniciar": si el aviso del sistema todavía está pendiente cuando arranca
             // `AVAudioEngine`, la captura empieza "a medias" y la primera sesión no escucha

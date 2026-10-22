@@ -38,6 +38,7 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Menú lateral a pantalla completa en vez del flotante | Interfaz (pedida por el usuario) | **Hecho — el usuario se queda con este (22/10/2026)**. Backup del flotante: carpeta `backup-menu-flotante-2026-10-22/` y rama `backup/menu-flotante-2026-10-22` |
 | — | Editar frases a mano (en vivo y en el historial) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
 | — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
+| — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Arreglo en código — pendiente de probar** (ver al final) |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | **Hecho — funciona (22/10/2026)** |
 
@@ -82,8 +83,21 @@ y base directa del modo de dos.
 6. Después: 12, 10 (solo glosario), 8b.
 
 **Contexto de mercado:** iOS 26 trae "Traducción en directo" con AirPods, que cubre el núcleo de
-esta app (escuchar inglés → oír español). Lo que la hace distinta tiene que venir de los pasos
-7-12, no de la traducción en sí. (Pendiente de confirmar con los AirPods y el iOS del usuario.)
+esta app (escuchar inglés → oír español). Lo que distingue a esta app:
+
+1. **Hardware (apunte del usuario, 22/10/2026):** la de Apple, según lo que ha publicado Apple
+   (no comprobado en este proyecto), **exige AirPods compatibles** (AirPods Pro 2/3 o AirPods 4
+   con cancelación de ruido) y un iPhone con Apple Intelligence. **Esta app funciona con
+   cualquier auricular** (Bluetooth de cualquier marca o con cable) **o sin auriculares**, por
+   el altavoz (con la protección contra eco del paso 1). La traducción en sí funciona en
+   cualquier iPhone con iOS 18; solo las funciones de IA (resumen, preguntas, explicaciones)
+   necesitan Apple Intelligence.
+2. **Funcionalidades:** pasos 7-12 y lo añadido después — resumen y preguntas con IA,
+   "Responder hablando" por el altavoz, chat con toda la conversación, palabras dudosas,
+   aprender inglés con repaso hablado, editar frases, buscar y exportar.
+
+Para la presentación de la app (fase 4, App Store) esto es el argumento principal: "traduce con
+los auriculares que ya tienes".
 
 ---
 
@@ -1376,3 +1390,29 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 4. **Pausa:** iniciar, hablar, pulsar pausa → "En pausa", no escucha (hablar y comprobar que no
    aparece nada). Reanudar → sigue la misma conversación. Detener → se guarda entera.
 5. En pausa, mantener "Responder" → reanuda y responde en la misma conversación.
+
+---
+
+## Bug: el botón Iniciar se queda en blanco antes de ponerse verde (22/10/2026)
+
+**Síntoma:** al pulsar Iniciar, el botón se queda un momento en blanco y de repente se pone
+verde.
+
+**Causa:** el código cambia el estado a "escuchando" al instante, así que el retraso era el hilo
+principal bloqueado justo después del toque, sin poder redibujar. Lo bloqueaba
+`AVSpeechSynthesisVoice.speechVoices()` (recorre todas las voces instaladas para elegir la mejor),
+que desde la preparación para los dos sentidos se llamaba **en cada `OnDeviceEngine.init`**, es
+decir, en cada Iniciar. Antes era un `static let` calculado una sola vez.
+
+**Arreglo:**
+- `OnDeviceEngine.spanishVoice` / `englishVoice`: `static let` (una vez por idioma y por
+  ejecución, seguro entre hilos); `cachedVoice(for:)` para usarlas.
+- `OnDeviceEngine.prewarmVoices()`: `ContentView` lo llama al abrir la app en una tarea en segundo
+  plano, así que al pulsar Iniciar ya están calculadas.
+- `Pronunciation` (repaso) usa la misma voz inglesa ya calculada en vez de recorrer las voces
+  otra vez.
+
+**Regla:** no llamar a `speechVoices()` (ni nada que recorra recursos del sistema) en el camino
+del botón Iniciar.
+
+**Probarlo:** `git pull` y Run. Pulsar Iniciar varias veces: tiene que ponerse verde al instante.
