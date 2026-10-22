@@ -750,10 +750,12 @@ private struct ChatView: View {
                 .padding(.vertical, 16)
             }
             .scrollDismissesKeyboard(.interactively)
-            // Empieza abajo y se queda abajo al crecer (también mientras crece la frase en
-            // vivo), como cualquier app de chat.
+            // Empieza abajo, como cualquier app de chat; luego se mantiene abajo con `scrollTo`.
+            // Sin `.defaultScrollAnchor(.bottom, for: .sizeChanges)`: se probó (mejora de
+            // rendimiento) y, al pausar y reanudar, el contenido encogía (desaparece la frase en
+            // vivo) y la lista perezosa quedaba posicionada en un hueco sin filas dibujadas: el
+            // chat "desaparecía" hasta hablar otra vez (bug 22/10/2026).
             .defaultScrollAnchor(.bottom)
-            .defaultScrollAnchor(.bottom, for: .sizeChanges)
             // Animación solo al llegar una frase nueva o cambiar la respuesta. Antes había una
             // animación por cada palabra reconocida (varias por segundo, acumulándose); mientras
             // se habla basta con seguir abajo sin animar.
@@ -762,6 +764,8 @@ private struct ChatView: View {
             .onChange(of: viewModel.transcript) { scrollToBottom(proxy, animated: false) }
             .onChange(of: viewModel.replyTranscript) { scrollToBottom(proxy, animated: false) }
             .onChange(of: viewModel.isTranslating) { scrollToBottom(proxy, animated: false) }
+            // Al pausar/reanudar cambia lo que hay al final del chat: se recoloca abajo.
+            .onChange(of: viewModel.state) { scrollToBottom(proxy, animated: false) }
         }
     }
 

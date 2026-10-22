@@ -1530,9 +1530,10 @@ mejoras, todas sin cambios visibles:
    redibuja mientras se habla. Además el view model ignora los resultados repetidos (mismo
    texto), que `@Observable` notificaba igualmente.
 3. **Desplazamiento animado por palabra.** Antes, una animación de "bajar al final" por cada
-   palabra (varias por segundo, acumulándose). Ahora `defaultScrollAnchor(.bottom, for:
-   .sizeChanges)` mantiene el chat abajo al crecer, y solo se anima al llegar una frase nueva o
-   cambiar la respuesta; con la frase en vivo, desplazamiento sin animar.
+   palabra (varias por segundo, acumulándose). Ahora solo se anima al llegar una frase nueva o
+   cambiar la respuesta; con la frase en vivo, `scrollTo` sin animar. (Se probó también
+   `defaultScrollAnchor(.bottom, for: .sizeChanges)` y se quitó: hacía desaparecer el chat al
+   pausar y reanudar — ver abajo.)
 4. **PDF generado al abrir cada conversación.** `.task(id: current)` lo creaba al entrar y en
    cada cambio aunque no se compartiera. Ahora se genera al pulsar "Compartir como PDF" y se
    abre la hoja de compartir del sistema (`ActivityShareSheet`).
@@ -1573,3 +1574,13 @@ repo; comprobado que las llaves cuadran en todos los `.swift`.
 
 Si un `git pull` se queja de cambios locales en un archivo que ya se ha arreglado en el repo:
 `git checkout -- <archivo>` (descarta la copia local) y `git pull`.
+
+### Bug: el chat desaparece al pausar y reanudar (22/10/2026)
+
+Tras las mejoras de rendimiento, al pausar y reanudar el chat se quedaba en blanco y reaparecía
+al decir algo. Antes de esas mejoras no pasaba. Causa probable: el anclaje
+`.defaultScrollAnchor(.bottom, for: .sizeChanges)` junto con la lista perezosa (`LazyVStack`):
+al pausar el contenido encoge (desaparece la frase en vivo) y la vista quedaba en una posición
+sin filas dibujadas. Arreglo: quitado ese anclaje (se mantiene `defaultScrollAnchor(.bottom)`
+para empezar abajo) y se recoloca abajo sin animar también al cambiar de estado (pausa/reanudar).
+**Probarlo:** hablar, pausar, reanudar → el chat sigue visible.
