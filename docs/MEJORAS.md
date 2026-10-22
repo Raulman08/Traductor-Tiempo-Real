@@ -40,8 +40,9 @@ hasta que se confirme en el Mac/iPhone.**
 | — | **Modo de dos iPhones** (prototipo) | Funcionalidad | **Hecho — probado con dos iPhones, incluidos los arreglos ("Mantener para hablar", micro que se quedaba mudo, nombre "Con…") (22/10/2026)** |
 | — | Repaso: guardar solo una parte de una frase (palabras o un trozo) | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | — | Bug: con auriculares, la respuesta en inglés sonaba bajito por el auricular de llamadas | Fiabilidad | **Resuelto — confirmado (22/10/2026)** |
-| — | Batería: exploración de cómo bajar la CPU | Rendimiento | **Análisis hecho, sin implementar** (ver al final) |
-| — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Arreglo en código — pendiente de probar** (ver al final) |
+| — | Batería: exploración de cómo bajar la CPU | Rendimiento | **Análisis hecho** (ver al final) |
+| — | **Batería: puerta de voz (VAD)** + anillos solo con voz + voz cercana en dos iPhones | Rendimiento | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
+| — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Resuelto — no ha vuelto a salir (22/10/2026)**; el usuario avisará si vuelve |
 | — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | **Hecho — funciona (22/10/2026)** |
@@ -1909,7 +1910,6 @@ de una frase para el Repaso, y la respuesta en inglés alta por el altavoz con a
 - Paso 5: ritmo adaptativo de la voz en un monólogo largo.
 - Paso 8a: atajo con el botón de Acción, con la app cerrada y con Siri.
 - Paso 11: palabras dudosas en naranja (todavía no ha salido ninguna).
-- Aviso de idiomas al abrir la app (que no vuelva a salir dos veces).
 - Recuperación del audio tras una llamada o al conectar/desconectar auriculares.
 
 **Siguiente propuesto:**
@@ -1923,3 +1923,54 @@ de una frase para el Repaso, y la respuesta en inglés alta por el altavoz con a
 
 **Backups disponibles:** `backup/tarjetas-2026-10-21`, `backup/menu-flotante-2026-10-22`,
 `backup/antes-dos-iphones-2026-10-22` (ramas, con carpeta y README las dos últimas).
+
+---
+
+## Batería: puerta de voz (VAD) — opciones A y B (22/10/2026)
+
+### Qué se ha hecho
+
+- **`VoiceActivityGate`** (nuevo, `Audio/VoiceActivityGate.swift`), entre el micro y el router:
+  - Mide el volumen de cada búfer (RMS con Accelerate, en el hilo de audio, coste mínimo) y
+    **aprende el ruido de fondo** (media lenta cuando no hay voz). Es "voz" lo que supera el
+    ruido en `marginDB` y un mínimo absoluto, durante 2 búferes seguidos (~40 ms).
+  - Tras **1,5 s sin voz** → `onSpeechEnd` → el reconocedor se **suspende**
+    (`suspendListening`, que antes traduce lo dicho a medias). Es lo que más ahorra: el
+    reconocedor ya no trabaja en los silencios.
+  - Al empezar la voz → `onSpeechStart` → el reconocedor se **reanuda** (`resumeListening`) y
+    `markReady()`. Mientras arranca se guarda el audio, y se le pasa primero el **último medio
+    segundo de antes de la voz** (`preRoll`, copias de los búferes): no se pierde el principio.
+  - Sensibilidad `normal` (margen 12 dB, mínimo −55 dBFS) o `nearVoiceOnly` (18 dB, −38 dBFS).
+  - `setBypass` (todo pasa directo) y `requestReset` (volver a "silencio").
+- **Modo normal** (`SessionViewModel`): puerta `normal`. Tras arrancar, el reconocedor se suspende
+  si nadie habla. Mientras se responde, la puerta deja pasar todo (bypass); al terminar la
+  respuesta vuelve a "silencio" y el reconocedor de la otra persona se reanuda **cuando la
+  puerta oye hablar** (sustituye al `resumeListening` inmediato del arreglo anterior).
+- **Anillos del botón solo con voz** (`isVoiceDetected`): ahorra GPU y sirve de indicador "te
+  estoy oyendo".
+- **Dos iPhones, "Siempre escuchando"**: puerta `nearVoiceOnly` → **solo la voz cercana** (el
+  dueño hablándole a su iPhone), no la otra persona a un metro. En "Mantener para hablar", bypass.
+- Consola: `[Traductor] Puerta de voz: voz → reconocedor activo` / `silencio → reconocedor en
+  pausa` (y `Dos iPhones: voz cercana…`).
+
+### Cómo probarlo
+
+**Archivo nuevo: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. Iniciar y quedarse en silencio: los anillos no laten; consola "silencio → reconocedor en
+   pausa" a los ~1,5 s.
+2. Hablar en inglés (o un vídeo): los anillos laten, se traduce **sin perder las primeras
+   palabras**. Apuntar si la primera palabra tarda más en aparecer.
+3. Ruido de fondo (tele, calle): ¿se abre la puerta sola? (si pasa mucho, subir `marginDB`).
+   Hablar bajo o lejos: ¿se queda cerrada? (si pasa, bajarlo).
+4. Responder y luego hablar en inglés: sigue funcionando.
+5. **Batería:** misma prueba que antes (Xcode ⌘7, Energy Impact) con una conversación con
+   pausas normales: debería bajar respecto a "High".
+6. Dos iPhones en "Siempre escuchando": cada iPhone debería traducir solo a su dueño. Si no
+   recoge al dueño cuando habla normal, la sensibilidad cercana es demasiado estricta (bajar
+   `minimumDB` de `nearVoiceOnly`).

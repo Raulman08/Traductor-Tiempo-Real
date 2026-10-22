@@ -43,6 +43,8 @@ final class TwoPhoneSession {
         holdToTalk = enabled
         UserDefaults.standard.set(enabled, forKey: "twoPhone.holdToTalk")
         guard isRunning else { return }
+        gate?.setBypass(enabled)
+        gate?.requestReset()
         setMic(on: !enabled)
     }
     /// El dedo está sobre el botón (modo "Mantener para hablar").
@@ -54,6 +56,10 @@ final class TwoPhoneSession {
     private var eventsTask: Task<Void, Never>?
     /// Silenciar el micro = no pasarle audio al motor (y suspender su reconocimiento).
     private let inputRouter = AudioInputRouter()
+    /// Puerta de voz en "Siempre escuchando", solo con la voz CERCANA (`nearVoiceOnly`): así el
+    /// micro de este iPhone no traduce a la otra persona, que habla a un metro (problema de la
+    /// primera prueba, 22/10/2026). En "Mantener para hablar" deja pasar todo (manda el botón).
+    private var gate: VoiceActivityGate?
     /// Dice en voz alta las frases que llegan del otro iPhone. `nonisolated(unsafe)`: el
     /// callback de `write` llega en un hilo del sintetizador (igual que en `OnDeviceEngine`).
     private nonisolated(unsafe) let synthesizer = AVSpeechSynthesizer()
@@ -148,7 +154,13 @@ final class TwoPhoneSession {
         print("[Traductor] Dos iPhones: micro \(on ? "activado" : "silenciado")")
         if on {
             inputRouter.setMode(.main)
-            engine?.resumeListening()
+            if holdToTalk {
+                engine?.resumeListening()
+            } else {
+                // "Siempre escuchando": el reconocedor se reanuda cuando la puerta oiga voz
+                // cercana (empieza en "silencio").
+                gate?.requestReset()
+            }
         } else {
             inputRouter.setMode(.muted)
             engine?.suspendListening()
@@ -170,8 +182,20 @@ final class TwoPhoneSession {
         self.audio = audio
         inputRouter.setMainEngine(engine)
         inputRouter.setMode(isMicOn ? .main : .muted)
-        audio.onBuffer = { [inputRouter] buffer, _ in
+        let gate = VoiceActivityGate(sensitivity: .nearVoiceOnly)
+        self.gate = gate
+        gate.setBypass(holdToTalk)
+        gate.sink = { [inputRouter] buffer in
             inputRouter.route(buffer)
+        }
+        gate.onSpeechStart = { [weak self] in
+            self?.voiceStarted(on: gate)
+        }
+        gate.onSpeechEnd = { [weak self] in
+            self?.voiceEnded(on: gate)
+        }
+        audio.onBuffer = { buffer, _ in
+            gate.process(buffer)
         }
         // Si iOS para el motor de audio (cambio de ruta, llamada…), se reinicia: antes no se
         // hacía en este modo y el micro se quedaba mudo sin avisar (bug 22/10/2026).
@@ -195,15 +219,31 @@ final class TwoPhoneSession {
                     }
                 }
                 try await engine.start()
-                // Empezó silenciado ("Mantener para hablar"): sin reconocer hasta que se pulse.
-                if !isMicOn {
+                // "Mantener para hablar": sin reconocer hasta que se pulse. "Siempre escuchando":
+                // sin reconocer hasta que la puerta oiga voz cercana.
+                if !isMicOn || (!holdToTalk && !gate.isSpeaking) {
                     engine.suspendListening()
+                } else if !holdToTalk {
+                    gate.markReady()
                 }
             } catch {
                 lastError = error.localizedDescription
                 stopAudio()
             }
         }
+    }
+
+    private func voiceStarted(on gate: VoiceActivityGate) {
+        guard self.gate === gate, !holdToTalk, isMicOn, let engine else { return }
+        print("[Traductor] Dos iPhones: voz cercana → reconocedor activo")
+        engine.resumeListening()
+        gate.markReady()
+    }
+
+    private func voiceEnded(on gate: VoiceActivityGate) {
+        guard self.gate === gate, !holdToTalk, isMicOn else { return }
+        print("[Traductor] Dos iPhones: silencio → reconocedor en pausa")
+        engine?.suspendListening()
     }
 
     private func restartAudio() {
@@ -217,6 +257,7 @@ final class TwoPhoneSession {
         guard isRunning else { return }
         isRunning = false
         isMicOn = false
+        gate = nil
         inputRouter.setMainEngine(nil)
         eventsTask?.cancel()
         eventsTask = nil

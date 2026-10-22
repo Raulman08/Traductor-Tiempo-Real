@@ -471,8 +471,11 @@ struct ContentView: View {
                     .opacity(viewModel.isInSession ? 1 : 0)
                     .disabled(!viewModel.isInSession)
                 ZStack {
-                    if viewModel.state == .listening && !reduceMotion {
+                    // Solo mientras se oye a alguien (puerta de voz): en silencio no se anima, lo
+                    // que ahorra GPU y además indica "te estoy oyendo".
+                    if viewModel.state == .listening && viewModel.isVoiceDetected && !reduceMotion {
                         PulsingRings(color: Palette.accent, diameter: 88, duration: 2, maxScale: 1.9)
+                            .transition(.opacity)
                     }
                     micButton
                 }

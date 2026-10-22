@@ -29,6 +29,9 @@ final class SessionViewModel {
     }
 
     private(set) var replyPhase: ReplyPhase = .idle
+    /// La puerta de voz oye a alguien hablar ahora mismo (los anillos del botón solo laten
+    /// entonces).
+    private(set) var isVoiceDetected = false
     /// Lo que el usuario va diciendo en español mientras mantiene pulsado.
     private(set) var replyTranscript = ""
 
@@ -46,6 +49,9 @@ final class SessionViewModel {
     /// A qué motor va el micrófono (sesión, respuesta o ninguno). Vive toda la vida del view
     /// model: sobrevive a `recoverPipeline()`, que solo cambia el motor de la sesión.
     private let inputRouter = AudioInputRouter()
+    /// Puerta de voz entre el micro y el router (batería: el reconocedor se suspende en los
+    /// silencios). Una por audio: se recrea con él.
+    private var gate: VoiceActivityGate?
     private var replyEngine: (any TranslationEngine)?
     private var replyEventsTask: Task<Void, Never>?
     private var replyFinishTask: Task<Void, Never>?
@@ -166,6 +172,8 @@ final class SessionViewModel {
         AudioSessionConfigurator.deactivate()
         transcript = ""
         isTranslating = false
+        isVoiceDetected = false
+        gate = nil
         state = .paused
     }
 
@@ -209,8 +217,23 @@ final class SessionViewModel {
         // mientras se responde va al de la respuesta. El modo actual se respeta: si esto es una
         // recuperación a mitad de una respuesta, sigue yendo a la respuesta.
         inputRouter.setMainEngine(engine)
-        audio.onBuffer = { [inputRouter] buffer, _ in
+        // Micro → puerta de voz → router. Mientras se responde, la puerta deja pasar todo (el
+        // botón ya decide cuándo se habla).
+        let gate = VoiceActivityGate(sensitivity: .normal)
+        self.gate = gate
+        isVoiceDetected = false
+        gate.setBypass(replyPhase != .idle)
+        gate.sink = { [inputRouter] buffer in
             inputRouter.route(buffer)
+        }
+        gate.onSpeechStart = { [weak self] in
+            self?.voiceStarted(on: gate)
+        }
+        gate.onSpeechEnd = { [weak self] in
+            self?.voiceEnded(on: gate)
+        }
+        audio.onBuffer = { buffer, _ in
+            gate.process(buffer)
         }
         // Si iOS para el motor por un cambio de configuración de audio, se recrea todo igual
         // que tras una interrupción — si no, el micrófono se queda muerto sin avisar.
@@ -251,9 +274,12 @@ final class SessionViewModel {
             do {
                 try await engine.start()
                 // Si la sesión se recreó en mitad de una respuesta, este motor no debe quitarle
-                // el reconocimiento al de la respuesta.
-                if replyPhase != .idle {
+                // el reconocimiento al de la respuesta. Y sin nadie hablando, se suspende hasta
+                // que la puerta de voz oiga a alguien.
+                if replyPhase != .idle || !gate.isSpeaking {
                     engine.suspendListening()
+                } else {
+                    gate.markReady()
                 }
             } catch {
                 state = .error(error.localizedDescription)
@@ -381,6 +407,28 @@ final class SessionViewModel {
         }
     }
 
+    // MARK: - Puerta de voz
+
+    /// Alguien empieza a hablar: el reconocedor vuelve a escuchar y la puerta le pasa lo
+    /// guardado (incluido el medio segundo de antes).
+    private func voiceStarted(on gate: VoiceActivityGate) {
+        guard self.gate === gate, state == .listening, replyPhase == .idle else { return }
+        print("[Traductor] Puerta de voz: voz → reconocedor activo")
+        isVoiceDetected = true
+        guard let engine else { return }
+        engine.resumeListening()
+        gate.markReady()
+    }
+
+    /// Silencio: el reconocedor se suspende (lo dicho a medias se traduce antes).
+    private func voiceEnded(on gate: VoiceActivityGate) {
+        guard self.gate === gate else { return }
+        isVoiceDetected = false
+        guard state == .listening, replyPhase == .idle else { return }
+        print("[Traductor] Puerta de voz: silencio → reconocedor en pausa")
+        engine?.suspendListening()
+    }
+
     // MARK: - Responder hablando
 
     /// Botón "Responder" pulsado. Si la sesión estaba parada, la inicia (para poder hablar
@@ -398,6 +446,8 @@ final class SessionViewModel {
         // Solo puede haber un reconocimiento de voz activo: el de la otra persona se suspende
         // mientras se responde (si no, se cortaban el uno al otro en bucle, bug 22/10/2026).
         engine?.suspendListening()
+        gate?.setBypass(true)
+        isVoiceDetected = false
         let reply = EngineConfiguration.makeEngine(direction: .spanishToEnglish)
         replyEngine = reply
         replyTranscript = ""
@@ -490,11 +540,10 @@ final class SessionViewModel {
         replyEngine = nil
         inputRouter.setReplyEngine(nil)
         inputRouter.setMode(.main)
-        // El motor de la otra persona ha estado sin audio mientras se respondía: su
-        // reconocimiento puede haber caducado. Se reabre ya, en vez de esperar (bug 22/10/2026).
-        if state == .listening {
-            engine?.resumeListening()
-        }
+        // El motor de la otra persona sigue suspendido: la puerta de voz lo reanudará en cuanto
+        // oiga hablar (se pone en "silencio" para empezar limpia tras la respuesta).
+        gate?.setBypass(false)
+        gate?.requestReset()
         print("[Traductor] Micro → inglés (modo \(state == .listening ? "escuchando" : "parado"))")
         AudioSessionConfigurator.setForceSpeaker(false)
         replyPhase = .idle
@@ -589,6 +638,8 @@ final class SessionViewModel {
         eventsTask = nil
         audio?.stop()
         audio = nil
+        gate = nil
+        isVoiceDetected = false
         AudioSessionConfigurator.deactivate()
         state = .idle
         if let engine {
