@@ -995,12 +995,19 @@ private struct TranslationSessionHost: View {
                 // frase real de la conversación.
                 _ = try? await session.translate(direction.translationWarmUpText)
                 for await request in TranslationBridge.bridge(for: direction).requests() {
+                    // Diagnóstico en la consola de Xcode (bug de "Traduciendo…" tras pausar).
+                    print("[Traductor] Traduciendo (\(direction.rawValue)): \(request.text)")
                     do {
                         let response = try await session.translate(request.text)
-                        request.continuation.resume(returning: response.targetText)
+                        request.reply.resume(with: .success(response.targetText))
+                        print("[Traductor] Traducido: \(response.targetText)")
                     } catch {
-                        request.continuation.resume(throwing: error)
+                        request.reply.resume(with: .failure(error))
+                        print("[Traductor] Error de traducción: \(error)")
                     }
+                }
+                // Si se llega aquí, este sentido ya no traduce nada más hasta reabrir la app.
+                print("[Traductor] La sesión de traducción (\(direction.rawValue)) ha terminado")
                 }
             }
     }

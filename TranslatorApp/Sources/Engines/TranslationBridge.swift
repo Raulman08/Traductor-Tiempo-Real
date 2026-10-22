@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Bridges `OnDeviceEngine` (imperative code) with the Translation framework, which only vends a
 /// live `TranslationSession` through the SwiftUI `.translationTask` modifier — see
@@ -15,8 +16,31 @@ import Foundation
 nonisolated final class TranslationBridge: @unchecked Sendable {
     struct Request: Sendable {
         let text: String
-        let continuation: CheckedContinuation<String, Error>
+        let reply: Reply
     }
+
+    /// Respuesta a una petición que solo se puede dar UNA vez: la da la vista oculta al
+    /// traducir, o el temporizador si la traducción no llega a tiempo (lo que llegue primero).
+    nonisolated final class Reply: @unchecked Sendable {
+        private let continuation: OSAllocatedUnfairLock<CheckedContinuation<String, Error>?>
+
+        init(_ continuation: CheckedContinuation<String, Error>) {
+            self.continuation = OSAllocatedUnfairLock(uncheckedState: continuation)
+        }
+
+        func resume(with result: Result<String, Error>) {
+            let pending = continuation.withLockUnchecked { (stored: inout CheckedContinuation<String, Error>?) -> CheckedContinuation<String, Error>? in
+                defer { stored = nil }
+                return stored
+            }
+            pending?.resume(with: result)
+        }
+    }
+
+    /// Una traducción tarda décimas de segundo. Si no llega en este tiempo algo se ha atascado:
+    /// mejor un aviso que dejar la app en "Traduciendo…" para siempre (bug 22/10/2026, tras
+    /// pausar y reanudar).
+    private static let timeout: Duration = .seconds(8)
 
     /// Un puente por sentido, cada uno drenado por su propia vista oculta
     /// (`TranslationSessionHost(direction:)` en `ContentView`): una `TranslationSession` solo
@@ -42,7 +66,12 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     /// `TranslationSession` produces a result (or the session reports an error).
     func translate(_ text: String) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
-            streamContinuation.yield(Request(text: text, continuation: continuation))
+            let reply = Reply(continuation)
+            streamContinuation.yield(Request(text: text, reply: reply))
+            Task {
+                try? await Task.sleep(for: Self.timeout)
+                reply.resume(with: .failure(TranslationBridgeError.timedOut))
+            }
         }
     }
 
@@ -50,5 +79,13 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     /// long as that view stays mounted.
     func requests() -> AsyncStream<Request> {
         stream
+    }
+}
+
+nonisolated enum TranslationBridgeError: LocalizedError {
+    case timedOut
+
+    var errorDescription: String? {
+        "La traducción no ha respondido a tiempo. Si se repite, cierra la app y vuelve a abrirla."
     }
 }

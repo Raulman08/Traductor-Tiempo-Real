@@ -134,6 +134,9 @@ final class OnDeviceEngine: TranslationEngine {
     }
 
     func stop() async {
+        // Un resultado tardío del reconocedor (ya cancelado) no debe volver a abrir el
+        // reconocimiento: el motor quedaba funcionando en paralelo al nuevo tras pausar/reanudar.
+        isFinishing = true
         renewalTask?.cancel()
         renewalTask = nil
         segmentTask?.cancel()

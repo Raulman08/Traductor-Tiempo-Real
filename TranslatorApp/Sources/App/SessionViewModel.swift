@@ -125,23 +125,35 @@ final class SessionViewModel {
     }
 
     /// Deja de escuchar sin terminar la conversación: libera el micrófono y el audio (como al
-    /// detener), pero no guarda ni borra nada. La frase que se estuviera traduciendo en ese
-    /// momento todavía llega al chat: no se cancela la escucha de eventos del motor, que termina
-    /// sola cuando el motor acaba su trabajo.
+    /// detener), pero no guarda ni borra nada.
+    ///
+    /// La frase que se estuviera diciendo **no se pierde** (bug 22/10/2026: se borraba): se
+    /// cierra como al soltar "Responder" (`finishSpeaking()`) y se traduce; llega al chat porque
+    /// la escucha de eventos de ese motor sigue unos segundos más. Su voz no suena (el audio ya
+    /// está parado). Después se para el motor y se deja de escuchar sus eventos, para que no
+    /// quede funcionando en paralelo al de la reanudación.
     private func pauseSession() {
         guard state == .listening else { return }
         if replyPhase != .idle {
             finishReply()
         }
         stopObservingAudioSessionNotifications()
+        if let engine {
+            engine.finishSpeaking()
+            let oldEvents = eventsTask
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                await engine.stop()
+                try? await Task.sleep(for: .seconds(7))
+                oldEvents?.cancel()
+            }
+        }
+        engine = nil
         eventsTask = nil
+        inputRouter.setMainEngine(nil)
         audio?.stop()
         audio = nil
         AudioSessionConfigurator.deactivate()
-        if let engine {
-            Task { await engine.stop() }
-        }
-        engine = nil
         transcript = ""
         isTranslating = false
         state = .paused
@@ -153,6 +165,7 @@ final class SessionViewModel {
         guard state == .paused else { return }
         state = .listening
         lastError = nil
+        isTranslating = false
         inputRouter.setMode(.main)
         beginPipeline()
         observeAudioSessionNotifications()

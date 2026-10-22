@@ -37,8 +37,8 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | — | Menú lateral a pantalla completa en vez del flotante | Interfaz (pedida por el usuario) | **Hecho — el usuario se queda con este (22/10/2026)**. Backup del flotante: carpeta `backup-menu-flotante-2026-10-22/` y rama `backup/menu-flotante-2026-10-22` |
 | — | Editar frases a mano (en vivo y en el historial) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
-| — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
-| — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Arreglo en código — pendiente de probar** (ver al final) |
+| — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Funciona, con 2 bugs → arreglo en código, pendiente de probar** (ver "Bugs de la pausa") |
+| — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | **Hecho — funciona (22/10/2026)** |
 
@@ -1448,3 +1448,39 @@ para ver qué más lo bloquea. Posible error de compilación nuevo: `@concurrent
 - **Aviso "Update to recommended settings":** **no aplicarlo**. Modifica el `.xcodeproj`
   generado y se pierde al regenerar; en su día se sospechó que había causado problemas (ver
   `docs/DEBUG_LOG.md`). Si algún ajuste hace falta, va en `project.yml`.
+
+**Resultado:** compila y el botón Iniciar ya va bien (22/10/2026).
+
+---
+
+## Bugs de la pausa (22/10/2026)
+
+Al probar la pausa el usuario encontró:
+
+1. **Si se pausa antes de que se traduzca lo dicho, la frase se borra.**
+   - Causa: `pauseSession()` paraba el motor en seco (`stop()` cancela el reconocimiento) y el
+     texto a medias se tiraba.
+   - Arreglo: al pausar se llama a **`engine.finishSpeaking()`** (como al soltar "Responder"):
+     la frase se cierra y se traduce, y llega al chat porque la escucha de eventos de ese motor
+     sigue viva 10 s más (luego se cancela). El motor se para a los 3 s. La voz de esa frase no
+     suena (audio ya parado), salvo que se reanude antes, en cuyo caso suena con el audio nuevo.
+2. **Tras reanudar, las frases siguientes se quedan en "Traduciendo…".**
+   - Causa exacta **sin confirmar** (sin logs). Dos defectos encontrados que encajan:
+     - El motor parado podía **reabrir el reconocimiento** si le llegaba un resultado tardío
+       (`commitSegment` → `restartRecognitionUnlessFinishing`), y quedarse funcionando en
+       paralelo al nuevo. Arreglo: `OnDeviceEngine.stop()` marca `isFinishing` antes de nada.
+     - Si una traducción se atasca, el traductor procesa las peticiones **en orden**, así que
+       todas las siguientes esperan para siempre (y la UI se queda en "Traduciendo…").
+       Arreglo: **tiempo máximo de 8 s** por traducción en `TranslationBridge` (`Reply` que
+       solo se responde una vez: o la traducción o el temporizador). Si salta, aviso: "La
+       traducción no ha respondido a tiempo…" en vez de quedarse colgado.
+   - **Diagnóstico añadido** en la consola de Xcode: `[Traductor] Traduciendo (…)`,
+     `[Traductor] Traducido: …`, `[Traductor] Error de traducción: …` y `[Traductor] La sesión de
+     traducción (…) ha terminado` (esta última significaría que el traductor se ha cerrado y ese
+     sentido ya no traduce hasta reabrir la app).
+   - `resumeSession()` también resetea `isTranslating`.
+
+**Probarlo:** `git pull` y Run (no hay archivos nuevos). Hablar y pausar **antes** de que salga
+la traducción → la frase aparece en el chat igualmente. Reanudar y hablar varias frases → se
+traducen. **Si vuelve a quedarse en "Traduciendo…"**, copiar las líneas `[Traductor]` de la
+consola de Xcode: dirán si la petición llega, si responde o si el traductor se ha cerrado.
