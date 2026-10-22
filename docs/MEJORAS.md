@@ -39,6 +39,7 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Rendimiento: animaciones, redibujado del chat, desplazamiento, PDF, guardado en disco | Rendimiento | **Hecho (22/10/2026)** |
 | — | **Modo de dos iPhones** (prototipo) | Funcionalidad | **Probado con dos iPhones: funciona, con 3 problemas → arreglos en código, pendientes de probar** (ver "Primera prueba con dos iPhones") |
 | — | Repaso: guardar solo una parte de una frase (palabras o un trozo) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
+| — | Bug: con auriculares, la respuesta en inglés sonaba bajito por el auricular de llamadas | Fiabilidad | **Arreglo en código — pendiente de probar** (ver al final) |
 | — | Batería: exploración de cómo bajar la CPU | Rendimiento | **Análisis hecho, sin implementar** (ver al final) |
 | — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Arreglo en código — pendiente de probar** (ver al final) |
 | — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
@@ -1866,3 +1867,31 @@ palabras que no se entendieron o un trozo.
 parte… → tocar una palabra → se traduce → Guardar. Otra vez con un trozo (primera y última
 palabra). Repaso → abrir la tarjeta: "En la frase" y la explicación con ese sentido. Repasarla:
 la frase de contexto aparece al acertar.
+
+---
+
+## Bug: con auriculares, la respuesta sonaba bajito por el auricular de llamadas (22/10/2026)
+
+**Síntoma:** con un auricular puesto, al responder (mantener, hablar español, soltar), el
+inglés no salía por el altavoz sino por el iPhone **muy bajo, "como una llamada sin altavoz"**
+(= el auricular de llamadas del iPhone, el que se pone en la oreja).
+
+**Causa:** `setForceSpeaker(true)` aplica `overrideOutputAudioPort(.speaker)`. Ese cambio de
+ruta hace que iOS reconfigure el audio → la sesión se reactiva → `activateNow()` vuelve a elegir
+el micro integrado (`setPreferredInput`), lo que puede mandar la salida al **auricular de
+llamadas** y quitar el override. `applySpeakerOverride` tenía `guard forceSpeaker !=
+isSpeakerOverridden`: como ya constaba como forzado, **no lo volvía a forzar**.
+
+**Arreglo** (`AudioSessionConfigurator.applySpeakerOverride`):
+- Mientras se fuerza el altavoz, el override se **reaplica siempre** que se activa la sesión
+  (después de elegir el micro integrado).
+- **Plan B:** si tras el override la salida sigue sin ser el altavoz (`currentRoute`), se quita
+  el Bluetooth de la categoría (`[.defaultToSpeaker]`) mientras dura la respuesta; al dejar de
+  forzar se restauran las opciones normales (`desiredOptions` mantiene esto coherente al
+  reactivar).
+- Consola: `[Traductor] Altavoz forzado; salida: …` y `Altavoz ya no forzado; salida: …` con el
+  nombre de la salida real.
+
+**Probarlo:** con un auricular puesto, responder: el inglés debe sonar **alto por el altavoz**;
+después, la otra persona se vuelve a oír por el auricular. En la consola, la línea "Altavoz
+forzado; salida:" debería decir "Altavoz" (o "Speaker"); si dice "Receptor"/"Receiver", pasármela.

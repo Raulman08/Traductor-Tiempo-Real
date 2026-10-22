@@ -24,6 +24,15 @@ nonisolated enum AudioSessionConfigurator {
     /// `queue` (serie), de ahí `nonisolated(unsafe)`.
     private nonisolated(unsafe) static var forceSpeaker = false
     private nonisolated(unsafe) static var isSpeakerOverridden = false
+    /// Plan B del altavoz forzado: categoría sin Bluetooth mientras se responde (si el override
+    /// no basta para sacar el audio por el altavoz).
+    private nonisolated(unsafe) static var isBluetoothOffForSpeaker = false
+    private static let speakerOnlyOptions: AVAudioSession.CategoryOptions = [.defaultToSpeaker]
+
+    /// Las opciones que tocan ahora: las normales, o sin Bluetooth durante el plan B.
+    private static var desiredOptions: AVAudioSession.CategoryOptions {
+        isBluetoothOffForSpeaker ? speakerOnlyOptions : categoryOptions
+    }
 
     /// Fuerza (o deja de forzar) el altavoz. Se recuerda: si la sesión se reactiva (llamada,
     /// cambio de ruta), `activateNow()` lo vuelve a aplicar.
@@ -34,15 +43,41 @@ nonisolated enum AudioSessionConfigurator {
         }
     }
 
+    /// Mientras se fuerza el altavoz, se vuelve a aplicar SIEMPRE (no solo la primera vez): al
+    /// reactivar la sesión y volver a elegir el micro integrado, iOS podía mandar la salida al
+    /// auricular de llamadas (sonaba bajito, "como una llamada sin altavoz") y, como ya constaba
+    /// como forzado, no se volvía a forzar (bug 22/10/2026).
     private static func applySpeakerOverride(on session: AVAudioSession) {
-        guard forceSpeaker != isSpeakerOverridden else { return }
-        do {
-            try session.overrideOutputAudioPort(forceSpeaker ? .speaker : .none)
-            isSpeakerOverridden = forceSpeaker
-        } catch {
-            // Sin altavoz forzado la respuesta sonará por los auriculares: peor, pero la sesión
-            // sigue funcionando.
+        if forceSpeaker {
+            try? session.overrideOutputAudioPort(.speaker)
+            isSpeakerOverridden = true
+            // Plan B: si aun así no sale por el altavoz (algunos auriculares Bluetooth retienen
+            // la salida), quitar el Bluetooth de la categoría mientras dure la respuesta.
+            if !isOutputOnSpeaker(session) && !isBluetoothOffForSpeaker {
+                isBluetoothOffForSpeaker = true
+                try? session.setCategory(.playAndRecord, mode: .default, options: speakerOnlyOptions)
+                try? session.overrideOutputAudioPort(.speaker)
+            }
+            print("[Traductor] Altavoz forzado; salida: \(outputDescription(session))")
+        } else {
+            if isBluetoothOffForSpeaker {
+                isBluetoothOffForSpeaker = false
+                try? session.setCategory(.playAndRecord, mode: .default, options: categoryOptions)
+            }
+            if isSpeakerOverridden {
+                try? session.overrideOutputAudioPort(.none)
+                isSpeakerOverridden = false
+                print("[Traductor] Altavoz ya no forzado; salida: \(outputDescription(session))")
+            }
         }
+    }
+
+    private static func isOutputOnSpeaker(_ session: AVAudioSession) -> Bool {
+        session.currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
+    }
+
+    private static func outputDescription(_ session: AVAudioSession) -> String {
+        session.currentRoute.outputs.map(\.portName).joined(separator: ", ")
     }
 
     static func activate() async throws {
@@ -74,8 +109,8 @@ nonisolated enum AudioSessionConfigurator {
         let session = AVAudioSession.sharedInstance()
         // Solo si cambia: volver a fijar la misma categoría puede deshacer el altavoz forzado
         // (y provocar un cambio de ruta que recrea la sesión en bucle).
-        if session.category != .playAndRecord || session.mode != .default || session.categoryOptions != categoryOptions {
-            try session.setCategory(.playAndRecord, mode: .default, options: categoryOptions)
+        if session.category != .playAndRecord || session.mode != .default || session.categoryOptions != desiredOptions {
+            try session.setCategory(.playAndRecord, mode: .default, options: desiredOptions)
             isSpeakerOverridden = false
         }
         try session.setActive(true)
