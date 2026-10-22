@@ -1435,3 +1435,16 @@ después. Las voces eran una parte; quedaban tres trabajos lentos en el hilo pri
 Si aun así se congela: con la app en ese momento, pausa (⏸) en Xcode y captura del **Thread 1**
 para ver qué más lo bloquea. Posible error de compilación nuevo: `@concurrent` necesita Swift 6.2
 (Xcode 26), que es lo que hay en el Mac.
+
+### Compilación del 2º intento (22/10/2026)
+
+- **Errores "Cannot find 'EditExchangeView' / 'EditedBadge' in scope":** el `.xcodeproj` era
+  anterior al archivo nuevo `EditExchangeView.swift` (edición de frases). No es un fallo de
+  código: **regenerar el proyecto** (`rm -rf TranslatorApp.xcodeproj && xcodegen generate`).
+- **Avisos "'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type":** con el
+  SDK de iOS 26, `AVSpeechSynthesisVoice`, `AsyncStream.Continuation` y `AudioEngineManager` (ya
+  `@unchecked Sendable`) son `Sendable`. Cambiados a `nonisolated` sin `unsafe` (o quitado) en
+  `OnDeviceEngine` (continuación y voces) y `AudioEngineManager` (`manager`). Solo eran avisos.
+- **Aviso "Update to recommended settings":** **no aplicarlo**. Modifica el `.xcodeproj`
+  generado y se pierde al regenerar; en su día se sospechó que había causado problemas (ver
+  `docs/DEBUG_LOG.md`). Si algún ajuste hace falta, va en `project.yml`.

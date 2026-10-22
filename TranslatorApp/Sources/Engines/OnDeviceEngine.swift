@@ -7,10 +7,10 @@ import Speech
 @MainActor
 final class OnDeviceEngine: TranslationEngine {
     let events: AsyncStream<TranslationEngineEvent>
-    /// `nonisolated(unsafe)`: `AsyncStream.Continuation.yield(_:)` está documentado como seguro
+    /// `nonisolated`: `AsyncStream.Continuation.yield(_:)` está documentado como seguro
     /// desde cualquier hilo — lo usan tanto `synthesize(_:)` (nonisolated, hilo de
     /// AVSpeechSynthesizer) como el resto de métodos (main actor).
-    private nonisolated(unsafe) let continuation: AsyncStream<TranslationEngineEvent>.Continuation
+    private nonisolated let continuation: AsyncStream<TranslationEngineEvent>.Continuation
 
     // Recreado en cada `start()` en vez de reusarse entre sesiones: `SFSpeechRecognizer` es
     // conocido por volverse poco fiable (deja de invocar al resultHandler) si se reutiliza la
@@ -61,9 +61,9 @@ final class OnDeviceEngine: TranslationEngine {
 
     /// Qué idioma se reconoce y a cuál se traduce. Todo lo que depende del idioma sale de aquí.
     nonisolated let direction: TranslationDirection
-    /// Mejor voz instalada del idioma de destino. `nonisolated(unsafe)` por lo mismo que
+    /// Mejor voz instalada del idioma de destino. `nonisolated` por lo mismo que
     /// `synthesizer`: la usa `synthesize(_:phraseEndedAt:)`, que no está en el main actor.
-    private nonisolated(unsafe) let voice: AVSpeechSynthesisVoice?
+    private nonisolated let voice: AVSpeechSynthesisVoice?
 
     init(direction: TranslationDirection = .englishToSpanish) {
         self.direction = direction
@@ -352,8 +352,10 @@ final class OnDeviceEngine: TranslationEngine {
     /// inicializa una sola vez y de forma segura entre hilos) y se precalcula en segundo plano al
     /// abrir la app (`prewarmVoices()`). Bug real (22/10/2026): calcularlo en cada `init` hacía que
     /// el botón Iniciar se quedara en blanco un momento antes de ponerse verde.
-    private nonisolated(unsafe) static let spanishVoice = bestVoice(for: .englishToSpanish)
-    private nonisolated(unsafe) static let englishVoice = bestVoice(for: .spanishToEnglish)
+    // `nonisolated` sin `unsafe`: en el SDK de iOS 26 `AVSpeechSynthesisVoice` ya es `Sendable`
+    // (Xcode avisaba de que el `unsafe` sobraba).
+    private nonisolated static let spanishVoice = bestVoice(for: .englishToSpanish)
+    private nonisolated static let englishVoice = bestVoice(for: .spanishToEnglish)
 
     nonisolated static func cachedVoice(for direction: TranslationDirection) -> AVSpeechSynthesisVoice? {
         direction == .englishToSpanish ? spanishVoice : englishVoice

@@ -168,7 +168,8 @@ nonisolated final class AudioEngineManager: @unchecked Sendable {
         // los dos hilos se bloquean entre sí y la app se queda congelada al pulsar Detener (bug
         // real, 21/10/2026). Por eso aquí solo se actualiza el contador, y el cambio de
         // velocidad se manda al hilo principal.
-        nonisolated(unsafe) let manager = self
+        // `AudioEngineManager` es `Sendable` (`@unchecked`): se puede capturar tal cual.
+        let manager = self
         // `.dataPlayedBack` avisa cuando el buffer ya ha sonado entero (con la latencia de salida
         // incluida); restando lo que dura el buffer se obtiene cuándo empezó a sonar. Medirlo al
         // programarlo no serviría: puede quedar en cola detrás de frases anteriores.
