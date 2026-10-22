@@ -1563,3 +1563,13 @@ frase es necesario.
    comprobarlo).
 6. Opcional: en Xcode, Debug Navigator (⌘7) → **Energy Impact** durante una conversación:
    debería bajar respecto a antes.
+
+### Error de compilación: "Extraneous '}' at top level" (22/10/2026)
+
+Al añadir los mensajes `[Traductor]` en `TranslationSessionHost` (arreglo de la pausa, commit
+`a3e39e1`) quedó una `}` de más al final de `ContentView.swift`. El usuario la quitó en local,
+lo que luego bloqueó el `git pull` ("Los cambios locales… serán sobrescritos"). Corregido en el
+repo; comprobado que las llaves cuadran en todos los `.swift`.
+
+Si un `git pull` se queja de cambios locales en un archivo que ya se ha arreglado en el repo:
+`git checkout -- <archivo>` (descarta la copia local) y `git pull`.

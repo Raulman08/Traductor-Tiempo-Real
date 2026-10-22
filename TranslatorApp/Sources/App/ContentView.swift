@@ -1052,7 +1052,6 @@ private struct TranslationSessionHost: View {
                 }
                 // Si se llega aquí, este sentido ya no traduce nada más hasta reabrir la app.
                 print("[Traductor] La sesión de traducción (\(direction.rawValue)) ha terminado")
-                }
             }
     }
 }
