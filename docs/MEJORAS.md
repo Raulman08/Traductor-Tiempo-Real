@@ -1684,3 +1684,6 @@ cortaba al inglés y este se quedaba muerto.
 hablar en inglés → se reconoce. En la consola deberían salir, en orden: `Respuesta: empieza`,
 `Reconocimiento (englishToSpanish): se suspende`, `botón soltado`, `termina (…)`,
 `se reabre tras la respuesta`, `Micro → inglés` — y **ningún** "había terminado solo" en bucle.
+
+**Resultado del 3er intento: funciona (22/10/2026).** Responder y volver a detectar el inglés
+va bien.

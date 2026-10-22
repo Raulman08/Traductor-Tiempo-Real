@@ -1,0 +1,599 @@
+import AVFoundation
+import Foundation
+import Observation
+
+/// Orchestrates one translation session: owns the active `TranslationEngine`, the audio engine
+/// (capture + playback, `AudioEngineManager`), and the latency breakdown shown in `ContentView`.
+@MainActor
+@Observable
+final class SessionViewModel {
+    private(set) var state: SessionState = .idle
+    private(set) var transcript: String = ""
+    private(set) var translation: String = ""
+    private(set) var lastError: String?
+    private(set) var isTranslating = false
+    /// Todas las frases de la sesión actual, en orden — sin límite: es lo que muestra el chat de
+    /// `ContentView` y lo que se guarda entero en `ConversationStore` al parar. La última entrada
+    /// coincide con `translation`.
+    private(set) var exchanges: [ConversationExchange] = []
+    let latency = LatencyRecorder()
+
+    /// "Responder hablando": el usuario mantiene pulsado un botón, habla en español, y al
+    /// soltar suena en inglés por el altavoz para la otra persona. Ver docs/MEJORAS.md.
+    enum ReplyPhase {
+        case idle
+        /// Botón pulsado: lo que entra por el micro va al motor español → inglés.
+        case speaking
+        /// Botón soltado: traduciendo y sonando la respuesta (el micro no escucha a nadie).
+        case translating
+    }
+
+    private(set) var replyPhase: ReplyPhase = .idle
+    /// Lo que el usuario va diciendo en español mientras mantiene pulsado.
+    private(set) var replyTranscript = ""
+
+    // Motor y audio (captura + reproducción) se crean de cero en cada `startSession()` (no se reutilizan
+    // entre sesiones): tanto `SFSpeechRecognizer` como `AVAudioEngine` se han mostrado poco
+    // fiables si se reutiliza la misma instancia a través de varios ciclos parar/iniciar — a
+    // veces la sesión se queda en "Escuchando" sin que el micrófono ni el reconocimiento lleguen
+    // a reactivarse de verdad. Recrearlos todos de cero es la misma solución que ya funcionó
+    // para `SFSpeechRecognizer`, aplicada de forma consistente al resto de la pila.
+    private let makeEngine: @MainActor () -> any TranslationEngine
+    private let conversationStore: ConversationStore
+    private var engine: (any TranslationEngine)?
+    private var audio: AudioEngineManager?
+    private var eventsTask: Task<Void, Never>?
+    /// A qué motor va el micrófono (sesión, respuesta o ninguno). Vive toda la vida del view
+    /// model: sobrevive a `recoverPipeline()`, que solo cambia el motor de la sesión.
+    private let inputRouter = AudioInputRouter()
+    private var replyEngine: (any TranslationEngine)?
+    private var replyEventsTask: Task<Void, Never>?
+    private var replyFinishTask: Task<Void, Never>?
+    private var replyTranslated = false
+    private var lastReplyAudioAt: ContinuousClock.Instant?
+    /// Frases de la respuesta mandadas a traducir que aún no han vuelto (una respuesta larga se
+    /// puede partir en varias por las pausas al hablar).
+    private var replyPendingTranslations = 0
+    /// Ha llegado el resultado definitivo del reconocedor tras soltar el botón: ya no va a salir
+    /// más texto de esta respuesta.
+    private var replyFinalSeen = false
+    /// Cuándo debería acabar de sonar la respuesta, calculado con la duración de cada trozo de
+    /// audio. No depende de los avisos del reproductor, que se pueden perder al cambiar la salida
+    /// al altavoz y dejaban el micro sordo hasta 30 s (bug 22/10/2026).
+    private var replyAudioEndsAt: ContinuousClock.Instant?
+    /// Palabras dudosas que llegaron antes que la traducción de su frase (por texto original).
+    private var pendingUncertainWords: [String: [String]] = [:]
+    private var interruptionObserver: NSObjectProtocol?
+    private var routeChangeObserver: NSObjectProtocol?
+
+    init(
+        conversationStore: ConversationStore,
+        makeEngine: @escaping @MainActor () -> any TranslationEngine = EngineConfiguration.makeCurrentEngine
+    ) {
+        self.conversationStore = conversationStore
+        self.makeEngine = makeEngine
+    }
+
+    /// Llamado desde `ContentView` en cuanto se abre la pantalla, si el usuario deniega el
+    /// permiso de micrófono. Avisa de inmediato en vez de dejar que falle más adelante de forma
+    /// menos clara al pulsar "Iniciar".
+    func reportMicrophonePermissionDenied() {
+        guard case .idle = state else { return }
+        state = .error("Permiso de micrófono denegado. Actívalo en Ajustes → Privacidad → Micrófono.")
+    }
+
+    /// Si hay algo de la última conversación todavía en pantalla — decide si se muestra el botón
+    /// de limpiar.
+    var hasConversationOnScreen: Bool {
+        !transcript.isEmpty || !translation.isEmpty || !exchanges.isEmpty
+    }
+
+    /// Hay una conversación en marcha, escuchando o en pausa: el botón principal es "Detener".
+    var isInSession: Bool {
+        state == .listening || state == .paused
+    }
+
+    /// Solo con la conversación terminada: en pausa todavía no se ha guardado.
+    var canClearConversation: Bool {
+        !isInSession && hasConversationOnScreen
+    }
+
+    /// Quita de la pantalla la última conversación al terminar. No borra nada guardado: la
+    /// conversación ya se guardó entera en `ConversationStore` al pulsar "Detener". Solo con la
+    /// sesión terminada, para no vaciar `exchanges` a mitad de una conversación que aún se va a
+    /// guardar (también en pausa).
+    func clearConversation() {
+        guard !isInSession else { return }
+        transcript = ""
+        translation = ""
+        exchanges = []
+        lastError = nil
+        isTranslating = false
+        latency.reset()
+    }
+
+    /// Botón principal (y el atajo de Siri/botón de Acción): iniciar, o terminar la conversación
+    /// (también desde la pausa).
+    func toggle() {
+        switch state {
+        case .idle, .error:
+            startSession()
+        case .listening, .paused:
+            stopSession()
+        }
+    }
+
+    // MARK: - Pausa
+
+    /// Botón de pausa: escuchando → en pausa, en pausa → escuchando.
+    func togglePause() {
+        switch state {
+        case .listening: pauseSession()
+        case .paused: resumeSession()
+        case .idle, .error: break
+        }
+    }
+
+    /// Deja de escuchar sin terminar la conversación: libera el micrófono y el audio (como al
+    /// detener), pero no guarda ni borra nada.
+    ///
+    /// La frase que se estuviera diciendo **no se pierde** (bug 22/10/2026: se borraba): se
+    /// cierra como al soltar "Responder" (`finishSpeaking()`) y se traduce; llega al chat porque
+    /// la escucha de eventos de ese motor sigue unos segundos más. Su voz no suena (el audio ya
+    /// está parado). Después se para el motor y se deja de escuchar sus eventos, para que no
+    /// quede funcionando en paralelo al de la reanudación.
+    private func pauseSession() {
+        guard state == .listening else { return }
+        if replyPhase != .idle {
+            finishReply()
+        }
+        stopObservingAudioSessionNotifications()
+        if let engine {
+            engine.finishSpeaking()
+            let oldEvents = eventsTask
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                await engine.stop()
+                try? await Task.sleep(for: .seconds(7))
+                oldEvents?.cancel()
+            }
+        }
+        engine = nil
+        eventsTask = nil
+        inputRouter.setMainEngine(nil)
+        audio?.stop()
+        audio = nil
+        AudioSessionConfigurator.deactivate()
+        transcript = ""
+        isTranslating = false
+        state = .paused
+    }
+
+    /// Sigue la misma conversación: motor y audio nuevos (como siempre tras parar), mismas
+    /// frases en pantalla.
+    private func resumeSession() {
+        guard state == .paused else { return }
+        state = .listening
+        lastError = nil
+        isTranslating = false
+        inputRouter.setMode(.main)
+        beginPipeline()
+        observeAudioSessionNotifications()
+    }
+
+    private func startSession() {
+        state = .listening
+        transcript = ""
+        translation = ""
+        lastError = nil
+        isTranslating = false
+        exchanges = []
+        pendingUncertainWords = [:]
+        latency.reset()
+        inputRouter.setMode(.main)
+        beginPipeline()
+        observeAudioSessionNotifications()
+    }
+
+    /// Crea motor y audio (captura + reproducción) desde cero y los arranca. Lo usa tanto
+    /// `startSession()` (sesión nueva, con el estado reseteado) como `recoverPipeline()` (misma
+    /// sesión, tras una interrupción de audio o un cambio de ruta) — la diferencia la pone el
+    /// caller, no este método.
+    private func beginPipeline() {
+        let engine = makeEngine()
+        self.engine = engine
+        let audio = AudioEngineManager()
+        self.audio = audio
+        // El micro pasa por el router (se captura él, no `self`, para no cruzar el aislamiento
+        // de actor desde el hilo de audio en tiempo real): normalmente va a este motor, pero
+        // mientras se responde va al de la respuesta. El modo actual se respeta: si esto es una
+        // recuperación a mitad de una respuesta, sigue yendo a la respuesta.
+        inputRouter.setMainEngine(engine)
+        audio.onBuffer = { [inputRouter] buffer, _ in
+            inputRouter.route(buffer)
+        }
+        // Si iOS para el motor por un cambio de configuración de audio, se recrea todo igual
+        // que tras una interrupción — si no, el micrófono se queda muerto sin avisar.
+        audio.onConfigurationChange = { [weak self] in
+            self?.recoverPipeline()
+        }
+        Task {
+            do {
+                // Fuera del hilo principal (ver `AudioSessionConfigurator`): el botón responde
+                // al instante en vez de esperar a que el sistema active el audio.
+                try await AudioSessionConfigurator.activate()
+                // Mientras se activaba, el usuario pudo pulsar Detener o la sesión pudo
+                // recrearse (`recoverPipeline()`): si este ya no es el audio actual, no se arranca.
+                guard self.audio === audio else { return }
+                // Arranca captura y reproducción a la vez, en el mismo motor — fuera del hilo
+                // principal: `AVAudioEngine.start()` puede tardar cientos de ms, y en el hilo
+                // principal congelaba la animación del botón Iniciar a medias (bug 22/10/2026).
+                try await Task.detached(priority: .userInitiated) {
+                    try audio.start()
+                }.value
+                // Si mientras arrancaba se pulsó Detener, este audio ya sobra.
+                guard self.audio === audio else {
+                    audio.stop()
+                    return
+                }
+            } catch {
+                guard self.audio === audio else { return }
+                state = .error(error.localizedDescription)
+                self.engine = nil
+                self.audio = nil
+                return
+            }
+            eventsTask = Task {
+                for await event in engine.events {
+                    handle(event)
+                }
+            }
+            do {
+                try await engine.start()
+                // Si la sesión se recreó en mitad de una respuesta, este motor no debe quitarle
+                // el reconocimiento al de la respuesta.
+                if replyPhase != .idle {
+                    engine.suspendListening()
+                }
+            } catch {
+                state = .error(error.localizedDescription)
+            }
+        }
+    }
+
+    /// Llamado cuando una llamada/Siri interrumpe el audio y el sistema avisa de que se puede
+    /// reanudar, o cuando cambia la ruta a mitad de sesión (auriculares Bluetooth
+    /// conectados/desconectados) — los dos casos típicos de una sesión larga en segundo plano
+    /// (pantalla bloqueada o app no visible, pero no cerrada). Recrea motor/captura/reproducción
+    /// igual que `beginPipeline()` — la misma solución que ya usa el resto del proyecto para
+    /// `AVAudioEngine`/`SFSpeechRecognizer` poco fiables tras un cambio de estado, ver
+    /// PROJECT_STATUS.md — pero sin tocar `state` ni el transcript/historial: para el usuario la
+    /// conversación sigue siendo la misma, solo se reconecta el audio por debajo.
+    private func recoverPipeline() {
+        guard case .listening = state else { return }
+        eventsTask?.cancel()
+        eventsTask = nil
+        audio?.stop()
+        audio = nil
+        if let oldEngine = engine {
+            Task { await oldEngine.stop() }
+        }
+        engine = nil
+        beginPipeline()
+    }
+
+    /// Sin esto, una sesión en segundo plano se queda "escuchando" en la UI sin que el micrófono
+    /// ni la síntesis vuelvan a funcionar de verdad en cuanto entra una llamada o se desconectan
+    /// los auriculares — ver docs/ARCHITECTURE.md §Background audio.
+    private func observeAudioSessionNotifications() {
+        let center = NotificationCenter.default
+        interruptionObserver = center.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            guard let info = notification.userInfo,
+                  let typeValue = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: typeValue) == .ended else { return }
+            // La clave de opciones solo viene en notificaciones de tipo `.ended`; que falte (el
+            // `?? 0`) se trata como "no reanudar", el mismo criterio que recomienda Apple.
+            let optionsValue = info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            guard AVAudioSession.InterruptionOptions(rawValue: optionsValue).contains(.shouldResume) else { return }
+            Task { @MainActor in
+                self?.recoverPipeline()
+            }
+        }
+        routeChangeObserver = center.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            guard let info = notification.userInfo,
+                  let reasonValue = info[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue) else { return }
+            guard reason == .oldDeviceUnavailable || reason == .newDeviceAvailable else { return }
+            Task { @MainActor in
+                self?.recoverPipeline()
+            }
+        }
+    }
+
+    private func stopObservingAudioSessionNotifications() {
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+        }
+        if let routeChangeObserver {
+            NotificationCenter.default.removeObserver(routeChangeObserver)
+        }
+        interruptionObserver = nil
+        routeChangeObserver = nil
+    }
+
+    private func handle(_ event: TranslationEngineEvent) {
+        switch event {
+        case .partialTranscript(let text), .finalTranscript(let text):
+            // El reconocedor repite a menudo el mismo texto; `@Observable` avisaría igualmente y
+            // se redibujaría el chat para nada.
+            if transcript != text {
+                transcript = text
+            }
+        case .translatedText(let source, let target):
+            translation = target
+            // De momento la sesión solo escucha a la otra persona en inglés (motor
+            // `makeCurrentEngine()`); con "Responder hablando" habrá frases en el otro sentido.
+            appendExchange(ConversationExchange(
+                original: source,
+                translation: target,
+                direction: .englishToSpanish,
+                speaker: .other
+            ))
+            lastError = nil
+            isTranslating = false
+        case .uncertainWords(let source, let words):
+            markUncertain(words, in: source, speaker: .other)
+        case .synthesizedAudio(let buffer, let phraseEndedAt):
+            guard let audio else { return }
+            guard let phraseEndedAt else {
+                audio.enqueue(buffer)
+                return
+            }
+            // Primer buffer de una frase: se mide cuándo empieza a sonar de verdad.
+            let readyAt = ContinuousClock.now
+            audio.enqueue(buffer) { [weak self] startedAt in
+                Task { @MainActor in
+                    // Al parar, el reproductor también dispara los callbacks de lo que quedaba en
+                    // cola: eso no ha sonado, no es un retraso real.
+                    guard let self, self.state == .listening else { return }
+                    self.latency.record(.audioOutput, duration: readyAt.duration(to: startedAt))
+                    self.latency.recordPerceivedDelay(phraseEndedAt.duration(to: startedAt))
+                }
+            }
+        case .stageLatency(let stage, let duration):
+            latency.record(stage, duration: duration)
+            // El reconocimiento termina justo antes de lanzar la traducción — es la señal más
+            // cercana que hay a "empieza a traducir" sin añadir un evento nuevo solo para esto.
+            if stage == .speechRecognition {
+                isTranslating = true
+            }
+        case .failure(let error):
+            lastError = error.message
+            isTranslating = false
+        }
+    }
+
+    // MARK: - Responder hablando
+
+    /// Botón "Responder" pulsado. Si la sesión estaba parada, la inicia (para poder hablar
+    /// primero). Mientras dure: el micro va al motor español → inglés, y la salida al altavoz
+    /// del iPhone aunque haya auriculares (la otra persona tiene que oír la respuesta).
+    func beginReply() {
+        guard replyPhase == .idle else { return }
+        // En pausa se reanuda la misma conversación; parada, se empieza una nueva.
+        if state == .paused {
+            resumeSession()
+        } else if state != .listening {
+            startSession()
+        }
+        guard state == .listening else { return }
+        // Solo puede haber un reconocimiento de voz activo: el de la otra persona se suspende
+        // mientras se responde (si no, se cortaban el uno al otro en bucle, bug 22/10/2026).
+        engine?.suspendListening()
+        let reply = EngineConfiguration.makeEngine(direction: .spanishToEnglish)
+        replyEngine = reply
+        replyTranscript = ""
+        replyTranslated = false
+        lastReplyAudioAt = nil
+        replyPendingTranslations = 0
+        replyFinalSeen = false
+        replyAudioEndsAt = nil
+        replyPhase = .speaking
+        print("[Traductor] Respuesta: empieza (micro → español)")
+        inputRouter.setReplyEngine(reply)
+        inputRouter.setMode(.reply)
+        AudioSessionConfigurator.setForceSpeaker(true)
+        replyEventsTask = Task {
+            for await event in reply.events {
+                handleReply(event)
+            }
+        }
+        Task {
+            do {
+                try await reply.start()
+            } catch {
+                lastError = error.localizedDescription
+                if replyEngine === reply {
+                    finishReply()
+                }
+            }
+        }
+    }
+
+    /// Botón soltado: se cierra la frase ya (sin esperar pausa), el micro deja de escuchar a
+    /// nadie para no volver a traducir la respuesta que va a sonar por el altavoz, y cuando ha
+    /// terminado de sonar se vuelve a escuchar a la otra persona.
+    func endReply() {
+        guard replyPhase == .speaking, let reply = replyEngine else { return }
+        replyPhase = .translating
+        replyFinalSeen = false
+        inputRouter.setMode(.muted)
+        print("[Traductor] Respuesta: botón soltado (micro en silencio hasta que suene)")
+        reply.finishSpeaking()
+        let releasedAt = ContinuousClock.now
+        replyFinishTask = Task { [weak self] in
+            guard let reason = await self?.waitForReplyToFinish(releasedAt: releasedAt) else { return }
+            guard !Task.isCancelled else { return }
+            print("[Traductor] Respuesta: termina (\(reason)) → micro vuelve al inglés")
+            self?.finishReply()
+        }
+    }
+
+    /// Espera a que la respuesta haya terminado de sonar, y devuelve por qué (para la consola).
+    ///
+    /// 1. Que no salga más texto: llegó el resultado definitivo tras soltar (o pasaron 1,6 s, el
+    ///    respaldo de `finishSpeaking()`), y todas las frases mandadas a traducir han vuelto.
+    /// 2. Que haya sonado: pasado el final calculado (`replyAudioEndsAt`) y el reproductor sin
+    ///    nada en cola. Si el reproductor sigue diciendo que suena (aviso perdido), como mucho
+    ///    1,5 s después del final calculado.
+    /// Si no se dijo nada (sin texto ni traducción), se termina enseguida.
+    private func waitForReplyToFinish(releasedAt: ContinuousClock.Instant) async -> String {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(100))
+            let now = ContinuousClock.now
+            let sinceRelease = releasedAt.duration(to: now)
+            if sinceRelease > .seconds(20) { return "tiempo máximo" }
+
+            let noMoreText = replyFinalSeen || sinceRelease > .milliseconds(1600)
+            guard noMoreText, replyPendingTranslations == 0 else { continue }
+            guard replyTranslated else { return "no se dijo nada" }
+            guard let endsAt = replyAudioEndsAt else {
+                // Traducida, pero la voz aún no ha empezado a llegar.
+                if sinceRelease > .seconds(6) { return "sin audio" }
+                continue
+            }
+            let pastEnd = endsAt.duration(to: now)
+            let stillPlaying = audio?.isPlaybackActive ?? false
+            if pastEnd > .milliseconds(300) && !stillPlaying { return "ha sonado" }
+            if pastEnd > .milliseconds(1500) { return "ha sonado (estimado)" }
+        }
+        return "cancelada"
+    }
+
+    /// Vuelta a la normalidad: el micro vuelve a la otra persona y la salida a los auriculares.
+    private func finishReply() {
+        replyFinishTask?.cancel()
+        replyFinishTask = nil
+        replyEventsTask?.cancel()
+        replyEventsTask = nil
+        if let reply = replyEngine {
+            Task { await reply.stop() }
+        }
+        replyEngine = nil
+        inputRouter.setReplyEngine(nil)
+        inputRouter.setMode(.main)
+        // El motor de la otra persona ha estado sin audio mientras se respondía: su
+        // reconocimiento puede haber caducado. Se reabre ya, en vez de esperar (bug 22/10/2026).
+        if state == .listening {
+            engine?.resumeListening()
+        }
+        print("[Traductor] Micro → inglés (modo \(state == .listening ? "escuchando" : "parado"))")
+        AudioSessionConfigurator.setForceSpeaker(false)
+        replyPhase = .idle
+        replyTranscript = ""
+    }
+
+    private func handleReply(_ event: TranslationEngineEvent) {
+        switch event {
+        case .partialTranscript(let text):
+            if replyPhase != .idle, replyTranscript != text {
+                replyTranscript = text
+            }
+        case .finalTranscript(let text):
+            if replyPhase != .idle, replyTranscript != text {
+                replyTranscript = text
+            }
+            if replyPhase == .translating {
+                replyFinalSeen = true
+            }
+        case .translatedText(let source, let target):
+            appendExchange(ConversationExchange(
+                original: source,
+                translation: target,
+                direction: .spanishToEnglish,
+                speaker: .me
+            ))
+            replyTranslated = true
+            replyPendingTranslations = max(0, replyPendingTranslations - 1)
+            replyTranscript = ""
+            lastError = nil
+        case .synthesizedAudio(let buffer, _):
+            audio?.enqueue(buffer)
+            let now = ContinuousClock.now
+            lastReplyAudioAt = now
+            let seconds = Double(buffer.frameLength) / buffer.format.sampleRate
+            replyAudioEndsAt = max(replyAudioEndsAt ?? now, now) + .seconds(seconds)
+        case .uncertainWords(let source, let words):
+            markUncertain(words, in: source, speaker: .me)
+        case .stageLatency(let stage, _):
+            // Las latencias del desplegable son de la otra persona (lo que oye el usuario); aquí
+            // solo interesa saber que una frase de la respuesta se ha mandado a traducir.
+            if stage == .speechRecognition {
+                replyPendingTranslations += 1
+            }
+        case .failure(let error):
+            if case .translationFailed(_) = error {
+                replyPendingTranslations = max(0, replyPendingTranslations - 1)
+            }
+            lastError = error.message
+        }
+    }
+
+    // MARK: - Editar frases
+
+    /// Corrección a mano de una frase de la conversación en curso (escuchando, en pausa o recién
+    /// terminada): se guarda tal cual al pulsar Detener. Ver también
+    /// `ConversationStore.updateExchange` para las ya guardadas.
+    func updateExchange(_ id: UUID, original: String, translation: String) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].update(original: original, translation: translation)
+    }
+
+    // MARK: - Palabras dudosas (paso 11)
+
+    /// Añade una frase al chat, con sus palabras dudosas si ya habían llegado.
+    private func appendExchange(_ exchange: ConversationExchange) {
+        var exchange = exchange
+        exchange.uncertainWords = pendingUncertainWords.removeValue(forKey: exchange.original) ?? []
+        exchanges.append(exchange)
+    }
+
+    /// Las palabras dudosas llegan con el resultado definitivo del reconocedor, que puede ser
+    /// antes o después de la traducción: si la frase ya está en el chat se marca ahí; si no, se
+    /// guarda hasta que llegue (`appendExchange`).
+    private func markUncertain(_ words: [String], in source: String, speaker: ConversationExchange.Speaker) {
+        if let index = exchanges.lastIndex(where: { $0.original == source && $0.speaker == speaker }) {
+            exchanges[index].uncertainWords = words
+        } else {
+            pendingUncertainWords[source] = words
+        }
+    }
+
+    // MARK: - Parar
+
+    private func stopSession() {
+        if replyPhase != .idle {
+            finishReply()
+        }
+        conversationStore.save(exchanges)
+        stopObservingAudioSessionNotifications()
+        eventsTask?.cancel()
+        eventsTask = nil
+        audio?.stop()
+        audio = nil
+        AudioSessionConfigurator.deactivate()
+        state = .idle
+        if let engine {
+            Task { await engine.stop() }
+        }
+        engine = nil
+    }
+}
