@@ -53,11 +53,15 @@ enum ConversationAssistant {
     }
 
     /// Para el repaso (paso 12): vocabulario, expresiones y gramática de una frase en inglés,
-    /// explicados en español para alguien que está aprendiendo.
+    /// explicados en español para alguien que está aprendiendo. Si es una palabra suelta (o dos
+    /// o tres), significado, ejemplo y cómo se pronuncia.
     static func explain(english: String, spanish: String) async throws -> String {
         let session = LanguageModelSession(
             instructions: "Eres un profesor de inglés para hispanohablantes. Explicas en español, breve y práctico."
         )
+        if english.split(separator: " ").count <= 3 {
+            return try await session.respond(to: wordPrompt(english: english, spanish: spanish)).content
+        }
         let prompt = """
             Frase en inglés: "\(english)"
             Traducción: "\(spanish)"
@@ -67,6 +71,21 @@ enum ConversationAssistant {
             explícala. No repitas la traducción completa.
             """
         return try await session.respond(to: prompt).content
+    }
+
+    /// Palabras sueltas, sobre todo las que el usuario sabe escribir pero no pronunciar.
+    private static func wordPrompt(english: String, spanish: String) -> String {
+        """
+        Palabra o expresión en inglés: "\(english)"
+        Traducción aproximada: "\(spanish)"
+
+        Responde con estos apartados cortos, con guiones:
+        - Significado: los significados más comunes, en español.
+        - Ejemplo: una frase corta en inglés que la use, con su traducción.
+        - Pronunciación: cómo se pronuncia escrito de forma aproximada con letras del español, \
+        qué sílaba lleva el acento, y el error típico de un hispanohablante al decirla (letras \
+        mudas, vocales, etc.).
+        """
     }
 
     private static func instructions(for conversation: SavedConversation) -> String {

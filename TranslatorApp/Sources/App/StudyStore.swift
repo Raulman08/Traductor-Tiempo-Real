@@ -70,6 +70,17 @@ final class StudyStore {
         persist()
     }
 
+    /// Palabra o frase escrita a mano por el usuario (botón + del Repaso): para las que sabe
+    /// escribir pero no pronunciar. Devuelve su id, o `nil` si ya estaba.
+    @discardableResult
+    func addManual(english: String, spanish: String) -> UUID? {
+        guard !cards.contains(where: { $0.english.caseInsensitiveCompare(english) == .orderedSame }) else { return nil }
+        let card = StudyCard(english: english, spanish: spanish)
+        cards.insert(card, at: 0)
+        persist()
+        return card.id
+    }
+
     func delete(_ id: UUID) {
         cards.removeAll { $0.id == id }
         persist()

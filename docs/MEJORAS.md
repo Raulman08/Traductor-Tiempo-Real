@@ -35,6 +35,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
 | 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **1ª versión probada: funciona (22/10/2026)**. 2ª versión (repaso hablado) en código, pendiente de probar |
 | — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho en código — pendiente de probar** |
+| — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | Pendiente |
 
 ## Plan revisado (21/10/2026): pensando en el modo de dos iPhones
@@ -1193,3 +1194,26 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 5. Probar Escuchar, Pista y Saltar (la saltada vuelve al final).
 6. Frases con "I'm", "don't" o números: decirlas de la otra forma ("I am") también vale.
 7. Al cerrar el repaso y volver al traductor, el micro funciona normal.
+
+### Añadir palabras a mano (22/10/2026)
+
+Petición del usuario: hay palabras que sabe escribir pero no pronunciar; quiere añadirlas a mano
+y que la app le enseñe a pronunciarlas y su significado.
+
+- **Botón +** en la pantalla Repaso → `AddStudyCardView` (en `StudyView.swift`): palabra o
+  frase en inglés + significado **opcional** (si se deja vacío, se traduce solo con el mismo
+  traductor de la conversación). Botones para escucharla mientras se escribe.
+- **`StudyStore.addManual(english:spanish:)`**: sin duplicados (sin distinguir mayúsculas).
+- **Explicación automática al guardar** (si hay Apple Intelligence), en segundo plano. Para
+  palabras sueltas (hasta 3 palabras) el prompt es distinto (`ConversationAssistant.wordPrompt`):
+  **significados** más comunes, **ejemplo** con traducción y **pronunciación aproximada con
+  letras del español**, sílaba tónica y error típico de un hispanohablante. Ojo: la
+  pronunciación "con letras españolas" la escribe el modelo y puede no ser exacta; la referencia
+  fiable es escucharla.
+- **Escuchar despacio** (🐢): `PronounceButton` ahora tiene dos botones, normal (0,9×) y lento
+  (0,5×), en el detalle, en el repaso y al añadir.
+- Se practican igual que las demás: decirlas en voz alta en el repaso hablado.
+
+**Probarlo:** Repaso → + → escribir p. ej. "thought" (sin significado) → escuchar normal y
+despacio → Guardar → abrir la tarjeta: significado traducido y, a los pocos segundos, la
+explicación con la pronunciación → repasarla diciéndola.

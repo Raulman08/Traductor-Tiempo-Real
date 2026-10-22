@@ -9,6 +9,7 @@ struct StudyView: View {
     let store: StudyStore
     @Environment(\.dismiss) private var dismiss
     @State private var isReviewing = false
+    @State private var isAdding = false
 
     var body: some View {
         NavigationStack {
@@ -18,7 +19,7 @@ struct StudyView: View {
                         "Sin frases para repasar",
                         systemImage: "graduationcap",
                         description: Text(
-                            "Mantén pulsada una frase del chat o de una conversación guardada y elige «Guardar para repasar»."
+                            "Mantén pulsada una frase del chat o de una conversación guardada y elige «Guardar para repasar», o añade a mano con + las palabras que sabes escribir pero no pronunciar."
                         )
                     )
                 } else {
@@ -54,9 +55,20 @@ struct StudyView: View {
                 StudyCardDetailView(store: store, cardID: id)
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        isAdding = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Añadir palabra o frase")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Hecho") { dismiss() }
                 }
+            }
+            .sheet(isPresented: $isAdding) {
+                AddStudyCardView(store: store)
             }
             .fullScreenCover(isPresented: $isReviewing) {
                 // Se le pasan las que tocan AHORA: la sesión trabaja sobre esa lista aunque
@@ -510,19 +522,29 @@ private struct StudyReviewView: View {
 
 // MARK: - Pronunciación
 
-/// Botón de altavoz que lee la frase en inglés con la mejor voz instalada.
+/// Botones de altavoz: escuchar la frase en inglés a velocidad normal y despacio (🐢), con la
+/// mejor voz instalada.
 struct PronounceButton: View {
     let text: String
 
     var body: some View {
-        Button {
-            Pronunciation.shared.speak(text)
-        } label: {
-            Image(systemName: "speaker.wave.2.fill")
-                .font(.system(size: 18))
+        HStack(spacing: 18) {
+            Button {
+                Pronunciation.shared.speak(text)
+            } label: {
+                Image(systemName: "speaker.wave.2.fill")
+                    .font(.system(size: 18))
+            }
+            .accessibilityLabel("Escuchar pronunciación")
+            Button {
+                Pronunciation.shared.speak(text, slow: true)
+            } label: {
+                Image(systemName: "tortoise.fill")
+                    .font(.system(size: 18))
+            }
+            .accessibilityLabel("Escuchar despacio")
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel("Escuchar pronunciación")
     }
 }
 
@@ -538,12 +560,13 @@ final class Pronunciation {
         .max { $0.quality.rawValue < $1.quality.rawValue }
         ?? AVSpeechSynthesisVoice(language: "en-US")
 
-    func speak(_ text: String) {
+    /// `slow`: a la mitad de velocidad, para oír bien cada sonido de una palabra difícil.
+    func speak(_ text: String, slow: Bool = false) {
         synthesizer.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
-        // Un poco más lento de lo normal: es para aprender.
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
+        // Normal: un poco más lento de lo habitual, porque es para aprender.
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * (slow ? 0.5 : 0.9)
         synthesizer.speak(utterance)
     }
 }
@@ -564,5 +587,103 @@ struct StudySaveButton: View {
                 Label("Guardar para repasar", systemImage: "graduationcap")
             }
         }
+    }
+}
+
+// MARK: - Añadir a mano
+
+/// Añadir una palabra o frase escribiéndola: para las que el usuario sabe escribir pero no
+/// pronunciar. El significado se puede dejar vacío (se traduce solo) y, si hay Apple
+/// Intelligence, al guardar se genera la explicación con significado, ejemplo y pronunciación.
+private struct AddStudyCardView: View {
+    let store: StudyStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var english = ""
+    @State private var spanish = ""
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+    @FocusState private var focusedOnEnglish: Bool
+
+    private var trimmedEnglish: String {
+        english.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Palabra o frase en inglés", text: $english)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focusedOnEnglish)
+                    if !trimmedEnglish.isEmpty {
+                        HStack {
+                            Text("Escuchar")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            PronounceButton(text: trimmedEnglish)
+                        }
+                    }
+                } footer: {
+                    Text("Escríbela como se escribe: luego la practicarás diciéndola en voz alta.")
+                }
+                Section {
+                    TextField("Significado en español (opcional)", text: $spanish)
+                } footer: {
+                    Text("Si lo dejas vacío se traduce solo. Con Apple Intelligence, al guardar se añade una explicación con significado, ejemplo y cómo se pronuncia.")
+                }
+                if let errorMessage {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
+                }
+            }
+            .navigationTitle("Añadir palabra")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if isSaving {
+                        ProgressView()
+                    } else {
+                        Button("Guardar") { Task { await save() } }
+                            .disabled(trimmedEnglish.isEmpty)
+                    }
+                }
+            }
+            .onAppear { focusedOnEnglish = true }
+        }
+    }
+
+    private func save() async {
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+        let word = trimmedEnglish
+        var meaning = spanish.trimmingCharacters(in: .whitespacesAndNewlines)
+        if meaning.isEmpty {
+            // Mismo traductor que la conversación en vivo (la vista que lo aloja sigue montada
+            // debajo de esta pantalla).
+            meaning = (try? await TranslationBridge.bridge(for: .englishToSpanish).translate(word)) ?? ""
+        }
+        guard !meaning.isEmpty else {
+            errorMessage = "No se pudo traducir. Escribe tú el significado."
+            return
+        }
+        guard let id = store.addManual(english: word, spanish: meaning) else {
+            errorMessage = "Esa palabra ya está en tu Repaso."
+            return
+        }
+        if #available(iOS 26.0, *), ConversationAssistant.unavailableReason == nil {
+            // En segundo plano: la pantalla se cierra ya y la explicación aparece en la tarjeta
+            // en cuanto esté.
+            Task {
+                if let explanation = try? await ConversationAssistant.explain(english: word, spanish: meaning) {
+                    store.setExplanation(explanation, for: id)
+                }
+            }
+        }
+        dismiss()
     }
 }
