@@ -24,6 +24,12 @@ final class OnDeviceEngine: TranslationEngine {
     private var lastUpdateTime: ContinuousClock.Instant = .now
     /// Tras `finishSpeaking()`: al cerrar la frase no se vuelve a abrir el reconocimiento.
     private var isFinishing = false
+    /// Suspendido mientras otro motor reconoce ("Responder hablando"): el iPhone solo permite UN
+    /// reconocimiento de voz activo a la vez en la app; si este se reabre, corta al otro (y el
+    /// otro a este, en bucle — bug real 22/10/2026). `resumeListening()` lo quita.
+    private var isSuspended = false
+    /// Para frenar los reabrir automáticos si el reconocimiento se corta una y otra vez.
+    private var lastAutoRestartAt: ContinuousClock.Instant?
 
     /// Cada reconocimiento (uno por frase) lleva un número, para saber si un resultado es de la
     /// frase en curso o el definitivo tardío de una ya cerrada (paso 11: palabras dudosas).
@@ -249,11 +255,17 @@ final class OnDeviceEngine: TranslationEngine {
     /// el reconocedor acaba por silencio (bug 22/10/2026). Se reabre tras una pausa corta (para no
     /// entrar en bucle si el error se repite al instante), y lo que se hubiera oído se traduce.
     private func restartAfterRecognitionEnded() {
-        guard !isFinishing else { return }
+        guard !isFinishing, !isSuspended else { return }
         let endedPhrase = phraseNumber
+        // Freno: si ya se reabrió hace menos de 2 s, esperar 2 s (si algo lo corta una y otra vez,
+        // no entrar en un bucle que además corte a otros reconocimientos).
+        let now = ContinuousClock.now
+        let recentlyRestarted = lastAutoRestartAt.map { $0.duration(to: now) < .seconds(2) } ?? false
+        let delay: Duration = recentlyRestarted ? .seconds(2) : .milliseconds(300)
         Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(300))
-            guard let self, !self.isFinishing, self.phraseNumber == endedPhrase else { return }
+            try? await Task.sleep(for: delay)
+            guard let self, !self.isFinishing, !self.isSuspended, self.phraseNumber == endedPhrase else { return }
+            self.lastAutoRestartAt = .now
             print("[Traductor] Reconocimiento (\(self.direction.rawValue)): había terminado solo, se reabre")
             if self.pendingText.isEmpty {
                 self.restartRecognitionUnlessFinishing()
@@ -266,7 +278,26 @@ final class OnDeviceEngine: TranslationEngine {
     /// Volver a escuchar desde cero, ya: tras "Responder hablando" (este motor ha estado unos
     /// segundos sin audio y su reconocimiento puede haber caducado). Lo que hubiera a medias se
     /// descarta (era silencio o el eco de la respuesta).
+    /// Dejar de reconocer mientras otro motor lo hace ("Responder hablando"). Lo que la otra
+    /// persona estuviera diciendo a medias se traduce antes de suspender.
+    func suspendListening() {
+        guard !isFinishing, !isSuspended else { return }
+        print("[Traductor] Reconocimiento (\(direction.rawValue)): se suspende")
+        isSuspended = true
+        renewalTask?.cancel()
+        renewalTask = nil
+        segmentTask?.cancel()
+        segmentTask = nil
+        if pendingText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            endRecognition()
+        } else {
+            // Cierra la frase y cancela su reconocimiento (sin reabrir: está suspendido).
+            commitSegment()
+        }
+    }
+
     func resumeListening() {
+        isSuspended = false
         guard !isFinishing else { return }
         print("[Traductor] Reconocimiento (\(direction.rawValue)): se reabre tras la respuesta")
         segmentTask?.cancel()
@@ -357,8 +388,11 @@ final class OnDeviceEngine: TranslationEngine {
     /// Tras cada frase se abre un reconocimiento nuevo para la siguiente, salvo si el usuario ya
     /// ha dicho que terminó (`finishSpeaking()`).
     private func restartRecognitionUnlessFinishing() {
-        endRecognition(lettingFinalResultArrive: true)
-        if !isFinishing {
+        // Dejar terminar el reconocimiento de la frase cerrada (para las palabras dudosas) solo
+        // si el motor sigue escuchando; si se suspende o termina, cancelarlo ya: solo puede haber
+        // un reconocimiento activo y otro motor va a necesitarlo.
+        endRecognition(lettingFinalResultArrive: !isFinishing && !isSuspended)
+        if !isFinishing && !isSuspended {
             beginRecognition()
         }
     }

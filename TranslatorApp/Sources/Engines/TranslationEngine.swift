@@ -32,6 +32,10 @@ protocol TranslationEngine: AnyObject {
     /// no empieza a escuchar otra. Lo usa "Responder hablando" al soltar el botón.
     func finishSpeaking()
 
+    /// Dejar de reconocer mientras otro motor reconoce ("Responder hablando"): el iPhone solo
+    /// permite un reconocimiento de voz activo a la vez.
+    func suspendListening()
+
     /// Volver a escuchar desde cero al terminar "Responder hablando" (mientras tanto el motor no
     /// ha recibido audio).
     func resumeListening()
@@ -40,6 +44,7 @@ protocol TranslationEngine: AnyObject {
 extension TranslationEngine {
     /// Por defecto no hace nada: solo los motores que soportan "Responder hablando" lo necesitan.
     func finishSpeaking() {}
+    func suspendListening() {}
     func resumeListening() {}
 }
 

@@ -1655,3 +1655,32 @@ CPU instantánea ~12 %, memoria 43 MB, sin red ni disco. Lectura:
   tras unos segundos sin voz; (2) pausar el reconocimiento en silencio (detección de voz) — es lo
   que más ahorraría pero puede perder el principio de las frases; (3) búferes de micro más
   grandes (menos llamadas por segundo, algo más de retraso).
+
+### 3er intento (22/10/2026): causa real encontrada con los logs
+
+Con el 2º intento, **al mantener el botón ya no se reconocía el español**. Log: mientras se
+mantenía, `Reconocimiento (englishToSpanish): había terminado solo, se reabre` y
+`Reconocimiento (spanishToEnglish): había terminado solo, se reabre` **alternándose** sin parar.
+
+**Causa real (confirmada por el log):** el iPhone solo permite **un reconocimiento de voz activo
+a la vez** en la app: al empezar uno, corta al otro. Era el riesgo anotado en "Responder
+hablando" ("dos reconocedores a la vez"). Con el reabrir automático del 1er intento, inglés y
+español se cortaban mutuamente en bucle. Y explica el bug original: al responder, el español
+cortaba al inglés y este se quedaba muerto.
+
+**Arreglo:**
+- `TranslationEngine.suspendListening()` (vacío por defecto) y su versión en `OnDeviceEngine`
+  (`isSuspended`): deja de reconocer a propósito; lo que la otra persona estuviera diciendo a
+  medias se traduce antes. Sin reabrir automático ni renovación mientras está suspendido.
+- `SessionViewModel.beginReply()` suspende el motor de la otra persona **antes** de arrancar el
+  de la respuesta; `finishReply()` lo reanuda (`resumeListening()`, que quita la suspensión). Si
+  la sesión se recrea en mitad de una respuesta, el motor nuevo se suspende al arrancar.
+- Al cerrar una frase con el motor suspendido o terminando, su reconocimiento se **cancela ya**
+  (antes se dejaba 2 s vivo para las palabras dudosas, ocupando el reconocedor).
+- **Freno** en el reabrir automático: si se reabrió hace menos de 2 s, espera 2 s. Ningún bucle
+  así puede volver a ser rápido.
+
+**Probarlo:** mantener Responder y hablar en español → se reconoce; soltar → suena en inglés →
+hablar en inglés → se reconoce. En la consola deberían salir, en orden: `Respuesta: empieza`,
+`Reconocimiento (englishToSpanish): se suspende`, `botón soltado`, `termina (…)`,
+`se reabre tras la respuesta`, `Micro → inglés` — y **ningún** "había terminado solo" en bucle.

@@ -250,6 +250,11 @@ final class SessionViewModel {
             }
             do {
                 try await engine.start()
+                // Si la sesión se recreó en mitad de una respuesta, este motor no debe quitarle
+                // el reconocimiento al de la respuesta.
+                if replyPhase != .idle {
+                    engine.suspendListening()
+                }
             } catch {
                 state = .error(error.localizedDescription)
             }
@@ -390,6 +395,9 @@ final class SessionViewModel {
             startSession()
         }
         guard state == .listening else { return }
+        // Solo puede haber un reconocimiento de voz activo: el de la otra persona se suspende
+        // mientras se responde (si no, se cortaban el uno al otro en bucle, bug 22/10/2026).
+        engine?.suspendListening()
         let reply = EngineConfiguration.makeEngine(direction: .spanishToEnglish)
         replyEngine = reply
         replyTranscript = ""
