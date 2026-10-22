@@ -182,6 +182,7 @@ private struct ConversationDetailView: View {
     @State private var pdfURL: URL?
     @State private var isSharingPDF = false
     @State private var editingExchange: ConversationExchange?
+    @State private var partialStudyExchange: ConversationExchange?
 
     /// La versión actual del store (con el resumen si se ha generado después de abrirla), para
     /// exportar.
@@ -225,7 +226,9 @@ private struct ConversationDetailView: View {
                         } label: {
                             Label("Editar frase", systemImage: "pencil")
                         }
-                        StudySaveButton(studyStore: studyStore, exchange: exchange)
+                        StudySaveButton(studyStore: studyStore, exchange: exchange) {
+                            partialStudyExchange = exchange
+                        }
                         Button {
                             UIPasteboard.general.string = exchange.translation
                         } label: {
@@ -241,6 +244,9 @@ private struct ConversationDetailView: View {
             ToolbarItem(placement: .primaryAction) {
                 exportMenu
             }
+        }
+        .sheet(item: $partialStudyExchange) { exchange in
+            PartialStudySaveView(exchange: exchange, store: studyStore)
         }
         .sheet(item: $editingExchange) { exchange in
             EditExchangeView(exchange: exchange) { original, translation in

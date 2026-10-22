@@ -135,6 +135,13 @@ private struct StudyCardDetailView: View {
                     Text(card.spanish)
                         .textSelection(.enabled)
                 }
+                if let context = card.context {
+                    Section("En la frase") {
+                        Text(context)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
                 if #available(iOS 26.0, *) {
                     StudyExplanationSection(store: store, card: card)
                 }
@@ -333,6 +340,13 @@ private struct StudyReviewView: View {
                 }
                 if score.isCorrect {
                     PronounceButton(text: card.english)
+                    // La frase de donde salió, solo al acertar (antes desvelaría la respuesta).
+                    if let context = card.context {
+                        Text("En la frase: «\(context)»")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                     explanation(for: card)
                 }
             } else if showHint {
@@ -575,6 +589,8 @@ final class Pronunciation {
 struct StudySaveButton: View {
     let studyStore: StudyStore
     let exchange: ConversationExchange
+    /// Abre "Guardar una parte…" (elegir unas palabras de la frase en vez de la frase entera).
+    var onSavePart: (() -> Void)?
 
     var body: some View {
         if studyStore.contains(exchange) {
@@ -584,6 +600,11 @@ struct StudySaveButton: View {
                 studyStore.add(exchange)
             } label: {
                 Label("Guardar para repasar", systemImage: "graduationcap")
+            }
+        }
+        if let onSavePart {
+            Button(action: onSavePart) {
+                Label("Guardar una parte…", systemImage: "text.word.spacing")
             }
         }
     }
@@ -659,30 +680,48 @@ private struct AddStudyCardView: View {
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
-        let word = trimmedEnglish
-        var meaning = spanish.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let error = await StudyCardSaver.save(english: trimmedEnglish, meaning: spanish, context: nil, store: store) {
+            errorMessage = error
+        } else {
+            dismiss()
+        }
+    }
+}
+
+// MARK: - Guardar con traducción y explicación
+
+/// Lo común a "Añadir palabra" y "Guardar una parte…": traducir si no hay significado, guardar
+/// la tarjeta y pedir la explicación a Apple Intelligence en segundo plano.
+@MainActor
+enum StudyCardSaver {
+    /// Devuelve un mensaje de error, o `nil` si se guardó.
+    static func save(english: String, meaning: String, context: String?, store: StudyStore) async -> String? {
+        let english = english.trimmingCharacters(in: .whitespacesAndNewlines)
+        var meaning = meaning.trimmingCharacters(in: .whitespacesAndNewlines)
         if meaning.isEmpty {
             // Mismo traductor que la conversación en vivo (la vista que lo aloja sigue montada
-            // debajo de esta pantalla).
-            meaning = (try? await TranslationBridge.bridge(for: .englishToSpanish).translate(word)) ?? ""
+            // debajo de estas pantallas).
+            meaning = (try? await TranslationBridge.bridge(for: .englishToSpanish).translate(english)) ?? ""
         }
         guard !meaning.isEmpty else {
-            errorMessage = "No se pudo traducir. Escribe tú el significado."
-            return
+            return "No se pudo traducir. Escribe tú el significado."
         }
-        guard let id = store.addManual(english: word, spanish: meaning) else {
-            errorMessage = "Esa palabra ya está en tu Repaso."
-            return
+        guard let id = store.addManual(english: english, spanish: meaning, context: context) else {
+            return "Eso ya está en tu Repaso."
         }
         if #available(iOS 26.0, *), ConversationAssistant.unavailableReason == nil {
             // En segundo plano: la pantalla se cierra ya y la explicación aparece en la tarjeta
             // en cuanto esté.
             Task {
-                if let explanation = try? await ConversationAssistant.explain(english: word, spanish: meaning) {
+                if let explanation = try? await ConversationAssistant.explain(
+                    english: english,
+                    spanish: meaning,
+                    context: context
+                ) {
                     store.setExplanation(explanation, for: id)
                 }
             }
         }
-        dismiss()
+        return nil
     }
 }

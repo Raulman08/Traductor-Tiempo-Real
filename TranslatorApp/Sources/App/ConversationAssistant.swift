@@ -55,14 +55,19 @@ enum ConversationAssistant {
     /// Para el repaso (paso 12): vocabulario, expresiones y gramática de una frase en inglés,
     /// explicados en español para alguien que está aprendiendo. Si es una palabra suelta (o dos
     /// o tres), significado, ejemplo y cómo se pronuncia.
-    static func explain(english: String, spanish: String) async throws -> String {
+    /// `context`: si es una parte de una frase, la frase completa, para explicar el sentido que
+    /// tiene AHÍ (una palabra puede significar cosas distintas según la frase).
+    static func explain(english: String, spanish: String, context: String? = nil) async throws -> String {
         let session = LanguageModelSession(
             instructions: "Eres un profesor de inglés para hispanohablantes. Explicas en español, breve y práctico."
         )
+        let contextLine = context.map {
+            "Aparece en esta frase: \"\($0)\". Explica sobre todo el sentido que tiene en ella.\n"
+        } ?? ""
         if english.split(separator: " ").count <= 3 {
-            return try await session.respond(to: wordPrompt(english: english, spanish: spanish)).content
+            return try await session.respond(to: contextLine + wordPrompt(english: english, spanish: spanish)).content
         }
-        let prompt = """
+        let prompt = contextLine + """
             Frase en inglés: "\(english)"
             Traducción: "\(spanish)"
 

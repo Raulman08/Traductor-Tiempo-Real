@@ -16,6 +16,9 @@ struct StudyCard: Identifiable, Codable, Hashable {
     var timesReviewed: Int
     /// Explicación de vocabulario/gramática generada con Apple Intelligence, si se ha pedido.
     var explanation: String?
+    /// Si es una parte de una frase ("Guardar una parte…"), la frase completa en inglés donde
+    /// apareció: da el sentido que tiene ahí. Opcional: las tarjetas antiguas no lo tienen.
+    var context: String?
 
     init(english: String, spanish: String) {
         id = UUID()
@@ -80,9 +83,10 @@ final class StudyStore {
     /// Palabra o frase escrita a mano por el usuario (botón + del Repaso): para las que sabe
     /// escribir pero no pronunciar. Devuelve su id, o `nil` si ya estaba.
     @discardableResult
-    func addManual(english: String, spanish: String) -> UUID? {
+    func addManual(english: String, spanish: String, context: String? = nil) -> UUID? {
         guard !cards.contains(where: { $0.english.caseInsensitiveCompare(english) == .orderedSame }) else { return nil }
-        let card = StudyCard(english: english, spanish: spanish)
+        var card = StudyCard(english: english, spanish: spanish)
+        card.context = context
         cards.insert(card, at: 0)
         persist()
         return card.id

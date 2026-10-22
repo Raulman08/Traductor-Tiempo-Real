@@ -38,6 +38,7 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Hecho — funciona, incluidos los arreglos (22/10/2026)** |
 | — | Rendimiento: animaciones, redibujado del chat, desplazamiento, PDF, guardado en disco | Rendimiento | **Hecho (22/10/2026)** |
 | — | **Modo de dos iPhones** (prototipo) | Funcionalidad | **Probado con dos iPhones: funciona, con 3 problemas → arreglos en código, pendientes de probar** (ver "Primera prueba con dos iPhones") |
+| — | Repaso: guardar solo una parte de una frase (palabras o un trozo) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
 | — | Batería: exploración de cómo bajar la CPU | Rendimiento | **Análisis hecho, sin implementar** (ver al final) |
 | — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Arreglo en código — pendiente de probar** (ver al final) |
 | — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
@@ -1838,3 +1839,30 @@ Dos causas probables, ambas silenciosas:
 se ha dicho pulsando. Probar "Siempre escuchando" silenciando y reactivando varias veces. Al
 terminar, la conversación aparece como "Con <nombre> · …". Consola: `Dos iPhones: micro
 activado/silenciado` y `el sistema paró el audio, se reinicia`.
+
+---
+
+## Repaso: guardar solo una parte de una frase (22/10/2026)
+
+Petición del usuario: en frases largas no siempre interesa aprender la frase entera, sino unas
+palabras que no se entendieron o un trozo.
+
+- Al mantener pulsada una frase (chat en vivo o conversación guardada), además de "Guardar para
+  repasar" hay **"Guardar una parte…"** (`StudySaveButton.onSavePart`).
+- **`PartialStudySaveView`** (nuevo, `App/PartialStudySaveView.swift`): la frase en inglés como
+  **palabras que se tocan** (`WordFlowLayout`, filas que se reparten como un texto):
+  - un toque = esa palabra; un segundo toque en otra = el trozo entre las dos; tocar de nuevo =
+    empezar otra selección. La primera palabra de un trozo pendiente se marca con borde.
+  - Debajo: lo elegido (sin signos en los extremos), escucharlo, y el **significado traducido
+    solo** (se puede corregir). Se ve también la frase completa en español.
+- **Contexto:** `StudyCard.context` guarda la frase completa en inglés (opcional; las tarjetas
+  antiguas no lo tienen). La explicación de la IA (`ConversationAssistant.explain(…context:)`)
+  explica el sentido que tiene **en esa frase**. Se muestra en el detalle de la tarjeta ("En la
+  frase") y en el repaso **solo al acertar** (antes desvelaría la respuesta).
+- `StudyCardSaver`: lo común a "Añadir palabra" y "Guardar una parte" (traducir si falta el
+  significado, guardar, pedir la explicación en segundo plano).
+
+**Probarlo** (archivo nuevo: regenerar el proyecto): mantener una frase larga → Guardar una
+parte… → tocar una palabra → se traduce → Guardar. Otra vez con un trozo (primera y última
+palabra). Repaso → abrir la tarjeta: "En la frase" y la explicación con ese sentido. Repasarla:
+la frase de contexto aparece al acertar.

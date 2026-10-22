@@ -30,6 +30,8 @@ struct ContentView: View {
     @State private var menuDrag: CGFloat = 0
     /// Frase que se está corrigiendo a mano (hoja `EditExchangeView`).
     @State private var editingExchange: ConversationExchange?
+    /// Frase de la que se va a guardar solo una parte para el Repaso.
+    @State private var partialStudyExchange: ConversationExchange?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -60,7 +62,8 @@ struct ContentView: View {
                     viewModel: viewModel,
                     studyStore: studyStore,
                     palette: palette,
-                    editingExchange: $editingExchange
+                    editingExchange: $editingExchange,
+                    partialStudyExchange: $partialStudyExchange
                 )
                 micArea
             }
@@ -104,6 +107,9 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $showTwoPhone) {
             TwoPhoneView(conversationStore: conversationStore)
+        }
+        .sheet(item: $partialStudyExchange) { exchange in
+            PartialStudySaveView(exchange: exchange, store: studyStore)
         }
         .sheet(item: $editingExchange) { exchange in
             EditExchangeView(exchange: exchange) { original, translation in
@@ -740,6 +746,7 @@ private struct ChatView: View {
     let studyStore: StudyStore
     let palette: Palette
     @Binding var editingExchange: ConversationExchange?
+    @Binding var partialStudyExchange: ConversationExchange?
 
     /// Toda la conversación de la sesión, como un chat: cada frase en inglés (pequeña, en gris)
     /// con su traducción al español debajo (grande, protagonista), y la frase que se está
@@ -845,7 +852,9 @@ private struct ChatView: View {
             } label: {
                 Label("Editar frase", systemImage: "pencil")
             }
-            StudySaveButton(studyStore: studyStore, exchange: exchange)
+            StudySaveButton(studyStore: studyStore, exchange: exchange) {
+                partialStudyExchange = exchange
+            }
             Button {
                 UIPasteboard.general.string = exchange.translation
             } label: {
