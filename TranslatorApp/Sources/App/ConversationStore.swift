@@ -38,10 +38,13 @@ final class ConversationStore {
     /// Llamado desde `SessionViewModel.stopSession()` con todo lo dicho en la sesión que acaba
     /// de terminar. Las sesiones sin ninguna frase (iniciar y parar sin hablar) no generan una
     /// conversación guardada vacía.
-    func save(_ exchanges: [ConversationExchange]) {
+    /// `title`: para las conversaciones del modo de dos iPhones, "Con <nombre>", que se antepone
+    /// a la fecha.
+    func save(_ exchanges: [ConversationExchange], title: String? = nil) {
         guard !exchanges.isEmpty else { return }
+        let date = Self.defaultName(for: .now)
         let conversation = SavedConversation(
-            name: Self.defaultName(for: .now),
+            name: title.map { "\($0) · \(date)" } ?? date,
             createdAt: .now,
             exchanges: exchanges
         )

@@ -37,7 +37,7 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Editar frases a mano (en vivo y en el historial) | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Hecho — funciona, incluidos los arreglos (22/10/2026)** |
 | — | Rendimiento: animaciones, redibujado del chat, desplazamiento, PDF, guardado en disco | Rendimiento | **Hecho (22/10/2026)** |
-| — | **Modo de dos iPhones** (prototipo) | Funcionalidad | **Hecho en código — pendiente de probar con el iPhone de la pareja** (archivos nuevos: regenerar) |
+| — | **Modo de dos iPhones** (prototipo) | Funcionalidad | **Probado con dos iPhones: funciona, con 3 problemas → arreglos en código, pendientes de probar** (ver "Primera prueba con dos iPhones") |
 | — | Batería: exploración de cómo bajar la CPU | Rendimiento | **Análisis hecho, sin implementar** (ver al final) |
 | — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Arreglo en código — pendiente de probar** (ver al final) |
 | — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
@@ -1806,3 +1806,35 @@ sus propias frases.
 
 **Cómo medirlo:** misma prueba antes y después (p. ej. 2 minutos de conversación con pausas
 normales), mirando Energy Impact y CPU en Xcode (⌘7).
+
+### Primera prueba con dos iPhones (22/10/2026)
+
+El modo funciona (conectan y se traducen). Problemas encontrados por el usuario:
+
+**1. Tras silenciar y reactivar el micro, a veces deja de detectar y se queda en silencio.**
+Dos causas probables, ambas silenciosas:
+- **Protección contra eco atascada** (`AudioEngineManager.isEchoGuardActive`): sin auriculares,
+  mientras suena algo por el altavoz se ignora el micro, y "suena algo" dependía solo del
+  contador de avisos `.dataPlayedBack` del reproductor; si se perdía uno, **el micro quedaba
+  ignorado para siempre**. Arreglo (sirve para todos los modos): `PlaybackQueue.estimatedEnd`,
+  final calculado con la duración de cada búfer; la protección dura hasta ese final + 300 ms, y
+  el contador solo cuenta como mucho 1,5 s más allá. `isPlaybackActive` usa lo mismo.
+- **Sin reinicio si iOS para el audio** en este modo (el modo normal sí lo hacía con
+  `onConfigurationChange`). Arreglo: `TwoPhoneSession.restartAudio()`.
+
+**2. Cada iPhone oye y traduce también a la otra persona** (estando cerca).
+- Arreglo: modo **"Mantener para hablar"** (`TwoPhoneSession.holdToTalk`), **por defecto**: el
+  micro solo escucha mientras se mantiene el botón; al soltar sigue 0,5 s (el reconocedor va
+  por detrás de la voz) y luego cierra la frase (`suspendListening` la traduce y la envía). Se
+  puede cambiar a "Siempre escuchando" con un selector en la conversación; se recuerda.
+- Pendiente (opcional): en "Siempre escuchando", filtrar por **volumen** para quedarse solo con
+  la voz cercana — usa la misma medición que la puerta de voz de la batería (opción A).
+
+**3. Nombre de las conversaciones compartidas** → **"Con <nombre> · <fecha>"**
+(`ConversationStore.save(_:title:)`, `TwoPhoneSession.peerName`).
+
+**Probarlo:** `git pull` y Run en los dos iPhones (no hay archivos nuevos). Conectar; en
+"Mantener para hablar" cada uno pulsa mientras habla: el otro iPhone no debe traducir lo que no
+se ha dicho pulsando. Probar "Siempre escuchando" silenciando y reactivando varias veces. Al
+terminar, la conversación aparece como "Con <nombre> · …". Consola: `Dos iPhones: micro
+activado/silenciado` y `el sistema paró el audio, se reinicia`.

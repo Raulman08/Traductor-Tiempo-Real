@@ -30,6 +30,23 @@ final class TwoPhoneSession {
     private(set) var lastError: String?
     /// La otra persona ha terminado la conversación.
     private(set) var peerLeft = false
+    /// Con quién se está hablando (para el nombre de la conversación guardada).
+    private(set) var peerName: String?
+
+    /// "Mantener para hablar": el micro solo escucha mientras se mantiene pulsado el botón. Por
+    /// defecto: estando cerca, el micro de cada iPhone oía también a la otra persona y lo
+    /// traducía (prueba del usuario, 22/10/2026). Se recuerda la elección.
+    private(set) var holdToTalk: Bool = UserDefaults.standard.object(forKey: "twoPhone.holdToTalk") as? Bool ?? true
+
+    func setHoldToTalk(_ enabled: Bool) {
+        guard holdToTalk != enabled else { return }
+        holdToTalk = enabled
+        UserDefaults.standard.set(enabled, forKey: "twoPhone.holdToTalk")
+        guard isRunning else { return }
+        setMic(on: !enabled)
+    }
+    /// El dedo está sobre el botón (modo "Mantener para hablar").
+    private(set) var isHolding = false
 
     private let conversationStore: ConversationStore
     private var engine: (any TranslationEngine)?
@@ -63,6 +80,9 @@ final class TwoPhoneSession {
     // MARK: - Conexión
 
     private func didConnect() {
+        if case .connected(let name) = link.status {
+            peerName = name
+        }
         link.send(PeerMessage(kind: .hello, speakerDirection: myDirection))
         // La pantalla no se apaga sola mientras se conversa.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -91,15 +111,42 @@ final class TwoPhoneSession {
 
     // MARK: - Escuchar al dueño
 
-    /// Botón del micro: silenciar o volver a escuchar al dueño. El audio sigue en marcha para oír
-    /// al otro.
+    /// Botón del micro en "Siempre escuchando": silenciar o volver a escuchar al dueño. El audio
+    /// sigue en marcha para oír al otro.
     func toggleMic() {
         guard isRunning else {
             startAudio()
             return
         }
-        isMicOn.toggle()
-        if isMicOn {
+        setMic(on: !isMicOn)
+    }
+
+    /// "Mantener para hablar": empieza a escuchar al pulsar.
+    func beginHold() {
+        guard holdToTalk, isRunning, !isHolding else { return }
+        isHolding = true
+        setMic(on: true)
+    }
+
+    /// Al soltar se sigue escuchando medio segundo (el reconocedor va un poco por detrás de la
+    /// voz: sin esto se perdían las últimas palabras) y luego se cierra la frase y se silencia.
+    func endHold() {
+        guard isHolding else { return }
+        isHolding = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard holdToTalk, !isHolding else { return }
+            setMic(on: false)
+        }
+    }
+
+    /// Silenciar = no pasarle audio al motor y suspender su reconocimiento (lo dicho a medias se
+    /// traduce y se envía). Activar = reconocimiento nuevo, desde cero.
+    private func setMic(on: Bool) {
+        guard isMicOn != on else { return }
+        isMicOn = on
+        print("[Traductor] Dos iPhones: micro \(on ? "activado" : "silenciado")")
+        if on {
             inputRouter.setMode(.main)
             engine?.resumeListening()
         } else {
@@ -113,7 +160,8 @@ final class TwoPhoneSession {
     private func startAudio() {
         guard !isRunning else { return }
         isRunning = true
-        isMicOn = true
+        // En "Mantener para hablar" el micro empieza silenciado.
+        isMicOn = !holdToTalk
         lastError = nil
         // Este iPhone no dice sus propias traducciones: las dice el otro.
         let engine = EngineConfiguration.makeEngine(direction: myDirection, speaksTranslation: false)
@@ -121,9 +169,14 @@ final class TwoPhoneSession {
         self.engine = engine
         self.audio = audio
         inputRouter.setMainEngine(engine)
-        inputRouter.setMode(.main)
+        inputRouter.setMode(isMicOn ? .main : .muted)
         audio.onBuffer = { [inputRouter] buffer, _ in
             inputRouter.route(buffer)
+        }
+        // Si iOS para el motor de audio (cambio de ruta, llamada…), se reinicia: antes no se
+        // hacía en este modo y el micro se quedaba mudo sin avisar (bug 22/10/2026).
+        audio.onConfigurationChange = { [weak self] in
+            self?.restartAudio()
         }
         Task {
             do {
@@ -142,11 +195,22 @@ final class TwoPhoneSession {
                     }
                 }
                 try await engine.start()
+                // Empezó silenciado ("Mantener para hablar"): sin reconocer hasta que se pulse.
+                if !isMicOn {
+                    engine.suspendListening()
+                }
             } catch {
                 lastError = error.localizedDescription
                 stopAudio()
             }
         }
+    }
+
+    private func restartAudio() {
+        guard isRunning else { return }
+        print("[Traductor] Dos iPhones: el sistema paró el audio, se reinicia")
+        stopAudio()
+        startAudio()
     }
 
     private func stopAudio() {
@@ -236,8 +300,9 @@ final class TwoPhoneSession {
         link.stop()
         AudioSessionConfigurator.deactivate()
         UIApplication.shared.isIdleTimerDisabled = false
-        conversationStore.save(exchanges)
+        conversationStore.save(exchanges, title: peerName.map { "Con \($0)" })
         exchanges = []
         peerDirection = nil
+        peerName = nil
     }
 }

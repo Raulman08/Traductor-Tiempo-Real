@@ -55,7 +55,18 @@ nonisolated final class AudioEngineManager: @unchecked Sendable {
         /// Se marca ANTES de parar el reproductor: los callbacks que lleguen durante la parada
         /// no hacen nada.
         var isStopped = false
+        /// Cuándo debería acabar de sonar lo programado, calculado con la duración de cada
+        /// búfer. Respaldo del contador `buffers`, que depende de los avisos del reproductor: si
+        /// uno se pierde, el contador no vuelve a 0 (bug 22/10/2026).
+        var estimatedEnd: ContinuousClock.Instant?
     }
+
+    /// Margen tras el final calculado: el eco de la sala, y que el reproductor va un poco por
+    /// detrás de lo programado.
+    private static let echoTail: Duration = .milliseconds(300)
+    /// Como mucho, cuánto se fía del contador más allá del final calculado. Después se da por
+    /// terminado aunque falte algún aviso.
+    private static let counterTrustLimit: Duration = .milliseconds(1500)
 
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
@@ -124,14 +135,28 @@ nonisolated final class AudioEngineManager: @unchecked Sendable {
     /// Mientras suena la traducción por el altavoz, el micrófono la captaría: se ignora lo que
     /// entra en ese rato. Con auriculares no hace falta y no se ignora nada (se puede seguir
     /// escuchando a la otra persona mientras suena la traducción).
+    ///
+    /// Antes dependía solo del contador de avisos del reproductor: si se perdía uno, el micro
+    /// quedaba ignorado PARA SIEMPRE ("la app deja de oír el micro", sobre todo en el modo de dos
+    /// iPhones sin auriculares, 22/10/2026). Ahora manda el final calculado.
     private var isEchoGuardActive: Bool {
-        outputIsSpeaker && pendingPlayback.withLock { $0.buffers } > 0
+        outputIsSpeaker && isPlayingOrJustPlayed
+    }
+
+    /// Suena algo (o acaba de sonar): según el final calculado, y el contador solo como mucho
+    /// `counterTrustLimit` más allá de ese final.
+    private var isPlayingOrJustPlayed: Bool {
+        let (buffers, end) = pendingPlayback.withLock { ($0.buffers, $0.estimatedEnd) }
+        guard let end else { return false }
+        let now = ContinuousClock.now
+        if now < end + Self.echoTail { return true }
+        return buffers > 0 && now < end + Self.counterTrustLimit
     }
 
     /// Si queda traducción por sonar. Lo usa "Responder hablando" para saber cuándo ha terminado
     /// de sonar la respuesta y se puede volver a escuchar.
     var isPlaybackActive: Bool {
-        pendingPlayback.withLock { $0.buffers } > 0
+        isPlayingOrJustPlayed
     }
 
     private static func rate(forBacklog seconds: Double) -> Float {
@@ -159,6 +184,11 @@ nonisolated final class AudioEngineManager: @unchecked Sendable {
         let backlog = pendingPlayback.withLock { queue in
             queue.buffers += 1
             queue.seconds += bufferSeconds
+            // Final calculado: se suma detrás de lo que ya estuviera programado (a la velocidad
+            // actual; si luego acelera, termina antes y el margen sobra un poco).
+            let now = ContinuousClock.now
+            let start = max(queue.estimatedEnd ?? now, now)
+            queue.estimatedEnd = start + .seconds(bufferSeconds / Double(queue.rate))
             return queue.seconds
         }
         updateRate(forBacklog: backlog)

@@ -230,28 +230,74 @@ struct TwoPhoneView: View {
     }
 
     private var micBar: some View {
-        VStack(spacing: 8) {
-            Button {
-                session.toggleMic()
-            } label: {
-                Image(systemName: session.isMicOn ? "mic.fill" : "mic.slash.fill")
-                    .font(.system(size: 28, weight: .medium))
-                    .foregroundStyle(session.isMicOn ? Color.white : Color.primary)
-                    .frame(width: 76, height: 76)
-                    .background(session.isMicOn ? Color.green : Color(.secondarySystemFill), in: Circle())
+        VStack(spacing: 12) {
+            // Estando cerca, el micro de cada iPhone oye también a la otra persona: con
+            // "Mantener para hablar" solo se escucha mientras se pulsa (por defecto).
+            Picker("Modo de micro", selection: holdToTalkBinding) {
+                Text("Mantener para hablar").tag(true)
+                Text("Siempre escuchando").tag(false)
             }
-            .sensoryFeedback(.impact(weight: .medium), trigger: session.isMicOn)
-            .accessibilityLabel(session.isMicOn ? "Silenciar micrófono" : "Activar micrófono")
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 20)
+
+            if session.holdToTalk {
+                holdButton
+            } else {
+                toggleButton
+            }
             Text(micLabel)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, 14)
+    }
+
+    private var holdToTalkBinding: Binding<Bool> {
+        Binding(
+            get: { session.holdToTalk },
+            set: { session.setHoldToTalk($0) }
+        )
+    }
+
+    private func micCircle(active: Bool, icon: String) -> some View {
+        Image(systemName: icon)
+            .font(.system(size: 28, weight: .medium))
+            .foregroundStyle(active ? Color.white : Color.primary)
+            .frame(width: 76, height: 76)
+            .background(active ? Color.green : Color(.secondarySystemFill), in: Circle())
+            .scaleEffect(active ? 1.06 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 1.0), value: active)
+    }
+
+    /// "Mantener para hablar": pulsar y soltar por separado (un `Button` solo avisa al soltar).
+    private var holdButton: some View {
+        micCircle(active: session.isHolding, icon: session.isHolding ? "waveform" : "mic.fill")
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in session.beginHold() }
+                    .onEnded { _ in session.endHold() }
+            )
+            .sensoryFeedback(.impact(weight: .medium), trigger: session.isHolding)
+            .accessibilityLabel("Mantén pulsado para hablar")
+    }
+
+    private var toggleButton: some View {
+        Button {
+            session.toggleMic()
+        } label: {
+            micCircle(active: session.isMicOn, icon: session.isMicOn ? "mic.fill" : "mic.slash.fill")
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: session.isMicOn)
+        .accessibilityLabel(session.isMicOn ? "Silenciar micrófono" : "Activar micrófono")
     }
 
     private var micLabel: String {
-        if !session.isMicOn { return "Micro silenciado (sigues oyendo al otro)" }
-        return session.isTranslating ? "Traduciendo…" : "Te escucho"
+        if session.isTranslating { return "Traduciendo…" }
+        if session.holdToTalk {
+            return session.isHolding ? "Te escucho… suelta al terminar" : "Mantén pulsado mientras hablas"
+        }
+        return session.isMicOn ? "Te escucho" : "Micro silenciado (sigues oyendo al otro)"
     }
 
     static func languageName(_ direction: TranslationDirection) -> String {
