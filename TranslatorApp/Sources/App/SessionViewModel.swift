@@ -317,7 +317,11 @@ final class SessionViewModel {
     private func handle(_ event: TranslationEngineEvent) {
         switch event {
         case .partialTranscript(let text), .finalTranscript(let text):
-            transcript = text
+            // El reconocedor repite a menudo el mismo texto; `@Observable` avisaría igualmente y
+            // se redibujaría el chat para nada.
+            if transcript != text {
+                transcript = text
+            }
         case .translatedText(let source, let target):
             translation = target
             // De momento la sesión solo escucha a la otra persona en inglés (motor
@@ -457,7 +461,7 @@ final class SessionViewModel {
     private func handleReply(_ event: TranslationEngineEvent) {
         switch event {
         case .partialTranscript(let text), .finalTranscript(let text):
-            if replyPhase != .idle {
+            if replyPhase != .idle, replyTranscript != text {
                 replyTranscript = text
             }
         case .translatedText(let source, let target):

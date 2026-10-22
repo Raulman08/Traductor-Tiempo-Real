@@ -38,6 +38,7 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Menú lateral a pantalla completa en vez del flotante | Interfaz (pedida por el usuario) | **Hecho — el usuario se queda con este (22/10/2026)**. Backup del flotante: carpeta `backup-menu-flotante-2026-10-22/` y rama `backup/menu-flotante-2026-10-22` |
 | — | Editar frases a mano (en vivo y en el historial) | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Hecho — funciona, incluidos los arreglos (22/10/2026)** |
+| — | Rendimiento: animaciones, redibujado del chat, desplazamiento, PDF, guardado en disco | Rendimiento | **Hecho en código — pendiente de probar** (ver al final) |
 | — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Arreglo en código — pendiente de probar** (ver al final) |
 | — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
 | — | Añadir palabras a mano al Repaso, con pronunciación y significado | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
@@ -1509,3 +1510,57 @@ veces seguidas.
 
 **Probarlo:** `git pull` y Run. Cerrar la app del todo y abrirla varias veces: no debe salir el
 aviso. En la consola, las dos líneas `[Traductor] Idiomas …` deberían decir `installed`.
+
+---
+
+## Revisión de rendimiento del código completo (22/10/2026)
+
+Revisión pedida por el usuario centrada en lo que se ejecuta **mientras la app escucha**. Seis
+mejoras, todas sin cambios visibles:
+
+1. **Animaciones a la frecuencia de pantalla.** `PulsingRings` (anillos del botón, durante toda
+   la conversación), `BlinkingCaret` y `TypingDots` usaban `TimelineView(.animation)`, que
+   recalcula la vista en **cada fotograma** (hasta 120/s con ProMotion): batería y hilo
+   principal ocupados (probable causa del "Energy Impact High" de Fase 1). Ahora anillos y
+   puntos son animaciones `repeatForever` (SwiftUI solo interpola escala/opacidad) y el cursor
+   usa `TimelineView(.periodic(by: 0.5))` (2 veces por segundo). Se mantiene la regla de no
+   cambiar `.frame()` en animaciones continuas.
+2. **Cada palabra redibujaba toda la pantalla.** `ContentView` (≈1.000 líneas) leía el
+   transcript en su `body`, así que cada resultado parcial recalculaba cabecera, menú, botones
+   y chat. El chat es ahora una vista aparte (`ChatView`, en el mismo archivo): solo él se
+   redibuja mientras se habla. Además el view model ignora los resultados repetidos (mismo
+   texto), que `@Observable` notificaba igualmente.
+3. **Desplazamiento animado por palabra.** Antes, una animación de "bajar al final" por cada
+   palabra (varias por segundo, acumulándose). Ahora `defaultScrollAnchor(.bottom, for:
+   .sizeChanges)` mantiene el chat abajo al crecer, y solo se anima al llegar una frase nueva o
+   cambiar la respuesta; con la frase en vivo, desplazamiento sin animar.
+4. **PDF generado al abrir cada conversación.** `.task(id: current)` lo creaba al entrar y en
+   cada cambio aunque no se compartiera. Ahora se genera al pulsar "Compartir como PDF" y se
+   abre la hoja de compartir del sistema (`ActivityShareSheet`).
+5. **Guardado en disco en el hilo principal.** `ConversationStore` y `StudyStore` reescriben su
+   JSON entero en cada cambio; el de conversaciones crece con el historial. La escritura va
+   ahora a `DiskWriter` (cola en serie en segundo plano: orden garantizado). La codificación a
+   JSON sigue en el hilo principal (sacarla exigiría hacer `nonisolated` los modelos; no
+   compensa todavía).
+6. **Cálculos repetidos.** `StudyStore.dueCount` (solo cuenta, sin filtrar ni ordenar) para el
+   punto naranja y el menú, en vez de `dueCards` varias veces por redibujado.
+
+Revisado y sin cambios: audio, reconocimiento y traducción ya no bloquean el hilo principal
+(arreglos del botón Iniciar); el chat es perezoso (`LazyVStack`); reiniciar el reconocedor por
+frase es necesario.
+
+### Cómo probarlo
+
+`git pull` y Run (no hay archivos nuevos).
+
+1. Los anillos del botón, el cursor y los puntos de "traduciendo" se ven igual (o más suaves).
+2. Hablar varias frases: el chat baja solo, sin tirones; al llegar cada traducción, desplazamiento
+   suave.
+3. Subir en el chat a mitad de conversación y seguir hablando: comprobar el comportamiento (con
+   el anclaje abajo puede volver al final al crecer; si molesta, se ajusta).
+4. Conversaciones guardadas: abrir una larga → entra sin tirón. Compartir como PDF → se genera
+   y sale la hoja de compartir.
+5. Detener, editar, renombrar, repasar: todo se sigue guardando (cerrar y abrir la app para
+   comprobarlo).
+6. Opcional: en Xcode, Debug Navigator (⌘7) → **Energy Impact** durante una conversación:
+   debería bajar respecto a antes.

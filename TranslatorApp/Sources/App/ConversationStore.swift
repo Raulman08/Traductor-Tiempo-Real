@@ -95,7 +95,7 @@ final class ConversationStore {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(conversations) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        DiskWriter.write(data, to: fileURL)
     }
 
     private static func defaultName(for date: Date) -> String {
@@ -104,5 +104,19 @@ final class ConversationStore {
         formatter.timeStyle = .short
         formatter.locale = Locale(identifier: "es_ES")
         return formatter.string(from: date)
+    }
+}
+
+/// Escribe los JSON de la app (conversaciones, repaso) en disco fuera del hilo principal: el de
+/// conversaciones se reescribe entero en cada cambio y crece con el historial (mejora de
+/// rendimiento, 22/10/2026). Cola en serie: las escrituras se hacen en el orden en que se piden,
+/// así que una versión vieja nunca pisa a una nueva.
+nonisolated enum DiskWriter {
+    private static let queue = DispatchQueue(label: "com.example.traductor.disk", qos: .utility)
+
+    static func write(_ data: Data, to url: URL) {
+        queue.async {
+            try? data.write(to: url, options: .atomic)
+        }
     }
 }

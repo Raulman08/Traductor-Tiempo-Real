@@ -180,6 +180,7 @@ private struct ConversationDetailView: View {
     /// Lo que se estaba buscando al abrirla: se resalta en las frases.
     var highlightQuery = ""
     @State private var pdfURL: URL?
+    @State private var isSharingPDF = false
     @State private var editingExchange: ConversationExchange?
 
     /// La versión actual del store (con el resumen si se ha generado después de abrirla), para
@@ -246,10 +247,12 @@ private struct ConversationDetailView: View {
                 store.updateExchange(exchange.id, in: conversation.id, original: original, translation: translation)
             }
         }
-        // El PDF se genera al abrir y cada vez que cambia la conversación (resumen o frases
-        // corregidas), para que el botón de compartir lo tenga listo (es rápido).
-        .task(id: current) {
-            pdfURL = try? ConversationExport.makePDF(for: current)
+        .sheet(isPresented: $isSharingPDF) {
+            if let pdfURL {
+                ActivityShareSheet(items: [pdfURL])
+                    .presentationDetents([.medium, .large])
+                    .ignoresSafeArea()
+            }
         }
     }
 
@@ -259,10 +262,14 @@ private struct ConversationDetailView: View {
             ShareLink(item: ConversationExport.plainText(for: current)) {
                 Label("Compartir como texto", systemImage: "doc.plaintext")
             }
-            if let pdfURL {
-                ShareLink(item: pdfURL) {
-                    Label("Compartir como PDF", systemImage: "doc.richtext")
-                }
+            // El PDF se genera al pulsar, no al abrir la conversación: antes se creaba cada vez
+            // que se entraba (y con cada cambio) aunque no se compartiera, y en conversaciones
+            // largas se notaba al abrirlas (mejora de rendimiento, 22/10/2026).
+            Button {
+                pdfURL = try? ConversationExport.makePDF(for: current)
+                isSharingPDF = pdfURL != nil
+            } label: {
+                Label("Compartir como PDF", systemImage: "doc.richtext")
             }
         } label: {
             Image(systemName: "square.and.arrow.up")

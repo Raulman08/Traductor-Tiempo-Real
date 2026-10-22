@@ -55,6 +55,13 @@ final class StudyStore {
         load()
     }
 
+    /// Solo el número, sin crear ni ordenar la lista: es lo que muestra la pantalla principal
+    /// (punto naranja, menú) y se consulta en cada redibujado.
+    var dueCount: Int {
+        let now = Date.now
+        return cards.reduce(0) { $1.dueAt <= now ? $0 + 1 : $0 }
+    }
+
     var dueCards: [StudyCard] {
         cards.filter { $0.dueAt <= .now }.sorted { $0.dueAt < $1.dueAt }
     }
@@ -128,6 +135,6 @@ final class StudyStore {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(cards) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        DiskWriter.write(data, to: fileURL)
     }
 }

@@ -157,3 +157,15 @@ enum ConversationExport {
         return cleaned.isEmpty ? "Conversación" : "Conversación \(cleaned)"
     }
 }
+
+/// Hoja de compartir del sistema para un archivo generado al momento (el PDF), cuando ya no hay
+/// un `ShareLink` con el archivo preparado de antemano.
+struct ActivityShareSheet: UIViewControllerRepresentable {
+    let items: [URL]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}

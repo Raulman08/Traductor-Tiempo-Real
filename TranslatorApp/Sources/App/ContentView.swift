@@ -52,7 +52,14 @@ struct ContentView: View {
             // docs/DEBUG_LOG.md), así que este patrón estándar ya es seguro.
             VStack(spacing: 0) {
                 header
-                chatArea
+                // Vista aparte: así cada palabra reconocida solo redibuja el chat, no la cabecera,
+                // el menú ni los botones (mejora de rendimiento, 22/10/2026).
+                ChatView(
+                    viewModel: viewModel,
+                    studyStore: studyStore,
+                    palette: palette,
+                    editingExchange: $editingExchange
+                )
                 micArea
             }
 
@@ -162,7 +169,7 @@ struct ContentView: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(palette.muted)
                 .overlay(alignment: .topTrailing) {
-                    if !studyStore.dueCards.isEmpty {
+                    if studyStore.dueCount > 0 {
                         Circle()
                             .fill(.orange)
                             .frame(width: 7, height: 7)
@@ -291,7 +298,7 @@ struct ContentView: View {
                     icon: "graduationcap",
                     title: "Repaso",
                     subtitle: studySubtitle,
-                    badge: studyStore.dueCards.isEmpty ? nil : "\(studyStore.dueCards.count)"
+                    badge: studyStore.dueCount == 0 ? nil : "\(studyStore.dueCount)"
                 ) {
                     openFromMenu { openStudy() }
                 }
@@ -368,7 +375,7 @@ struct ContentView: View {
     }
 
     private var studySubtitle: String {
-        let due = studyStore.dueCards.count
+        let due = studyStore.dueCount
         if studyStore.cards.isEmpty { return "Aprende inglés con tus frases" }
         return due == 0 ? "\(studyStore.cards.count) frases · nada para hoy" : "\(due) para repasar hoy"
     }
@@ -423,189 +430,6 @@ struct ContentView: View {
         case .listening: viewModel.isTranslating ? .orange : Palette.accent
         case .paused: .yellow
         case .error: .red
-        }
-    }
-
-    // MARK: - Chat
-
-    /// Toda la conversación de la sesión, como un chat: cada frase en inglés (pequeña, en gris)
-    /// con su traducción al español debajo (grande, protagonista), y la frase que se está
-    /// diciendo ahora mismo al final, en vivo. Sustituye a las dos tarjetas EN/ES + historial de
-    /// 5 frases (backup en la rama `backup/tarjetas-2026-10-21`).
-    ///
-    /// Pensado para el modo de dos iPhones del futuro (ver docs/ROADMAP.md): cada bloque es una
-    /// frase de un hablante, así que bastará con alinearlos a un lado u otro según quién hable.
-    private var chatArea: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
-                    if viewModel.exchanges.isEmpty && liveTranscript == nil {
-                        emptyChat
-                    }
-                    ForEach(viewModel.exchanges) { exchange in
-                        messageView(for: exchange)
-                    }
-                    if let liveTranscript {
-                        liveMessageView(liveTranscript)
-                    }
-                    if viewModel.replyPhase != .idle {
-                        liveReplyView
-                    }
-                    statusMessages
-                    Color.clear.frame(height: 1).id(Self.chatBottomID)
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 16)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            // Empieza abajo y se queda abajo al crecer, como cualquier app de chat.
-            .defaultScrollAnchor(.bottom)
-            .onChange(of: viewModel.exchanges.count) { scrollToBottom(proxy) }
-            .onChange(of: viewModel.transcript) { scrollToBottom(proxy) }
-            .onChange(of: viewModel.isTranslating) { scrollToBottom(proxy) }
-            .onChange(of: viewModel.replyTranscript) { scrollToBottom(proxy) }
-            .onChange(of: viewModel.replyPhase) { scrollToBottom(proxy) }
-        }
-    }
-
-    private static let chatBottomID = "chat-bottom"
-
-    private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        withAnimation(.spring(response: 0.35, dampingFraction: 1.0)) {
-            proxy.scrollTo(Self.chatBottomID, anchor: .bottom)
-        }
-    }
-
-    private var emptyChat: some View {
-        Text("Pulsa el micrófono para empezar.\nLa conversación irá apareciendo aquí.")
-            .font(.system(size: 19))
-            .foregroundStyle(palette.muted)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 40)
-    }
-
-    /// Lo que se dijo (pequeño, en gris) y su traducción debajo (grande). Las frases de la otra
-    /// persona van a la izquierda; las del usuario ("Responder hablando"), a la derecha, como en
-    /// cualquier chat.
-    private func messageView(for exchange: ConversationExchange) -> some View {
-        let isMine = exchange.speaker == .me
-        let alignment: HorizontalAlignment = isMine ? .trailing : .leading
-        let textAlignment: TextAlignment = isMine ? .trailing : .leading
-        return VStack(alignment: alignment, spacing: 6) {
-            // Palabras dudosas en naranja (paso 11): si la traducción suena rara, es por ellas.
-            Text(exchange.highlightedOriginal)
-                .font(.system(size: 15))
-                .foregroundStyle(palette.muted)
-            Text(exchange.translation)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(palette.ink)
-            if !exchange.uncertainWords.isEmpty {
-                UncertainTranslationNote()
-            }
-            if exchange.isEdited {
-                EditedBadge()
-            }
-        }
-        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: exchange.uncertainWords)
-        .multilineTextAlignment(textAlignment)
-        .padding(isMine ? .leading : .trailing, 32)
-        .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
-        .contentShape(Rectangle())
-        // Mantener pulsado para copiar (sustituye al botón "Copiar" de la tarjeta).
-        .contextMenu {
-            // Corregir una frase que no se entendió bien (también con la conversación en marcha).
-            Button {
-                editingExchange = exchange
-            } label: {
-                Label("Editar frase", systemImage: "pencil")
-            }
-            StudySaveButton(studyStore: studyStore, exchange: exchange)
-            Button {
-                UIPasteboard.general.string = exchange.translation
-            } label: {
-                Label("Copiar traducción", systemImage: "doc.on.doc")
-            }
-            Button {
-                UIPasteboard.general.string = exchange.original
-            } label: {
-                Label("Copiar original", systemImage: "doc.on.doc")
-            }
-        }
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
-    }
-
-    /// Lo que se está diciendo ahora y todavía no tiene traducción. `nil` si no hay nada o si
-    /// es la misma frase que la última ya traducida (el transcript se queda con la frase anterior
-    /// hasta que el reconocedor oye la siguiente, y no hay que pintarla dos veces).
-    private var liveTranscript: String? {
-        let text = viewModel.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, viewModel.state == .listening, viewModel.replyPhase == .idle else { return nil }
-        // Se compara con la última frase de la OTRA persona: la última del chat puede ser una
-        // respuesta del usuario.
-        let lastFromOther = viewModel.exchanges.last { $0.speaker == .other }?.original
-        if lastFromOther == text, !viewModel.isTranslating {
-            return nil
-        }
-        return text
-    }
-
-    private func liveMessageView(_ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(text)
-                    .font(.system(size: 17))
-                    .foregroundStyle(palette.inInk)
-                if !viewModel.isTranslating {
-                    BlinkingCaret(color: Palette.accent)
-                }
-            }
-            if viewModel.isTranslating {
-                TypingDots(color: Palette.accent)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Lo que el usuario va diciendo mientras mantiene "Responder" (a la derecha, como sus
-    /// frases), y los puntos mientras se traduce al soltar.
-    private var liveReplyView: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            if !viewModel.replyTranscript.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(viewModel.replyTranscript)
-                        .font(.system(size: 17))
-                        .foregroundStyle(palette.inInk)
-                        .multilineTextAlignment(.trailing)
-                    if viewModel.replyPhase == .speaking {
-                        BlinkingCaret(color: Palette.accent)
-                    }
-                }
-            } else if viewModel.replyPhase == .speaking {
-                Text("Habla en español…")
-                    .font(.system(size: 17))
-                    .foregroundStyle(palette.muted)
-            }
-            if viewModel.replyPhase == .translating {
-                TypingDots(color: Palette.accent)
-            }
-        }
-        .padding(.leading, 32)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-
-    /// Errores al final del chat: el bloqueante (`state == .error`, p. ej. permiso denegado) y
-    /// el no bloqueante (`lastError`, p. ej. una frase que no se pudo traducir), que antes no se
-    /// mostraba en ningún sitio.
-    @ViewBuilder
-    private var statusMessages: some View {
-        if case .error(let message) = viewModel.state {
-            Label(message, systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.red)
-        } else if let error = viewModel.lastError {
-            Label(error, systemImage: "exclamationmark.circle")
-                .font(.system(size: 14))
-                .foregroundStyle(.orange)
         }
     }
 
@@ -885,87 +709,289 @@ private extension Color {
     }
 }
 
+// MARK: - Chat
+
+/// Toda la conversación de la sesión como un chat. Vista separada de `ContentView` por
+/// rendimiento: lo que cambia varias veces por segundo mientras se habla (la frase en vivo) solo
+/// redibuja esto.
+private struct ChatView: View {
+    let viewModel: SessionViewModel
+    let studyStore: StudyStore
+    let palette: Palette
+    @Binding var editingExchange: ConversationExchange?
+
+    /// Toda la conversación de la sesión, como un chat: cada frase en inglés (pequeña, en gris)
+    /// con su traducción al español debajo (grande, protagonista), y la frase que se está
+    /// diciendo ahora mismo al final, en vivo. Sustituye a las dos tarjetas EN/ES + historial de
+    /// 5 frases (backup en la rama `backup/tarjetas-2026-10-21`).
+    ///
+    /// Pensado para el modo de dos iPhones del futuro (ver docs/ROADMAP.md): cada bloque es una
+    /// frase de un hablante, así que bastará con alinearlos a un lado u otro según quién hable.
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 22) {
+                    if viewModel.exchanges.isEmpty && liveTranscript == nil {
+                        emptyChat
+                    }
+                    ForEach(viewModel.exchanges) { exchange in
+                        messageView(for: exchange)
+                    }
+                    if let liveTranscript {
+                        liveMessageView(liveTranscript)
+                    }
+                    if viewModel.replyPhase != .idle {
+                        liveReplyView
+                    }
+                    statusMessages
+                    Color.clear.frame(height: 1).id(Self.chatBottomID)
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            // Empieza abajo y se queda abajo al crecer (también mientras crece la frase en
+            // vivo), como cualquier app de chat.
+            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            // Animación solo al llegar una frase nueva o cambiar la respuesta. Antes había una
+            // animación por cada palabra reconocida (varias por segundo, acumulándose); mientras
+            // se habla basta con seguir abajo sin animar.
+            .onChange(of: viewModel.exchanges.count) { scrollToBottom(proxy, animated: true) }
+            .onChange(of: viewModel.replyPhase) { scrollToBottom(proxy, animated: true) }
+            .onChange(of: viewModel.transcript) { scrollToBottom(proxy, animated: false) }
+            .onChange(of: viewModel.replyTranscript) { scrollToBottom(proxy, animated: false) }
+            .onChange(of: viewModel.isTranslating) { scrollToBottom(proxy, animated: false) }
+        }
+    }
+
+    private static let chatBottomID = "chat-bottom"
+
+    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool) {
+        if animated {
+            withAnimation(.spring(response: 0.35, dampingFraction: 1.0)) {
+                proxy.scrollTo(Self.chatBottomID, anchor: .bottom)
+            }
+        } else {
+            proxy.scrollTo(Self.chatBottomID, anchor: .bottom)
+        }
+    }
+
+    private var emptyChat: some View {
+        Text("Pulsa el micrófono para empezar.\nLa conversación irá apareciendo aquí.")
+            .font(.system(size: 19))
+            .foregroundStyle(palette.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 40)
+    }
+
+    /// Lo que se dijo (pequeño, en gris) y su traducción debajo (grande). Las frases de la otra
+    /// persona van a la izquierda; las del usuario ("Responder hablando"), a la derecha, como en
+    /// cualquier chat.
+    private func messageView(for exchange: ConversationExchange) -> some View {
+        let isMine = exchange.speaker == .me
+        let alignment: HorizontalAlignment = isMine ? .trailing : .leading
+        let textAlignment: TextAlignment = isMine ? .trailing : .leading
+        return VStack(alignment: alignment, spacing: 6) {
+            // Palabras dudosas en naranja (paso 11): si la traducción suena rara, es por ellas.
+            Text(exchange.highlightedOriginal)
+                .font(.system(size: 15))
+                .foregroundStyle(palette.muted)
+            Text(exchange.translation)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(palette.ink)
+            if !exchange.uncertainWords.isEmpty {
+                UncertainTranslationNote()
+            }
+            if exchange.isEdited {
+                EditedBadge()
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 1.0), value: exchange.uncertainWords)
+        .multilineTextAlignment(textAlignment)
+        .padding(isMine ? .leading : .trailing, 32)
+        .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
+        .contentShape(Rectangle())
+        // Mantener pulsado para copiar (sustituye al botón "Copiar" de la tarjeta).
+        .contextMenu {
+            // Corregir una frase que no se entendió bien (también con la conversación en marcha).
+            Button {
+                editingExchange = exchange
+            } label: {
+                Label("Editar frase", systemImage: "pencil")
+            }
+            StudySaveButton(studyStore: studyStore, exchange: exchange)
+            Button {
+                UIPasteboard.general.string = exchange.translation
+            } label: {
+                Label("Copiar traducción", systemImage: "doc.on.doc")
+            }
+            Button {
+                UIPasteboard.general.string = exchange.original
+            } label: {
+                Label("Copiar original", systemImage: "doc.on.doc")
+            }
+        }
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
+    }
+
+    /// Lo que se está diciendo ahora y todavía no tiene traducción. `nil` si no hay nada o si
+    /// es la misma frase que la última ya traducida (el transcript se queda con la frase anterior
+    /// hasta que el reconocedor oye la siguiente, y no hay que pintarla dos veces).
+    private var liveTranscript: String? {
+        let text = viewModel.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, viewModel.state == .listening, viewModel.replyPhase == .idle else { return nil }
+        // Se compara con la última frase de la OTRA persona: la última del chat puede ser una
+        // respuesta del usuario.
+        let lastFromOther = viewModel.exchanges.last { $0.speaker == .other }?.original
+        if lastFromOther == text, !viewModel.isTranslating {
+            return nil
+        }
+        return text
+    }
+
+    private func liveMessageView(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(text)
+                    .font(.system(size: 17))
+                    .foregroundStyle(palette.inInk)
+                if !viewModel.isTranslating {
+                    BlinkingCaret(color: Palette.accent)
+                }
+            }
+            if viewModel.isTranslating {
+                TypingDots(color: Palette.accent)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Lo que el usuario va diciendo mientras mantiene "Responder" (a la derecha, como sus
+    /// frases), y los puntos mientras se traduce al soltar.
+    private var liveReplyView: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            if !viewModel.replyTranscript.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(viewModel.replyTranscript)
+                        .font(.system(size: 17))
+                        .foregroundStyle(palette.inInk)
+                        .multilineTextAlignment(.trailing)
+                    if viewModel.replyPhase == .speaking {
+                        BlinkingCaret(color: Palette.accent)
+                    }
+                }
+            } else if viewModel.replyPhase == .speaking {
+                Text("Habla en español…")
+                    .font(.system(size: 17))
+                    .foregroundStyle(palette.muted)
+            }
+            if viewModel.replyPhase == .translating {
+                TypingDots(color: Palette.accent)
+            }
+        }
+        .padding(.leading, 32)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    /// Errores al final del chat: el bloqueante (`state == .error`, p. ej. permiso denegado) y
+    /// el no bloqueante (`lastError`, p. ej. una frase que no se pudo traducir), que antes no se
+    /// mostraba en ningún sitio.
+    @ViewBuilder
+    private var statusMessages: some View {
+        if case .error(let message) = viewModel.state {
+            Label(message, systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.red)
+        } else if let error = viewModel.lastError {
+            Label(error, systemImage: "exclamationmark.circle")
+                .font(.system(size: 14))
+                .foregroundStyle(.orange)
+        }
+    }
+
+}
+
 /// Dos círculos rellenos que crecen desde el tamaño del botón hasta `maxScale` mientras se
 /// desvanecen, desfasados entre sí — igual que el mockup (`@keyframes vt-ring`). Marco fijo
-/// (`diameter`) y solo `scaleEffect`/`opacity` cambian por fotograma: cambiar el `.frame()` en
-/// cada tick hace que el contenedor se reajuste sin parar y la pantalla alrededor "rebote" — ver
-/// PROJECT_STATUS.md §3.
+/// (`diameter`) y solo `scaleEffect`/`opacity` cambian: cambiar el `.frame()` hace que el
+/// contenedor se reajuste sin parar y la pantalla alrededor "rebote" — ver PROJECT_STATUS.md §3.
+///
+/// Animación repetida (`repeatForever`) en vez de `TimelineView(.animation)`: esta recalculaba la
+/// vista en cada fotograma (hasta 120 por segundo en un iPhone con ProMotion) durante TODA la
+/// conversación, con el coste de batería y de hilo principal que eso supone. Así SwiftUI solo
+/// interpola la escala y la opacidad (mejora de rendimiento, 22/10/2026).
 private struct PulsingRings: View {
     let color: Color
     let diameter: CGFloat
     let duration: Double
     let maxScale: CGFloat
+    @State private var isExpanded = false
 
     var body: some View {
-        TimelineView(.animation) { context in
-            ZStack {
-                ForEach(0..<2, id: \.self) { index in
-                    let phase = phase(at: context.date, index: index)
-                    Circle()
-                        .fill(color)
-                        .frame(width: diameter, height: diameter)
-                        .scaleEffect(1 + phase * (maxScale - 1))
-                        .opacity(0.55 * (1 - phase))
-                }
+        ZStack {
+            ForEach(0..<2, id: \.self) { index in
+                Circle()
+                    .fill(color)
+                    .frame(width: diameter, height: diameter)
+                    .scaleEffect(isExpanded ? maxScale : 1)
+                    .opacity(isExpanded ? 0 : 0.55)
+                    .animation(
+                        .linear(duration: duration)
+                            .repeatForever(autoreverses: false)
+                            // El segundo anillo empieza a mitad de ciclo, como antes.
+                            .delay(duration / 2 * Double(index)),
+                        value: isExpanded
+                    )
             }
         }
-    }
-
-    private func phase(at date: Date, index: Int) -> Double {
-        let offset = duration / 2 * Double(index)
-        let t = (date.timeIntervalSinceReferenceDate + offset) / duration
-        return t - t.rounded(.down)
+        .onAppear { isExpanded = true }
     }
 }
 
-/// Cursor parpadeante tras la transcripción en vivo (`@keyframes vt-blink` del mockup).
+/// Cursor parpadeante tras la transcripción en vivo (`@keyframes vt-blink` del mockup). Solo
+/// cambia dos veces por segundo, así que se redibuja dos veces por segundo
+/// (`TimelineView(.periodic)`), no en cada fotograma.
 private struct BlinkingCaret: View {
     let color: Color
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
             Rectangle()
                 .fill(color)
                 .frame(width: 2, height: 18)
-                .opacity(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) < 0.5 ? 1 : 0)
+                .opacity(Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0 ? 1 : 0)
         }
     }
 }
 
 /// Los tres puntos "escribiendo" mientras se espera la traducción de la frase ya capturada
 /// (`@keyframes vt-type` del mockup): suben y se iluminan en cascada, con marco fijo por punto.
+/// Animación repetida en vez de `TimelineView(.animation)` (ver `PulsingRings`).
 private struct TypingDots: View {
     let color: Color
+    @State private var isUp = false
 
     var body: some View {
-        TimelineView(.animation) { context in
-            HStack(spacing: 6) {
-                ForEach(0..<3, id: \.self) { index in
-                    let phase = bouncePhase(at: context.date, index: index)
-                    Circle()
-                        .fill(color)
-                        .frame(width: 8, height: 8)
-                        .opacity(0.25 + 0.75 * phase)
-                        .offset(y: -3 * phase)
-                }
+        HStack(spacing: 6) {
+            ForEach(0..<3, id: \.self) { index in
+                Circle()
+                    .fill(color)
+                    .frame(width: 8, height: 8)
+                    .opacity(isUp ? 1 : 0.25)
+                    .offset(y: isUp ? -3 : 0)
+                    .animation(
+                        .easeInOut(duration: 0.45)
+                            .repeatForever(autoreverses: true)
+                            .delay(Double(index) * 0.15),
+                        value: isUp
+                    )
             }
         }
-    }
-
-    private func bouncePhase(at date: Date, index: Int) -> Double {
-        let period = 1.2
-        let delay = Double(index) * 0.15
-        let raw = (date.timeIntervalSinceReferenceDate - delay) / period
-        let t = raw - raw.rounded(.down)
-        if t < 0.4 { return t / 0.4 }
-        if t < 0.8 { return 1 - (t - 0.4) / 0.4 }
-        return 0
+        .onAppear { isUp = true }
     }
 }
 
-/// Feedback instantáneo al tocar (no al soltar): la escala cambia en cuanto `isPressed` pasa a
-/// `true`, con un spring crítico (sin rebote) — ver docs/apple-design sobre por qué la
-/// respuesta al tacto no puede esperar al gesto completo.
 private struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

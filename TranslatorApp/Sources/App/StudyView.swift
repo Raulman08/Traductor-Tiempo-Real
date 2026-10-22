@@ -31,7 +31,7 @@ struct StudyView: View {
                                 Label(reviewButtonTitle, systemImage: "play.fill")
                                     .font(.system(size: 17, weight: .semibold))
                             }
-                            .disabled(store.dueCards.isEmpty)
+                            .disabled(store.dueCount == 0)
                         } footer: {
                             Text("Di cada frase en inglés: el iPhone te escucha y te dice si está bien. A la primera, el siguiente repaso se aleja (1, 3, 7, 14 y 30 días); si necesitas reintentos o ayuda, vuelve mañana.")
                         }
@@ -79,7 +79,7 @@ struct StudyView: View {
     }
 
     private var reviewButtonTitle: String {
-        switch store.dueCards.count {
+        switch store.dueCount {
         case 0: "Nada que repasar hoy"
         case 1: "Repasar 1 frase"
         case let count: "Repasar \(count) frases"
