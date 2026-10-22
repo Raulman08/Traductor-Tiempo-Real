@@ -37,9 +37,9 @@ hasta que se confirme en el Mac/iPhone.**
 | — | Editar frases a mano (en vivo y en el historial) | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Hecho — funciona, incluidos los arreglos (22/10/2026)** |
 | — | Rendimiento: animaciones, redibujado del chat, desplazamiento, PDF, guardado en disco | Rendimiento | **Hecho (22/10/2026)** |
-| — | **Modo de dos iPhones** (prototipo) | Funcionalidad | **Probado con dos iPhones: funciona, con 3 problemas → arreglos en código, pendientes de probar** (ver "Primera prueba con dos iPhones") |
-| — | Repaso: guardar solo una parte de una frase (palabras o un trozo) | Funcionalidad (pedida por el usuario) | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
-| — | Bug: con auriculares, la respuesta en inglés sonaba bajito por el auricular de llamadas | Fiabilidad | **Arreglo en código — pendiente de probar** (ver al final) |
+| — | **Modo de dos iPhones** (prototipo) | Funcionalidad | **Hecho — probado con dos iPhones, incluidos los arreglos ("Mantener para hablar", micro que se quedaba mudo, nombre "Con…") (22/10/2026)** |
+| — | Repaso: guardar solo una parte de una frase (palabras o un trozo) | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
+| — | Bug: con auriculares, la respuesta en inglés sonaba bajito por el auricular de llamadas | Fiabilidad | **Resuelto — confirmado (22/10/2026)** |
 | — | Batería: exploración de cómo bajar la CPU | Rendimiento | **Análisis hecho, sin implementar** (ver al final) |
 | — | Bug: al abrir la app sale 2 veces el aviso de idiomas del sistema | Interfaz | **Arreglo en código — pendiente de probar** (ver al final) |
 | — | **Bug: el botón Iniciar se queda en blanco antes de ponerse verde** | Fiabilidad | **Resuelto (2º intento) — confirmado (22/10/2026)** |
@@ -1895,3 +1895,31 @@ isSpeakerOverridden`: como ya constaba como forzado, **no lo volvía a forzar**.
 **Probarlo:** con un auricular puesto, responder: el inglés debe sonar **alto por el altavoz**;
 después, la otra persona se vuelve a oír por el auricular. En la consola, la línea "Altavoz
 forzado; salida:" debería decir "Altavoz" (o "Speaker"); si dice "Receptor"/"Receiver", pasármela.
+
+---
+
+## Estado al cierre del 22/10/2026
+
+**Confirmado por el usuario: todo lo probado funciona** — modo de dos iPhones con sus arreglos
+("Mantener para hablar", micro que se quedaba mudo, nombre "Con <persona>"), guardar una parte
+de una frase para el Repaso, y la respuesta en inglés alta por el altavoz con auriculares.
+
+**Quedan sin confirmar** (no son fallos conocidos, solo falta probarlos a propósito):
+- Paso 3: ajuste a 400 ms tras punto (que no corte frases con pausa para pensar).
+- Paso 5: ritmo adaptativo de la voz en un monólogo largo.
+- Paso 8a: atajo con el botón de Acción, con la app cerrada y con Siri.
+- Paso 11: palabras dudosas en naranja (todavía no ha salido ninguna).
+- Aviso de idiomas al abrir la app (que no vuelva a salir dos veces).
+- Recuperación del audio tras una llamada o al conectar/desconectar auriculares.
+
+**Siguiente propuesto:**
+1. **Batería — puerta de voz (VAD)** con pre-escucha + parar los anillos en silencio (opciones A
+   y B del análisis de batería). Con la misma medición de volumen: en el modo de dos iPhones
+   "Siempre escuchando", quedarse solo con la voz cercana.
+2. 8b: control en el Centro de Control y traducción en la pantalla de bloqueo (necesita
+   extensión de widgets).
+3. Fase 4: distribución (TestFlight / App Store, cuenta de pago) — imprescindible para que el
+   modo de dos iPhones lo use alguien que no sea de casa.
+
+**Backups disponibles:** `backup/tarjetas-2026-10-21`, `backup/menu-flotante-2026-10-22`,
+`backup/antes-dos-iphones-2026-10-22` (ramas, con carpeta y README las dos últimas).

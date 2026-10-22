@@ -1,10 +1,40 @@
 # Estado del proyecto — Traductor en tiempo real
 
-Última actualización: ronda 5 (20/10/2026) — empieza el plan de mejoras de rendimiento y
-funcionalidades; **el seguimiento paso a paso está en [docs/MEJORAS.md](docs/MEJORAS.md)**. Ver
-`git log` para el detalle commit a commit.
+Última actualización: ronda 6 (22/10/2026). **El seguimiento detallado, paso a paso, está en
+[docs/MEJORAS.md](docs/MEJORAS.md)** (al final, "Estado al cierre del 22/10/2026"). Ver `git log`
+para el detalle commit a commit.
 
-## 1. Resumen del estado actual
+## 0. Estado actual (22/10/2026) — todo probado en dispositivo real
+
+Además de lo de la Fase 1 (sección 1, más abajo, que queda como historia):
+
+- **Chat** con toda la conversación (lo dicho en pequeño, la traducción en grande; lo propio a
+  la derecha). Menú lateral (⋯ o deslizar desde el borde derecho) con Conversaciones guardadas,
+  Repaso, Dos iPhones y Glosario.
+- **Responder hablando** (mantener, hablar español, soltar → inglés alto por el altavoz, también
+  con auriculares). Un solo reconocedor activo a la vez (el de la otra persona se suspende).
+- **Pausa** sin terminar la conversación; **editar frases** a mano (en vivo y en el historial,
+  con volver a traducir).
+- **Conversaciones guardadas:** buscar (con resaltado), exportar a texto o PDF, seleccionar y
+  borrar varias, renombrar; **resumen y preguntas con Apple Intelligence**.
+- **Aprender inglés:** guardar frases enteras, una parte o palabras escritas a mano; repaso
+  **hablado** (el iPhone comprueba lo que dices), repetición espaciada, pronunciación normal y
+  lenta, explicación con IA (con la frase de contexto).
+- **Glosario personal** (acierto parcial: "Raul" a veces sale "Rahul").
+- **Modo de dos iPhones** (MultipeerConnectivity, sin internet): cada uno habla en su idioma y
+  oye al otro traducido en su iPhone; "Mantener para hablar" por defecto; chat compartido; cada
+  uno guarda la conversación ("Con <persona> · fecha").
+- **Rendimiento:** frases cortadas por puntuación (retraso medio ~0,6-0,75 s), precalentamiento
+  de traducción y voz, audio y reconocedor fuera del hilo principal, animaciones sin redibujar
+  cada fotograma, chat en vista aparte, guardado en disco en segundo plano. Energía: "High"
+  (zona baja); siguiente paso propuesto: puerta de voz (ver MEJORAS.md).
+- Funciona con **cualquier auricular o sin auriculares** (a diferencia de la traducción en
+  directo de Apple, que exige AirPods compatibles).
+
+Sin confirmar todavía (ver MEJORAS.md): ajuste de 400 ms, ritmo adaptativo en monólogos, atajo
+del botón de Acción/Siri, palabras dudosas, recuperación tras llamadas.
+
+## 1. Resumen del estado (Fase 1, histórico)
 
 **Fase 0 (esqueleto) y Fase 1 (Opción B: motor 100% en el iPhone) están funcionalmente
 completas y probadas en dispositivo real.** Fase 2 (servidor en casa) y Fase 3 (clonación de
@@ -47,13 +77,13 @@ Lo que funciona hoy, de punta a punta, en un iPhone real con auriculares:
 
 - Botón para limpiar la pantalla al terminar una conversación (icono de goma en la cabecera,
   solo con la sesión parada; no borra lo guardado). Probado en dispositivo real.
-- Glosario personal (icono del libro en la cabecera): palabras y nombres que el reconocedor debe
-  preferir. Pendiente de probar en dispositivo real — ver `docs/MEJORAS.md` §4.
+- Glosario personal (ahora en el menú lateral): palabras y nombres que el reconocedor debe
+  preferir. Probado en dispositivo real (acierto parcial) — ver `docs/MEJORAS.md` §4.
 - Resumen y preguntas sobre conversaciones guardadas con Apple Intelligence (en el iPhone, sin
   red). Probado en dispositivo real — ver `docs/MEJORAS.md` §7.
-- Aprender inglés (birrete en la cabecera): frases guardadas desde el chat o el historial,
-  repaso con tarjetas y repetición espaciada, pronunciación y explicación con IA. Pendiente de
-  probar — ver `docs/MEJORAS.md` §12.
+- Aprender inglés (ahora en el menú lateral): frases guardadas desde el chat o el historial,
+  repaso hablado y repetición espaciada, pronunciación y explicación con IA. Probado — ver
+  `docs/MEJORAS.md` §12.
 - Conversaciones guardadas: cada sesión se guarda al pulsar "Detener" (`ConversationStore`, JSON
   en `Documents`) y se consulta/renombra/elimina desde `SavedConversationsView`.
 - Recuperación del audio tras llamadas o cambio de auriculares (`recoverPipeline()`; pendiente
