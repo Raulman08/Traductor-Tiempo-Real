@@ -35,8 +35,16 @@ struct StudyCard: Identifiable, Codable, Hashable {
 final class StudyStore {
     /// Días hasta el siguiente repaso según el nivel tras acertar. Nivel 0 = repasar ya.
     static let intervals: [Int] = [0, 1, 3, 7, 14, 30]
-    /// Si se falla, se vuelve a preguntar dentro de la misma sesión de repaso.
-    private static let retryAfterFailure: TimeInterval = 60
+    /// Cómo fue el repaso de una frase (se practica diciéndola en voz alta, ver
+    /// `StudyReviewView`).
+    enum ReviewResult {
+        /// Dicha bien al primer intento y sin pistas: sube de nivel.
+        case firstTry
+        /// Dicha bien, pero tras reintentos o con pista/escuchándola: vuelve a empezar, mañana.
+        case afterRetries
+        /// Saltada sin decirla bien: vuelve a empezar y se pregunta otra vez en esta sesión.
+        case skipped
+    }
 
     private(set) var cards: [StudyCard] = []
     private let fileURL: URL
@@ -67,20 +75,29 @@ final class StudyStore {
         persist()
     }
 
-    /// Resultado de un repaso. Acierto: sube un nivel y el siguiente repaso se aleja (1, 3, 7,
-    /// 14, 30 días). Fallo: vuelve al nivel 0 y se pregunta otra vez en esta misma sesión.
-    func review(_ id: UUID, knewIt: Bool) {
+    /// Resultado de un repaso. A la primera: sube un nivel y el siguiente repaso se aleja (1, 3,
+    /// 7, 14, 30 días). Tras reintentos: vuelve al nivel 0 y toca mañana (ya se ha practicado
+    /// hasta decirla bien). Saltada: nivel 0 y para ya (la sesión la vuelve a preguntar al final).
+    func review(_ id: UUID, result: ReviewResult) {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
         cards[index].timesReviewed += 1
-        if knewIt {
+        switch result {
+        case .firstTry:
             let level = min(cards[index].level + 1, Self.intervals.count - 1)
             cards[index].level = level
-            cards[index].dueAt = Calendar.current.date(byAdding: .day, value: Self.intervals[level], to: .now) ?? .now
-        } else {
+            cards[index].dueAt = Self.date(inDays: Self.intervals[level])
+        case .afterRetries:
             cards[index].level = 0
-            cards[index].dueAt = Date.now.addingTimeInterval(Self.retryAfterFailure)
+            cards[index].dueAt = Self.date(inDays: 1)
+        case .skipped:
+            cards[index].level = 0
+            cards[index].dueAt = .now
         }
         persist()
+    }
+
+    private static func date(inDays days: Int) -> Date {
+        Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now
     }
 
     func setExplanation(_ explanation: String, for id: UUID) {

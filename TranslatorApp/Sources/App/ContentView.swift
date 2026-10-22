@@ -103,9 +103,7 @@ struct ContentView: View {
                     clearConversationButton
                         .transition(.opacity)
                 }
-                glossaryButton
-                studyButton
-                savedConversationsButton
+                moreMenu
             }
             .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.hasConversationOnScreen)
             // Vibración al limpiar. Va en el contenedor y no en el botón, porque el botón
@@ -133,48 +131,55 @@ struct ContentView: View {
         .accessibilityHint("Quita la última conversación de la pantalla. Sigue disponible en Conversaciones guardadas.")
     }
 
-    private var glossaryButton: some View {
-        Button {
-            showGlossary = true
+    /// Menú ⋯ con las pantallas secundarias. Antes eran tres iconos sueltos en la cabecera y,
+    /// junto a "EN → ES" y la goma, la llenaban demasiado (petición del usuario, 22/10/2026).
+    /// El punto naranja avisa de que hay frases para repasar hoy.
+    private var moreMenu: some View {
+        Menu {
+            Button {
+                showSavedConversations = true
+            } label: {
+                Label("Conversaciones guardadas", systemImage: "clock.arrow.circlepath")
+            }
+            Button {
+                openStudy()
+            } label: {
+                Label(studyMenuTitle, systemImage: "graduationcap")
+            }
+            Button {
+                showGlossary = true
+            } label: {
+                Label("Glosario", systemImage: "character.book.closed")
+            }
         } label: {
-            Image(systemName: "character.book.closed")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(palette.muted)
-        }
-        .accessibilityLabel("Glosario")
-        .accessibilityHint("Palabras y nombres que el traductor debe reconocer mejor.")
-    }
-
-    /// Repaso para aprender inglés (paso 12). Un punto naranja si hay frases para repasar hoy.
-    private var studyButton: some View {
-        Button {
-            showStudy = true
-        } label: {
-            Image(systemName: "graduationcap")
-                .font(.system(size: 15, weight: .semibold))
+            Image(systemName: "ellipsis.circle")
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(palette.muted)
                 .overlay(alignment: .topTrailing) {
                     if !studyStore.dueCards.isEmpty {
                         Circle()
                             .fill(.orange)
                             .frame(width: 7, height: 7)
-                            .offset(x: 3, y: -2)
+                            .offset(x: 2, y: -1)
                     }
                 }
+                .contentShape(Rectangle())
         }
-        .accessibilityLabel("Repaso")
-        .accessibilityHint(studyStore.dueCards.isEmpty ? "" : "Hay frases para repasar hoy.")
+        .accessibilityLabel("Más opciones")
     }
 
-    private var savedConversationsButton: some View {
-        Button {
-            showSavedConversations = true
-        } label: {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(palette.muted)
+    private var studyMenuTitle: String {
+        let due = studyStore.dueCards.count
+        return due == 0 ? "Repaso" : "Repaso (\(due) para hoy)"
+    }
+
+    /// El repaso usa el micrófono para escuchar cómo dices cada frase: si hay una sesión de
+    /// traducción en marcha se detiene antes (y se guarda, como al pulsar Detener).
+    private func openStudy() {
+        if viewModel.state == .listening {
+            viewModel.toggle()
         }
-        .accessibilityLabel("Conversaciones guardadas")
+        showStudy = true
     }
 
     private var statusChip: some View {

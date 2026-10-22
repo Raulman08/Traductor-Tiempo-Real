@@ -33,7 +33,8 @@ hasta que se confirme en el Mac/iPhone.**
 | 9 | Frases rápidas para responder en inglés por el altavoz | Funcionalidad | Pendiente |
 | 10 | Modos de contexto (médico, trabajo, viaje): glosario + frases rápidas | Funcionalidad | Pendiente (depende de 4 y 9) |
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Hecho en código — pendiente de probar** (archivo nuevo: regenerar) |
-| 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **Hecho en código — pendiente de probar** (archivos nuevos: regenerar) |
+| 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **1ª versión probada: funciona (22/10/2026)**. 2ª versión (repaso hablado) en código, pendiente de probar |
+| — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho en código — pendiente de probar** |
 | 13 | Buscar en el historial, exportar a texto/PDF, compartir | Funcionalidad | Pendiente |
 
 ## Plan revisado (21/10/2026): pensando en el modo de dos iPhones
@@ -1141,3 +1142,54 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 6. Abrir una frase → altavoz (pronunciación) → **Explicar con IA**. Luego, en un repaso, la
    explicación aparece al ver la respuesta.
 7. Cerrar y abrir la app: las frases y su progreso siguen ahí.
+
+### Resultado de la 1ª versión y cambios pedidos (22/10/2026)
+
+El usuario confirma que **funciona bien**. Pide dos cambios:
+
+**1. Cabecera demasiado llena.** Con "EN → ES", la goma, el glosario, el repaso y el reloj
+quedaba fea. Ahora solo quedan **"EN → ES" y la goma**; lo demás va en un **menú ⋯**
+(`ContentView.moreMenu`): *Conversaciones guardadas*, *Repaso* (con "N para hoy") y *Glosario*.
+El punto naranja de "hay frases para hoy" pasa al ⋯. Abrir *Repaso* detiene (y guarda) la sesión
+de traducción si estaba en marcha, porque el repaso usa el micrófono.
+
+**2. Repaso hablado en vez de "La sabía / No la sabía".** Ahora hay que **decir la frase**:
+- Se ve el español → **mantener pulsado el micrófono** y decirla en inglés → soltar.
+- `SpeechPractice` (nuevo, `App/StudyPractice.swift`): reconoce en inglés (en el iPhone) con un
+  `AudioEngineManager` propio, y al soltar espera el resultado definitivo (hasta 1,5 s) para
+  tener la confianza de cada palabra.
+- `PracticeScoring`: compara palabra a palabra con la frase correcta (subsecuencia común más
+  larga: perdona palabras de más o de menos), sin mayúsculas ni signos, con contracciones
+  desplegadas ("I'm" = "I am") y números 0-12 ("2" = "two"). Bien dicha si acierta **≥ 90 %**
+  de las palabras (en frases cortas, todas).
+- Resultado: la frase correcta con las palabras dichas bien en **verde**, las que faltan en
+  **rojo** (ocultas como "•••" mientras no se pida pista, para que reintentar siga siendo
+  recordar y no leer) y las de **pronunciación mejorable en naranja** (las entendió, pero con
+  confianza < 0,5). Debajo: "Has dicho: «…»".
+- **Reintentar** las veces que haga falta. Ayudas: **Escuchar** (pronunciación), **Pista**
+  (muestra la frase) y **Saltar**.
+- Progreso (`StudyStore.review(_:result:)`): **a la primera y sin ayudas** → sube de nivel;
+  **tras reintentos o con ayuda** → nivel 0, vuelve mañana; **saltada** → nivel 0 y se
+  pregunta otra vez al final de la sesión.
+- **Límite honesto:** el iPhone no puntúa la pronunciación como tal (no hay API gratuita para
+  eso); mide si te entiende y con qué seguridad, que es lo que importa para que te entiendan
+  al hablar.
+
+### Cómo probar la 2ª versión
+
+**Archivo nuevo: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. Compila (si no, pasarme el error).
+2. Cabecera: solo "EN → ES", la goma (al terminar) y ⋯. El menú abre las tres pantallas.
+3. Repaso → "Repasar N frases" → mantener el micro y decir la frase **bien** → "¡Muy bien!" en
+   verde → Siguiente.
+4. Decirla **mal o incompleta** → palabras que faltan en rojo como "•••" → reintentar hasta
+   decirla bien.
+5. Probar Escuchar, Pista y Saltar (la saltada vuelve al final).
+6. Frases con "I'm", "don't" o números: decirlas de la otra forma ("I am") también vale.
+7. Al cerrar el repaso y volver al traductor, el micro funciona normal.
