@@ -14,9 +14,9 @@ struct ContentView: View {
     @State private var viewModel: SessionViewModel
     @State private var showLatencyDetail = false
     @State private var showSavedConversations = false
-    @State private var glossaryStore = GlossaryStore()
+    @State private var glossaryStore = AppModel.shared.glossaryStore
     @State private var showGlossary = false
-    @State private var studyStore = StudyStore()
+    @State private var studyStore = AppModel.shared.studyStore
     @State private var showStudy = false
     /// Modo conversación con dos iPhones (pantalla aparte, `TwoPhoneView`).
     @State private var showTwoPhone = false
@@ -40,12 +40,9 @@ struct ContentView: View {
     private var palette: Palette { Palette.current(for: colorScheme) }
 
     init() {
-        // `viewModel` necesita el mismo `conversationStore` para poder guardar la sesión al
-        // parar — se construyen juntos aquí en vez de dar un valor por defecto a `viewModel`,
-        // que no podría capturar una instancia que todavía no existe.
-        let store = ConversationStore()
-        _conversationStore = State(initialValue: store)
-        _viewModel = State(initialValue: SessionViewModel(conversationStore: store))
+        // Los mismos para todas las pantallas (ver `AppModel`).
+        _conversationStore = State(initialValue: AppModel.shared.conversationStore)
+        _viewModel = State(initialValue: AppModel.shared.viewModel)
     }
 
     var body: some View {
@@ -89,10 +86,6 @@ struct ContentView: View {
             let granted = await AVAudioApplication.requestRecordPermission()
             if !granted {
                 viewModel.reportMicrophonePermissionDenied()
-            }
-            // Una Live Activity que quedó de una sesión cerrada de golpe ya no sirve.
-            if !viewModel.isInSession {
-                await TranslationActivityAttributes.endAll()
             }
             // Órdenes de los atajos (Siri, Atajos, botón de Acción, Centro de Control) y de los
             // botones de la Live Activity. Si una abrió la app en frío, llegó antes de que

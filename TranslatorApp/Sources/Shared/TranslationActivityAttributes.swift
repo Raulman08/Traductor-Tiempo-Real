@@ -27,8 +27,8 @@ nonisolated struct TranslationActivityAttributes: ActivityAttributes {
 }
 
 extension TranslationActivityAttributes {
-    /// Cierra todas las de la app: al abrirla (una que quedó de una sesión que se cerró de golpe)
-    /// o al pulsar Detener en una cuya app ya no está en marcha.
+    /// Cierra todas las de la app: al pulsar Pausa o Detener en una cuya app ya no está en marcha
+    /// (se cerró de golpe).
     static func endAll() async {
         for activity in Activity<TranslationActivityAttributes>.activities {
             await activity.end(nil, dismissalPolicy: .immediate)

@@ -2451,3 +2451,15 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 5. **Centro de Control:** abrirlo → mantener pulsado un hueco → "Añadir un control" → buscar
    "Traductor" → "Traducir". Tocarlo: abre la app y empieza a escuchar; otra vez: se detiene.
 6. Si no sale la Live Activity: Ajustes → Traductor → Live Activities activado.
+
+### 1ª prueba de 8b (23/10/2026): desde el Centro de Control traduce (se oye) pero no sale ningún texto
+
+**Causa:** `ContentView.init()` creaba su propio `SessionViewModel` (y los almacenes). Al abrir la
+app desde el control, iOS puede crear la pantalla dos veces: la primera recogía "iniciar" y se
+quedaba traduciendo por detrás, y la que se ve tenía una sesión vacía. Con los atajos en frío
+(botón de Acción, Siri) podía pasar lo mismo.
+
+**Arreglo:** `AppModel.shared` (`App/AppModel.swift`) tiene la sesión, las conversaciones, el
+glosario y el repaso, uno solo para toda la app; cualquier pantalla muestra esos. La limpieza de
+Live Activities huérfanas pasa a `AppModel` (una vez al arrancar, solo las que ya había): desde
+`ContentView`, una segunda pantalla podía cerrar la que acababa de crear la primera.
