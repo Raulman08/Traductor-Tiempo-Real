@@ -265,9 +265,14 @@ final class OnDeviceEngine: TranslationEngine {
         return (0..<overlap).filter { normalized(words[$0].word) == reference[$0] }.count
     }
 
-    private static func mostlyMatches(_ words: [WordConfidence], _ reference: [String]) -> Bool {
-        let overlap = min(words.count, reference.count)
-        return overlap > 0 && matchCount(words, reference) * 2 >= overlap
+    /// El texto empieza por TODO lo traducido en este reconocimiento (con alguna palabra rehecha
+    /// como mucho la mitad; exacto si es muy corto, para no confundir "Yes" con otra frase que
+    /// empiece por "Yes").
+    private func containsFullHistory(_ words: [WordConfidence]) -> Bool {
+        let history = committedHistory
+        guard !history.isEmpty, words.count >= history.count else { return false }
+        let matches = Self.matchCount(words, history)
+        return history.count < 3 ? matches == history.count : matches * 2 >= history.count
     }
 
     private static func normalized(_ word: String) -> String {
@@ -282,17 +287,19 @@ final class OnDeviceEngine: TranslationEngine {
         // Resultado de un reconocimiento ya cerrado: se ignora (su frase ya se tradujo).
         guard phrase == phraseNumber else { return }
         if let text {
-            if transcriptionWasReset(words) {
-                if Self.mostlyMatches(words, committedHistory), words.count >= committedHistory.count - 1 {
-                    // Ha vuelto a dar el texto completo: lo traducido es todo el historial.
+            if containsFullHistory(words) {
+                // Ha vuelto a dar el texto completo: lo ya traducido es todo el historial. Bug real
+                // (23/10/2026): tras empezar de cero el contador estaba a 0, y al volver a hablar el
+                // reconocedor devolvía la frase anterior + lo nuevo → se repetía la anterior.
+                if committedWordCount != committedHistory.count {
                     print("[Traductor] Reconocimiento (\(direction.rawValue)): vuelve el texto completo, no se repite")
                     committedWordCount = committedHistory.count
                     committedWords = committedHistory
-                } else {
-                    print("[Traductor] Reconocimiento (\(direction.rawValue)): el reconocedor empezó de cero tras una pausa")
-                    committedWordCount = 0
-                    committedWords = []
                 }
+            } else if transcriptionWasReset(words) {
+                print("[Traductor] Reconocimiento (\(direction.rawValue)): el reconocedor empezó de cero tras una pausa")
+                committedWordCount = 0
+                committedWords = []
             }
             latestWords = words
             let pending = Self.pendingPart(of: text, words: words, after: committedWordCount)

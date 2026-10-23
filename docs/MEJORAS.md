@@ -2086,3 +2086,23 @@ se traducía otra vez.
 
 **Probarlo:** `git pull` y Run. Hablar varias frases en inglés con pausas, Responder, más inglés,
 Responder otra vez (varias veces): no debe sonar ninguna frase ya traducida.
+
+### Repetía la primera frase en cuanto se empezaba a decir la segunda (23/10/2026)
+
+**Síntoma (usuario):** traduce la primera frase en inglés; al empezar a decir la siguiente, en
+cuanto detecta voz, vuelve a decir la primera.
+
+**Causa:** el reconocedor alterna. Tras la pausa empieza de cero (se detecta y el contador de
+palabras traducidas pasa a 0), pero al seguir hablando a veces **vuelve a dar el texto completo**
+(frase 1 + lo nuevo). Con el contador a 0, todo parecía nuevo y la frase 1 se traducía otra vez.
+La comprobación del "texto completo" del arreglo anterior solo actuaba con el contador por encima
+de 0, justo al revés de lo que hacía falta.
+
+**Arreglo (`OnDeviceEngine`):** `containsFullHistory` se comprueba **siempre, antes** de mirar si
+ha empezado de cero: si el texto empieza por todo lo traducido en este reconocimiento
+(`committedHistory`), el contador se pone a ese total y solo se traduce lo de después. Con
+historiales muy cortos (1-2 palabras) se exige coincidencia exacta.
+
+**Probarlo:** `git pull` y Run. Frase en inglés → esperar a que suene → otra frase, varias veces
+y con pausas de distinta duración: ninguna debe repetirse ni perderse. Si pasa, pasar las líneas
+`[Traductor] Reconocimiento` de la consola ("empezó de cero" / "vuelve el texto completo").
