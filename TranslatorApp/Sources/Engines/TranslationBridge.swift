@@ -1,5 +1,6 @@
 import Foundation
 import os
+@preconcurrency import Translation
 
 /// Bridges `OnDeviceEngine` (imperative code) with the Translation framework, which only vends a
 /// live `TranslationSession` through the SwiftUI `.translationTask` modifier — see
@@ -45,8 +46,8 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     /// Un puente por sentido, cada uno drenado por su propia vista oculta
     /// (`TranslationSessionHost(direction:)` en `ContentView`): una `TranslationSession` solo
     /// traduce el par con el que se creó.
-    private static let englishToSpanish = TranslationBridge()
-    private static let spanishToEnglish = TranslationBridge()
+    private static let englishToSpanish = TranslationBridge(direction: .englishToSpanish)
+    private static let spanishToEnglish = TranslationBridge(direction: .spanishToEnglish)
 
     static func bridge(for direction: TranslationDirection) -> TranslationBridge {
         switch direction {
@@ -69,13 +70,26 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     }
 
     private let consumer = OSAllocatedUnfairLock(initialState: Consumer())
+    private let direction: TranslationDirection
+    /// `TranslationSession` propia (iOS 26), para traducir sin ninguna pantalla. `AnyObject`
+    /// porque el tipo no existe en iOS 18 y no puede ir en una propiedad.
+    private let directSession = OSAllocatedUnfairLock<AnyObject?>(uncheckedState: nil)
 
-    private init() {}
+    private init(direction: TranslationDirection) {
+        self.direction = direction
+    }
 
     /// Called by `OnDeviceEngine` with English text; suspends until the hidden view's
     /// `TranslationSession` produces a result (or the session reports an error).
+    ///
+    /// Sin ninguna vista enganchada (la app se ha iniciado en segundo plano desde el Centro de
+    /// Control o la Live Activity, sin pantalla), en iOS 26 traduce directamente con su propia
+    /// sesión. En iOS 18 eso no existe: la frase espera a que se abra la app.
     func translate(_ text: String) async throws -> String {
-        try await withCheckedThrowingContinuation { continuation in
+        if #available(iOS 26.0, *), consumer.withLock({ $0.continuation == nil }) {
+            return try await translateDirectly(text)
+        }
+        return try await withCheckedThrowingContinuation { continuation in
             let reply = Reply(continuation)
             let request = Request(text: text, reply: reply)
             let target = consumer.withLock { state -> AsyncStream<Request>.Continuation? in
@@ -90,6 +104,21 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
                 reply.resume(with: .failure(TranslationBridgeError.timedOut))
             }
         }
+    }
+
+    @available(iOS 26.0, *)
+    private func translateDirectly(_ text: String) async throws -> String {
+        let session = directSession.withLockUnchecked { stored -> TranslationSession in
+            if let existing = stored as? TranslationSession { return existing }
+            print("[Traductor] Traducción sin pantalla (\(direction.rawValue))")
+            let created = TranslationSession(
+                installedSource: direction.translationSource,
+                target: direction.translationTarget
+            )
+            stored = created
+            return created
+        }
+        return try await session.translate(text).targetText
     }
 
     /// La vista oculta se engancha al empezar su `.translationTask` y traduce lo que salga de

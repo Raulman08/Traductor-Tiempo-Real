@@ -4,19 +4,20 @@ import AppIntents
 /// Órdenes que llegan desde fuera de la pantalla de la app: Siri, Atajos, el botón de Acción, el
 /// botón del Centro de Control y los botones de la Live Activity. Este archivo va en la app y en
 /// la extensión de widgets (los botones de los widgets necesitan el tipo del intent), pero
-/// `perform()` se ejecuta siempre en la app:
-/// - `openAppWhenRun`: la app pasa a primer plano (iOS no deja empezar a grabar el micrófono
-///   desde segundo plano).
-/// - `LiveActivityIntent`: se ejecuta en la app aunque esté en segundo plano, sin abrirla.
+/// `perform()` se ejecuta siempre en la app, en segundo plano, sin abrirla:
+/// - `AudioRecordingIntent` (iOS 18): deja empezar a grabar el micrófono desde segundo plano, a
+///   cambio de mostrar una Live Activity mientras se graba (la crea `LiveActivityController` al
+///   pasar a "escuchando", dentro del mismo `perform()`). Antes iniciar abría la app
+///   (`openAppWhenRun`), porque sin esto iOS no deja grabar en segundo plano.
+/// - `LiveActivityIntent`: se ejecuta en la app aunque esté en segundo plano.
 ///
 /// `nonisolated` (el proyecto aísla todo al main actor por defecto): los requisitos estáticos de
 /// `AppIntent` no están aislados; solo `perform()` necesita el main actor.
-nonisolated struct ToggleTranslationIntent: AppIntent {
+nonisolated struct ToggleTranslationIntent: AudioRecordingIntent {
     // `static let` con literal: el extractor de metadatos de App Intents (en tiempo de
     // compilación) necesita leer el título como constante. `LocalizedStringResource` es
     // `Sendable`, así que Swift 6 lo acepta.
     static let title: LocalizedStringResource = "Iniciar o detener traducción"
-    static let openAppWhenRun = true
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -53,11 +54,10 @@ nonisolated struct StopTranslationIntent: LiveActivityIntent {
     }
 }
 
-/// Botón "Reanudar" de la Live Activity. Abre la app: volver a escuchar es empezar a grabar el
-/// micrófono, y eso iOS solo lo deja en primer plano (pide desbloquear el iPhone).
-nonisolated struct ResumeTranslationIntent: AppIntent {
+/// Botón "Reanudar" de la Live Activity: vuelve a escuchar sin abrir la app ni desbloquear
+/// (`AudioRecordingIntent`, ver arriba).
+nonisolated struct ResumeTranslationIntent: AudioRecordingIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Reanudar traducción"
-    static let openAppWhenRun = true
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -66,9 +66,9 @@ nonisolated struct ResumeTranslationIntent: AppIntent {
     }
 }
 
-/// Puente entre los intents (que no tienen acceso a la pantalla) y `ContentView`, que es quien
-/// tiene el `SessionViewModel` y registra `handler` al aparecer. Si un intent abre la app en frío,
-/// `perform()` puede correr antes de que exista la pantalla: la orden se guarda y se atiende al
+/// Puente entre los intents (que no tienen acceso a la pantalla) y el `SessionViewModel`: registra
+/// `handler` `AppModel` al arrancar la app, también si arranca en segundo plano por un intent sin
+/// llegar a crear ninguna pantalla. Si aun así llega una orden antes, se guarda y se atiende al
 /// registrar el handler.
 ///
 /// Antes `ContentView` miraba un contador con `.onChange`; con los botones de la Live Activity la

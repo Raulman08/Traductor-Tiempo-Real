@@ -120,8 +120,7 @@ private struct LastPhraseView: View {
     }
 }
 
-/// Pausa (o Reanudar) y Detener. Pausa y Detener funcionan sin abrir la app; Reanudar la abre
-/// (iOS no deja volver a grabar el micrófono en segundo plano).
+/// Pausa (o Reanudar) y Detener, los tres sin abrir la app.
 private struct ControlsRow: View {
     let state: TranslationActivityAttributes.ContentState
 

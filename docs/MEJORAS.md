@@ -2477,3 +2477,36 @@ sin ninguna enganchada espera a la siguiente.
 
 **Ojo al probar:** en Xcode el esquema tiene que ser **TranslatorApp**, no TranslatorWidgets (con
 ese, la consola es la de la extensión y no salen las líneas `[Traductor]`).
+
+### Iniciar sin abrir la app (23/10/2026)
+
+**Petición:** al tocar el botón del Centro de Control (o el de la pantalla de bloqueo), que empiece
+la conversación en segundo plano, sin abrir la app.
+
+**Cómo:**
+- `ToggleTranslationIntent` y `ResumeTranslationIntent` pasan a ser **`AudioRecordingIntent`**
+  (iOS 18, lo que usa Notas de Voz): iOS deja empezar a grabar el micrófono en segundo plano si
+  la app muestra una Live Activity mientras graba (ya la crea `LiveActivityController` al pasar
+  a "escuchando", dentro del mismo `perform()`). Sin `openAppWhenRun`. Vale también para Siri,
+  Atajos, el botón de Acción y "Reanudar" en la pantalla de bloqueo (ya no pide desbloquear).
+- `AppModel` se crea al arrancar la app (`TranslatorApp.init`) y es quien registra el handler de
+  `AppCommands`: arrancada en segundo plano puede no haber ninguna pantalla.
+- **Traducción sin pantalla:** el framework Translation solo daba sesiones a través de una vista
+  SwiftUI (`.translationTask`). En iOS 26 existe `TranslationSession(installedSource:target:)`:
+  si no hay ninguna vista enganchada, `TranslationBridge` traduce con una sesión propia
+  (consola: `Traducción sin pantalla`). Al abrir la app, la vista toma el relevo. En iOS 18 la
+  frase esperaría a abrir la app (el motor de "Detectar idioma" ya exige iOS 26).
+
+**Riesgos:** si iOS no deja crear la Live Activity en segundo plano, cortaría la grabación; y la
+sesión de traducción sin pantalla solo funciona con los idiomas ya descargados (lo están).
+
+**Cómo probarlo:** app cerrada del todo. Tocar "Traducir" en el Centro de Control: no se abre la
+app, sale la Live Activity y el punto naranja del micro. Hablar en inglés: suena en español y
+la frase sale en la Live Activity. Pausa/Reanudar/Detener desde la pantalla de bloqueo. Al abrir
+la app después, la conversación está en pantalla.
+
+### "Okay perfect" con "Detectar idioma" → "Okey perfecto" en español (23/10/2026)
+
+Pendiente de la línea de consola `[Traductor] Detectar idioma: en-US idioma … conf … | es-ES …`
+de esa frase: el reconocedor de español escribe "okey perfecto" (texto español de verdad), así que
+el criterio del idioma del texto le da la razón. Sin los números no se puede afinar.

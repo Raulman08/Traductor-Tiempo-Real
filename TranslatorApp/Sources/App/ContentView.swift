@@ -87,13 +87,6 @@ struct ContentView: View {
             if !granted {
                 viewModel.reportMicrophonePermissionDenied()
             }
-            // Órdenes de los atajos (Siri, Atajos, botón de Acción, Centro de Control) y de los
-            // botones de la Live Activity. Si una abrió la app en frío, llegó antes de que
-            // existiera esta pantalla: se atiende al registrar el handler, ya con el permiso.
-            let viewModel = viewModel
-            AppCommands.shared.handler = { command in
-                viewModel.perform(command)
-            }
         }
         .sheet(isPresented: $showSavedConversations) {
             SavedConversationsView(store: conversationStore, studyStore: studyStore)

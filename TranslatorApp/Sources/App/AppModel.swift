@@ -20,6 +20,12 @@ final class AppModel {
         let store = ConversationStore()
         conversationStore = store
         viewModel = SessionViewModel(conversationStore: store)
+        // Órdenes de los atajos, el Centro de Control y la Live Activity. Aquí y no en la
+        // pantalla: iniciar desde el Centro de Control arranca la app en segundo plano, y puede
+        // que no llegue a crearse ninguna pantalla.
+        AppCommands.shared.handler = { [viewModel] command in
+            viewModel.perform(command)
+        }
         // Una Live Activity que quedó de una sesión cerrada de golpe ya no sirve. Solo las que
         // había al arrancar (la lista se toma ya): una que cree esta sesión no se toca.
         let leftovers = Activity<TranslationActivityAttributes>.activities
