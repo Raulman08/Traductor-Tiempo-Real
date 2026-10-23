@@ -2303,3 +2303,29 @@ Iniciar). Necesita `SpeechAnalyzerEngine` (iOS 26).
 **Probarlo:** `git pull` (rama `speechanalyzer`) y Run. Con "Detectar idioma" activado: no hay
 botón de responder; al hablar en español, la frase en vivo sale a la derecha y desaparece al
 traducirse. Desactivado: vuelve el botón.
+
+### 2ª prueba de "Detectar idioma" (23/10/2026): elige mal a veces y parte frases
+
+**Síntomas (captura del usuario):** "Thanks for asking" → "Thanks For Us" a la **derecha** (como
+si fuera español); "It's working well" → "It's working" a la derecha + "Well?" a la izquierda.
+
+**Causas:**
+1. **Solo la confianza no basta:** el reconocedor de español, al oír inglés, escribe palabras en
+   inglés con mucha seguridad, y ganaba.
+2. **Frases partidas:** al cerrar una frase con el ganador, el otro reconocedor seguía con su
+   versión de ese mismo audio y la soltaba después como frase nueva.
+
+**Arreglos (`SpeechAnalyzerEngine`):**
+1. **Puntuación = idioma del texto (60 %) + confianza (40 %).** El idioma lo da el detector del
+   iPhone (`NaturalLanguage`, `NLLanguageRecognizer`, sin red ni coste), limitado a los idiomas de
+   la conversación: si el reconocedor de español escribe "Thanks for us", ese texto es inglés y
+   pierde. Genérico para más idiomas (`TranslationDirection.spokenLanguage`).
+2. **Momento de cada palabra en el audio** (`.audioTimeRange`): al cerrar una frase se apunta hasta
+   dónde llega (`committedThrough`); lo que cualquier reconocedor entregue después sobre ese audio
+   se quita (por palabras: si un resultado mezcla lo viejo y lo nuevo, solo sale lo viejo).
+   Consola: `se descartan N trozos de una frase ya cerrada`.
+- La línea `Detectar idioma:` ahora da, por idioma: `idioma 0.xx conf 0.xx = puntuación`.
+
+**Probarlo:** `git pull` (rama `speechanalyzer`) y Run. Repetir la conversación de la captura
+("Thanks for asking", "It's working well", frases cortas en los dos idiomas). Si elige mal, pasar
+las líneas `[Traductor] Detectar idioma:`.

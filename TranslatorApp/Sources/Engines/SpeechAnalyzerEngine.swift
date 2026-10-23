@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreMedia
+import NaturalLanguage
 import os
 import Speech
 
@@ -80,6 +81,9 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         /// de lo provisional. Solo con varios sentidos.
         var finalConfidence = Confidence()
         var volatileConfidence = Confidence()
+        /// Hasta dónde llega en el audio lo definitivo / lo provisional de esta frase.
+        var finalEnd: CMTime?
+        var volatileEnd: CMTime?
 
         var live: String {
             [finalizedText, volatileText].filter { !$0.isEmpty }.joined(separator: " ")
@@ -90,6 +94,14 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             let weight = finalConfidence.weight + volatileConfidence.weight
             return weight > 0 ? (finalConfidence.sum + volatileConfidence.sum) / weight : nil
         }
+    }
+
+    /// Un trozo de un resultado (una palabra o un signo), con su momento en el audio y la
+    /// confianza del reconocedor si la hay.
+    nonisolated struct Piece: Sendable {
+        let text: String
+        let audioRange: CMTimeRange?
+        let confidence: Double?
     }
 
     nonisolated struct Confidence: Sendable {
@@ -110,6 +122,11 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     private var commitWhenFinal = false
     /// Hasta dónde del audio llega lo último reconocido (provisional o definitivo).
     private var lastResultEnd: CMTime?
+    /// Hasta dónde del audio llegan las frases ya cerradas. Lo que un reconocedor entregue
+    /// después sobre ese audio se descarta. Bug real (23/10/2026, "Detectar idioma"): al cerrar
+    /// una frase con el ganador, el otro reconocedor seguía con su versión de ese mismo audio y la
+    /// soltaba como frase nueva ("It's working well" → "It's working" + "Well?").
+    private var committedThrough: CMTime?
     private var isFinishing = false
     private var isSuspended = false
 
@@ -167,20 +184,17 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             resultsTasks.append(Task { [weak self] in
                 do {
                     for try await result in transcriber.results {
-                        let text = String(result.text.characters)
-                        var confidence = Confidence()
-                        if withConfidence {
-                            for run in result.text.runs {
-                                guard let value = run.transcriptionConfidence else { continue }
-                                let letters = Double(result.text[run.range].characters.count)
-                                confidence.sum += Double(value) * letters
-                                confidence.weight += letters
-                            }
+                        // Cada trozo del texto con su momento en el audio y su confianza.
+                        let pieces = result.text.runs.map { run in
+                            Piece(
+                                text: String(result.text[run.range].characters),
+                                audioRange: run.audioTimeRange,
+                                confidence: withConfidence ? run.transcriptionConfidence.map { Double($0) } : nil
+                            )
                         }
                         // Diagnóstico (23/10/2026): qué entrega el analizador exactamente.
-                        let shownConfidence = confidence.weight > 0 ? String(format: " conf %.2f", confidence.sum / confidence.weight) : ""
-                        print("[Traductor] SpeechAnalyzer \(label): \(result.isFinal ? "DEFINITIVO" : "provisional") [\(String(format: "%.2f", result.range.start.seconds))s +\(String(format: "%.2f", result.range.duration.seconds))s]\(shownConfidence) \"\(text)\"")
-                        self?.handle(lane: lane, text: text, isFinal: result.isFinal, endsAt: result.range.end, confidence: confidence)
+                        print("[Traductor] SpeechAnalyzer \(label): \(result.isFinal ? "DEFINITIVO" : "provisional") [\(String(format: "%.2f", result.range.start.seconds))s +\(String(format: "%.2f", result.range.duration.seconds))s] \"\(String(result.text.characters))\"")
+                        self?.handle(lane: lane, pieces: pieces, isFinal: result.isFinal, range: result.range)
                     }
                 } catch {
                     self?.continuation.yield(.failure(.recognitionFailed(error.localizedDescription)))
@@ -221,8 +235,9 @@ final class SpeechAnalyzerEngine: TranslationEngine {
                 locale: supported,
                 transcriptionOptions: [],
                 reportingOptions: [.volatileResults, .fastResults],
-                // La confianza de cada palabra decide el idioma con "Detectar idioma".
-                attributeOptions: withConfidence ? [.transcriptionConfidence] : []
+                // Momento de cada palabra en el audio (para no repetir lo de una frase ya
+                // cerrada) y, con "Detectar idioma", su confianza (decide el idioma).
+                attributeOptions: withConfidence ? [.audioTimeRange, .transcriptionConfidence] : [.audioTimeRange]
             ))
         }
         logStep("transcriptores creados (\(transcribers.count))")
@@ -362,7 +377,28 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         return output
     }
 
-    private func handle(lane index: Int, text: String, isFinal: Bool, endsAt: CMTime, confidence: Confidence) {
+    private func handle(lane index: Int, pieces: [Piece], isFinal: Bool, range: CMTimeRange) {
+        // Fuera lo que cae en una frase ya cerrada (por el centro de cada trozo; los que no
+        // traen momento se quedan).
+        var kept = pieces
+        if let committedThrough {
+            kept = pieces.filter { piece in
+                guard let audioRange = piece.audioRange else { return true }
+                return audioRange.start + CMTimeMultiplyByFloat64(audioRange.duration, multiplier: 0.5) > committedThrough
+            }
+            if kept.count < pieces.count {
+                print("[Traductor] SpeechAnalyzer: se descartan \(pieces.count - kept.count) trozos de una frase ya cerrada")
+            }
+        }
+        let text = kept.map(\.text).joined()
+        var confidence = Confidence()
+        for piece in kept {
+            guard let value = piece.confidence else { continue }
+            let letters = Double(piece.text.count)
+            confidence.sum += value * letters
+            confidence.weight += letters
+        }
+        let endsAt = range.end
         if Self.hasWords(text) {
             lastResultEnd = endsAt
         }
@@ -380,6 +416,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
                 lanes[index].finalizedText = lanes[index].finalizedText.isEmpty ? trimmed : lanes[index].finalizedText + " " + trimmed
                 lanes[index].finalConfidence.sum += confidence.sum
                 lanes[index].finalConfidence.weight += confidence.weight
+                lanes[index].finalEnd = endsAt
             } else if !lanes[index].finalizedText.isEmpty {
                 lanes[index].finalizedText += trimmed
             }
@@ -388,6 +425,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         } else {
             lanes[index].volatileText = hasWords ? trimmed : ""
             lanes[index].volatileConfidence = hasWords ? confidence : Confidence()
+            lanes[index].volatileEnd = hasWords ? endsAt : nil
         }
         let best = bestLane()
         let live = lanes[best].live
@@ -419,20 +457,48 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         }
     }
 
-    /// El reconocedor que gana en la frase en curso: el más seguro de lo que ha oído, entre los
-    /// que han oído palabras. Empate o sin datos → el principal.
+    /// El reconocedor que gana en la frase en curso, entre los que han oído palabras. Empate o
+    /// sin datos → el principal.
+    ///
+    /// Puntuación = idioma del texto (60 %) + confianza del reconocedor (40 %). Solo con la
+    /// confianza se equivocaba (23/10/2026): el reconocedor de español, al oír inglés, escribía
+    /// palabras en inglés muy seguro ("Thanks For Us", "It's working") y ganaba. Pero ese texto
+    /// está en inglés, y el detector de idioma del iPhone (`NaturalLanguage`, sin red) lo delata.
     private func bestLane() -> Int {
         guard lanes.count > 1 else { return 0 }
         var best = 0
         var bestScore = -1.0
         for index in lanes.indices where Self.hasWords(lanes[index].live) {
-            let score = lanes[index].confidence ?? 0
+            let score = score(of: lanes[index])
             if score > bestScore {
                 best = index
                 bestScore = score
             }
         }
         return best
+    }
+
+    private func score(of lane: Lane) -> Double {
+        let language = Self.languageProbability(lane.live, is: lane.direction, among: directions)
+        switch (language, lane.confidence) {
+        case let (language?, confidence?): return 0.6 * language + 0.4 * confidence
+        case let (language?, nil): return language
+        case let (nil, confidence?): return confidence
+        case (nil, nil): return 0
+        }
+    }
+
+    /// Probabilidad (0-1) de que `text` esté en el idioma que reconoce `direction`, eligiendo solo
+    /// entre los idiomas de la conversación. Sirve para cualquier idioma (no solo inglés/español).
+    private static func languageProbability(
+        _ text: String,
+        is direction: TranslationDirection,
+        among directions: [TranslationDirection]
+    ) -> Double? {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.languageConstraints = directions.map(\.spokenLanguage)
+        recognizer.processString(text)
+        return recognizer.languageHypotheses(withMaximum: directions.count)[direction.spokenLanguage]
     }
 
     private static func hasWords(_ text: String) -> Bool {
@@ -463,6 +529,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             guard !Task.isCancelled, let self else { return }
             for index in self.lanes.indices where !self.lanes[index].volatileText.isEmpty {
                 self.lanes[index].finalizedText = self.lanes[index].live
+                self.lanes[index].finalEnd = self.lanes[index].volatileEnd ?? self.lanes[index].finalEnd
                 self.lanes[index].volatileText = ""
                 self.lanes[index].finalConfidence.sum += self.lanes[index].volatileConfidence.sum
                 self.lanes[index].finalConfidence.weight += self.lanes[index].volatileConfidence.weight
@@ -479,11 +546,16 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         let best = bestLane()
         if lanes.count > 1 {
             let candidates = lanes.map { lane in
-                "\(lane.direction.recognitionLocale.identifier) \(lane.confidence.map { String(format: "%.2f", $0) } ?? "-") \"\(lane.finalizedText)\""
+                let language = Self.languageProbability(lane.live, is: lane.direction, among: directions)
+                let numbers = "idioma \(language.map { String(format: "%.2f", $0) } ?? "-") conf \(lane.confidence.map { String(format: "%.2f", $0) } ?? "-") = \(String(format: "%.2f", score(of: lane)))"
+                return "\(lane.direction.recognitionLocale.identifier) \(numbers) \"\(lane.finalizedText)\""
             }
             print("[Traductor] Detectar idioma: \(candidates.joined(separator: " | ")) → \(lanes[best].direction.rawValue)")
         }
         let direction = lanes[best].direction
+        if let end = lanes[best].finalEnd {
+            committedThrough = max(committedThrough ?? end, end)
+        }
         // Sin signos sueltos al principio (". Hello" → "Hello").
         let text = String(lanes[best].finalizedText.drop { $0.isPunctuation || $0.isWhitespace })
         lanes = directions.map { Lane(direction: $0) }

@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 /// Sentido de la traducción. La app traduce entre inglés y español; hasta el 21/10/2026 solo en
 /// un sentido (lo que dice la otra persona en inglés → español para el usuario). El sentido
@@ -19,6 +20,11 @@ nonisolated enum TranslationDirection: String, Codable, Sendable, CaseIterable {
         case .englishToSpanish: Locale(identifier: "en-US")
         case .spanishToEnglish: Locale(identifier: "es-ES")
         }
+    }
+
+    /// Idioma que se habla (el del reconocedor), para el detector de idioma de "Detectar idioma".
+    var spokenLanguage: NLLanguage {
+        NLLanguage(rawValue: recognitionLocale.language.languageCode?.identifier ?? "und")
     }
 
     /// Par para el framework Translation. Sin región a propósito: "en" → "es" es lo que funciona
