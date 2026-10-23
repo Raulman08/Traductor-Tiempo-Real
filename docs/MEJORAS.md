@@ -29,7 +29,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 6b | Precalentar traducción y voz + activar el audio fuera del hilo principal | Rendimiento | **Hecho — el usuario nota mejor rendimiento (21/10/2026)**. Sin cifras todavía |
 | — | **Rediseño tipo chat** (pedido por el usuario): toda la conversación en pantalla, inglés arriba y español debajo | Funcionalidad / interfaz | **Hecho — al usuario le gusta (21/10/2026)**. Backup de las tarjetas: rama `backup/tarjetas-2026-10-21` |
 | — | Seleccionar varias conversaciones guardadas y eliminarlas a la vez | Funcionalidad (pedida por el usuario) | **Hecho — funciona en el iPhone (21/10/2026)** |
-| 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | **8a: compila y el atajo aparece en Atajos (21/10/2026); sin probar a fondo (botón de Acción, app cerrada, Siri) — aparcado por decisión del usuario.** 8b (Centro de Control + Live Activity) pendiente |
+| 8 | Arrancar sin abrir la app (Centro de Control, botón de Acción, Siri) + Live Activity | Funcionalidad | **8a: compila y el atajo aparece en Atajos (21/10/2026); sin probar a fondo (botón de Acción, app cerrada, Siri) — aparcado por decisión del usuario.** 8b (Centro de Control + Live Activity): **hecho en la rama `speechanalyzer` el 23/10/2026, sin compilar** |
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Compila y no rompe nada; todavía no ha salido ninguna palabra en naranja** (22/10/2026). El usuario avisará si sale |
 | 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **Hecho — funciona en el iPhone (22/10/2026)**, incluido el repaso hablado |
 | — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
@@ -1050,7 +1050,8 @@ Siri. Retomar con los puntos 3-5 de "Cómo probarlo".
 
 ## Siguiente: 8b. Centro de Control + Live Activity
 
-Idea (aún sin implementar):
+**Hecho el 23/10/2026** — ver "8b. Pantalla de bloqueo, Dynamic Island y Centro de Control" al
+final. Idea original:
 - **Control en el Centro de Control** (`ControlWidget`, iOS 18) que lance el mismo
   `ToggleTranslationIntent`.
 - **Live Activity** en la pantalla de bloqueo y la Dynamic Island con la última traducción
@@ -2385,3 +2386,68 @@ deja sonar la 1ª parte; si pasa a menudo, subir `holdSilence` (a cambio de más
 **Cómo probarlo:** sin auriculares, "I went to the store…" (pausa corta) "…and bought some milk".
 Tiene que salir el texto de la 1ª parte enseguida y sonar las dos al final. Consola:
 `[Traductor] Voz retenida: alguien sigue hablando` y `Voz retenida: suena tras X seconds`.
+
+## 8b. Pantalla de bloqueo, Dynamic Island y Centro de Control (rama `speechanalyzer`, 23/10/2026)
+
+**Objetivo:** usar el traductor sin desbloquear el móvil ni abrir la app.
+
+### Qué se ha hecho
+
+- **Extensión de widgets nueva** (`TranslatorApp/Widgets/`, objetivo `TranslatorWidgets` en
+  `project.yml`, incrustada en la app). Comparte con la app `Sources/Shared/`.
+- **Live Activity** (`Widgets/TranslationLiveActivity.swift`): en la pantalla de bloqueo y en la
+  Dynamic Island se ve si escucha o está en pausa, cuánto dura la conversación, la última frase
+  traducida (original pequeño + traducción grande; "Tú:" si la dijo el usuario) y los botones:
+  - **Pausa** y **Detener**: funcionan **sin abrir la app** (`LiveActivityIntent`, se ejecutan en
+    la app en segundo plano). Detener guarda la conversación como el botón de la app.
+  - **Reanudar**: abre la app (pide desbloquear). iOS no deja volver a grabar el micrófono desde
+    segundo plano, y la pausa lo libera.
+- **`LiveActivityController`** (app): la crea al empezar a escuchar (Iniciar, Responder o un
+  atajo; tiene que ser con la app delante), la cambia con la pausa y con cada **frase ya
+  traducida** (no con cada palabra: cada cambio despierta la pantalla de bloqueo) y la quita al
+  Detener o si hay un error. La sigue desde `SessionViewModel.state` (`didSet`). Al abrir la app
+  sin sesión se quita cualquiera que hubiera quedado de una sesión cerrada de golpe.
+- **Botón del Centro de Control** (`Widgets/TranslationControl.swift`, `ControlWidget`, iOS 18):
+  "Traducir", lanza el mismo `ToggleTranslationIntent` que Siri y el botón de Acción (abre la app
+  e inicia o detiene). También se puede poner en la pantalla de bloqueo, en lugar de la linterna
+  o la cámara. Es un botón, no un interruptor que muestre si está escuchando: para eso el control
+  tendría que leer el estado de la app (App Group), que quizá no se pueda con la cuenta gratuita.
+- **`AppCommands`** (ahora en `Shared/TranslationIntents.swift`, con todos los intents): antes
+  `ContentView` vigilaba un contador con `.onChange`; ahora registra un `handler` y se le llama
+  directamente, porque Pausa/Detener llegan con la app en segundo plano (SwiftUI puede no
+  redibujar). Si la orden llega antes de que exista la pantalla (app abierta en frío), se guarda
+  y se atiende al registrar el handler (como antes).
+- `NSSupportsLiveActivities` en el Info.plist de la app (archivo + `INFOPLIST_KEY_*`).
+
+**No cubre el modo de dos iPhones** (tiene su propia sesión, `TwoPhoneSession`).
+
+### Riesgos
+
+- **Firma con la cuenta gratuita:** la extensión es un App ID más
+  (`com.example.traductor.widgets`). Hay que elegir el Team también en ese objetivo.
+- **Reanudar desde la Live Activity:** un intent con `openAppWhenRun` en un botón de widget debería
+  abrir la app y ejecutarse en ella. Si solo abre la app sin reanudar, se pulsa la pausa dentro.
+- Sin compilar (el servidor no tiene Xcode): lo más probable son avisos/errores de concurrencia
+  de Swift 6 en los tipos compartidos.
+
+### Cómo probarlo
+
+**Hay archivos y un objetivo nuevos: hay que regenerar el proyecto:**
+
+```bash
+git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. En Xcode, objetivo **TranslatorWidgets** → Signing & Capabilities → **Team**: tu Apple ID
+   (el mismo que la app). Run sobre el objetivo **TranslatorApp**.
+2. **Live Activity:** Iniciar y bloquear el iPhone. Debe salir "Escuchando", el contador y, tras
+   la primera frase, la traducción. Pausa → "En pausa"; Detener → desaparece y la conversación
+   queda guardada.
+3. **Dynamic Island:** con la app en segundo plano, a la izquierda la onda (verde/naranja) y a la
+   derecha el contador. Mantener pulsada → frase y botones.
+4. **Reanudar:** en pausa, "Reanudar" en la pantalla de bloqueo → pide desbloquear, abre la app y
+   vuelve a escuchar.
+5. **Centro de Control:** abrirlo → mantener pulsado un hueco → "Añadir un control" → buscar
+   "Traductor" → "Traducir". Tocarlo: abre la app y empieza a escuchar; otra vez: se detiene.
+6. Si no sale la Live Activity: Ajustes → Traductor → Live Activities activado.

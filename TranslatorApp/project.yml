@@ -20,6 +20,9 @@ targets:
     deploymentTarget: "18.0"
     sources:
       - path: Sources
+    # La extensión de widgets va dentro de la app (XcodeGen la incrusta sola).
+    dependencies:
+      - target: TranslatorWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.traductor
@@ -46,3 +49,25 @@ targets:
         # iPhone antiguo con bandas negras arriba y abajo): esa era la "pantalla cortada".
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        # Live Activity (pantalla de bloqueo y Dynamic Island).
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
+
+  # Live Activity de la conversación y botón del Centro de Control (docs/MEJORAS.md §8b). Comparte
+  # con la app `Sources/Shared` (datos de la Live Activity e intents de sus botones).
+  TranslatorWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Widgets
+      - path: Sources/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.traductor.widgets
+        PRODUCT_NAME: TranslatorWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Widgets/Info.plist
+        SKIP_INSTALL: YES

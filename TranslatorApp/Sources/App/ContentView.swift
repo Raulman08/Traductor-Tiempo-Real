@@ -90,13 +90,17 @@ struct ContentView: View {
             if !granted {
                 viewModel.reportMicrophonePermissionDenied()
             }
-            // Si un atajo (Siri, Atajos, botón de Acción) ha abierto la app en frío, su petición
-            // llegó antes de que existiera esta pantalla: se atiende aquí, ya con el permiso.
-            handleShortcutCommands()
-        }
-        // Atajo con la app ya abierta (o en segundo plano).
-        .onChange(of: AppCommands.shared.pendingToggles) {
-            handleShortcutCommands()
+            // Una Live Activity que quedó de una sesión cerrada de golpe ya no sirve.
+            if !viewModel.isInSession {
+                await TranslationActivityAttributes.endAll()
+            }
+            // Órdenes de los atajos (Siri, Atajos, botón de Acción, Centro de Control) y de los
+            // botones de la Live Activity. Si una abrió la app en frío, llegó antes de que
+            // existiera esta pantalla: se atiende al registrar el handler, ya con el permiso.
+            let viewModel = viewModel
+            AppCommands.shared.handler = { command in
+                viewModel.perform(command)
+            }
         }
         .sheet(isPresented: $showSavedConversations) {
             SavedConversationsView(store: conversationStore, studyStore: studyStore)
@@ -121,12 +125,6 @@ struct ContentView: View {
         // Confirmación al guardar una frase para repasar (el menú se cierra solo).
         .sensoryFeedback(.success, trigger: studyStore.cards.count) { old, new in
             new > old
-        }
-    }
-
-    private func handleShortcutCommands() {
-        if AppCommands.shared.consumeToggle() {
-            viewModel.toggle()
         }
     }
 

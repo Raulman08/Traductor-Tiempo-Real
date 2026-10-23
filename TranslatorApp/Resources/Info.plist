@@ -37,6 +37,10 @@
 		<string>_traductor-chat._udp</string>
 	</array>
 
+	<!-- Live Activity: la conversación en la pantalla de bloqueo y la Dynamic Island. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+
 	<!-- Permite seguir reproduciendo el audio traducido con la pantalla bloqueada. -->
 	<key>UIBackgroundModes</key>
 	<array>

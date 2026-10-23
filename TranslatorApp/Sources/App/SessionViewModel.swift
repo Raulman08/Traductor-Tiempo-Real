@@ -7,7 +7,13 @@ import Observation
 @MainActor
 @Observable
 final class SessionViewModel {
-    private(set) var state: SessionState = .idle
+    private(set) var state: SessionState = .idle {
+        didSet {
+            if state != oldValue {
+                liveActivity.sessionStateChanged(to: state)
+            }
+        }
+    }
     private(set) var transcript: String = ""
     private(set) var translation: String = ""
     private(set) var lastError: String?
@@ -17,6 +23,8 @@ final class SessionViewModel {
     /// coincide con `translation`.
     private(set) var exchanges: [ConversationExchange] = []
     let latency = LatencyRecorder()
+    /// Pantalla de bloqueo y Dynamic Island: sigue `state` y cada frase traducida.
+    private let liveActivity = LiveActivityController()
 
     /// "Responder hablando": el usuario mantiene pulsado un botón, habla en español, y al
     /// soltar suena en inglés por el altavoz para la otra persona. Ver docs/MEJORAS.md.
@@ -157,6 +165,21 @@ final class SessionViewModel {
             startSession()
         case .listening, .paused:
             stopSession()
+        }
+    }
+
+    /// Órdenes desde fuera de la pantalla: atajos, Centro de Control y botones de la Live
+    /// Activity (ver `AppCommands`). Pausa y Detener pueden llegar con la app en segundo plano.
+    func perform(_ command: AppCommands.Command) {
+        switch command {
+        case .toggle:
+            toggle()
+        case .pause:
+            if state == .listening { pauseSession() }
+        case .resume:
+            if state == .paused { resumeSession() }
+        case .stop:
+            if isInSession { stopSession() }
         }
     }
 
@@ -784,6 +807,11 @@ final class SessionViewModel {
         var exchange = exchange
         exchange.uncertainWords = pendingUncertainWords.removeValue(forKey: exchange.original) ?? []
         exchanges.append(exchange)
+        liveActivity.show(
+            original: exchange.original,
+            translation: exchange.translation,
+            isMine: exchange.speaker == .me
+        )
     }
 
     /// Las palabras dudosas llegan con el resultado definitivo del reconocedor, que puede ser
