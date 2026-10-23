@@ -1090,7 +1090,7 @@ private struct TranslationSessionHost: View {
                 if availability == .installed {
                     _ = try? await session.translate(direction.translationWarmUpText)
                 }
-                for await request in TranslationBridge.bridge(for: direction).requests() {
+                for await request in TranslationBridge.bridge(for: direction).attach() {
                     // Diagnóstico en la consola de Xcode (bug de "Traduciendo…" tras pausar).
                     print("[Traductor] Traduciendo (\(direction.rawValue)): \(request.text)")
                     do {
@@ -1102,8 +1102,8 @@ private struct TranslationSessionHost: View {
                         print("[Traductor] Error de traducción: \(error)")
                     }
                 }
-                // Si se llega aquí, este sentido ya no traduce nada más hasta reabrir la app.
-                print("[Traductor] La sesión de traducción (\(direction.rawValue)) ha terminado")
+                // Otra vista (de otra pantalla) ha tomado el relevo, o esta ha desaparecido.
+                print("[Traductor] La sesión de traducción (\(direction.rawValue)) deja de traducir: la ha relevado otra")
             }
     }
 }

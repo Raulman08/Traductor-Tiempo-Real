@@ -2463,3 +2463,17 @@ quedaba traduciendo por detrás, y la que se ve tenía una sesión vacía. Con l
 glosario y el repaso, uno solo para toda la app; cualquier pantalla muestra esos. La limpieza de
 Live Activities huérfanas pasa a `AppModel` (una vez al arrancar, solo las que ya había): desde
 `ContentView`, una segunda pantalla podía cerrar la que acababa de crear la primera.
+
+### 2ª prueba de 8b (23/10/2026): abierta desde el Centro de Control, traducir tarda 8 s o falla
+
+**Causa:** con `AppModel` las dos pantallas ya comparten la sesión, pero cada una seguía teniendo
+su vista oculta de traducción (`TranslationSessionHost`), y las dos drenaban el mismo flujo de
+`TranslationBridge`: las frases que le tocaban a la pantalla que no se ve no se traducían, y a los
+8 s saltaba el tiempo máximo ("no se ha podido traducir").
+
+**Arreglo:** `TranslationBridge.attach()`: solo traduce la última vista que se ha enganchado; la
+anterior deja de recibir frases (consola: `deja de traducir: la ha relevado otra`). Lo que llegue
+sin ninguna enganchada espera a la siguiente.
+
+**Ojo al probar:** en Xcode el esquema tiene que ser **TranslatorApp**, no TranslatorWidgets (con
+ese, la consola es la de la extensión y no salen las líneas `[Traductor]`).
