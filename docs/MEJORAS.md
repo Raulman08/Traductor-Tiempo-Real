@@ -2191,3 +2191,19 @@ cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
 
 **Volver al motor de siempre:** `git checkout main` (o `preferSpeechAnalyzer = false`). Si va
 mejor, se fusiona a `main`.
+
+### 1ª prueba (23/10/2026): compila; la 1ª frase bien, después "Hello" → "."
+
+**Síntoma:** tras la primera frase, al decir "Hello" la frase en vivo y la traducción hablada
+eran ".".
+
+**Causa probable:** el analizador entrega a veces la puntuación como un trozo **aparte**
+(definitivo, solo "."). El motor lo tomaba por una frase nueva y la traducía.
+
+**Arreglo:** un trozo sin letras ni números no es una frase: si hay frase en curso se le pega (es
+su punto final), y si no, se descarta; tampoco se traduce nada que no tenga letras, y se quitan
+los signos sueltos del principio. **Diagnóstico:** cada resultado del analizador sale en la
+consola: `[Traductor] SpeechAnalyzer: DEFINITIVO/provisional [inicio +duración] "texto"`.
+
+**Probarlo:** `git pull` (en la rama `speechanalyzer`) y Run. Repetir lo mismo (frase, luego
+"Hello", y más frases). Si algo sale raro, pasar las líneas `[Traductor] SpeechAnalyzer:`.

@@ -115,7 +115,10 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         resultsTask = Task { [weak self] in
             do {
                 for try await result in transcriber.results {
-                    self?.handle(text: String(result.text.characters), isFinal: result.isFinal)
+                    let text = String(result.text.characters)
+                    // Diagnóstico (23/10/2026): qué entrega el analizador exactamente.
+                    print("[Traductor] SpeechAnalyzer: \(result.isFinal ? "DEFINITIVO" : "provisional") [\(String(format: "%.2f", result.range.start.seconds))s +\(String(format: "%.2f", result.range.duration.seconds))s] \"\(text)\"")
+                    self?.handle(text: text, isFinal: result.isFinal)
                 }
             } catch {
                 self?.continuation.yield(.failure(.recognitionFailed(error.localizedDescription)))
@@ -291,17 +294,23 @@ final class SpeechAnalyzerEngine: TranslationEngine {
 
     private func handle(text: String, isFinal: Bool) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
+        // Bug real (23/10/2026): tras la 1ª frase, al decir "Hello" se traducía y se decía ".". El
+        // analizador entrega a veces la puntuación como un trozo aparte: sin letras ni números no
+        // es una frase. Si hay frase en curso se le pega (es su punto final); si no, se descarta.
+        let hasWords = Self.hasWords(trimmed)
+        if hasWords {
             if segmentStart == nil { segmentStart = .now }
             lastSpeechAt = .now
         }
         if isFinal {
-            if !trimmed.isEmpty {
+            if hasWords {
                 finalizedText = finalizedText.isEmpty ? trimmed : finalizedText + " " + trimmed
+            } else if !finalizedText.isEmpty {
+                finalizedText += trimmed
             }
             volatileText = ""
         } else {
-            volatileText = trimmed
+            volatileText = hasWords ? trimmed : ""
         }
         let live = [finalizedText, volatileText].filter { !$0.isEmpty }.joined(separator: " ")
         continuation.yield(.partialTranscript(live))
@@ -326,6 +335,10 @@ final class SpeechAnalyzerEngine: TranslationEngine {
                 self.scheduleBackupCommit()
             }
         }
+    }
+
+    private static func hasWords(_ text: String) -> Bool {
+        text.contains { $0.isLetter || $0.isNumber }
     }
 
     /// Pide al analizador que dé por definitivo todo lo oído hasta ahora.
@@ -355,9 +368,10 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         segmentTask?.cancel()
         segmentTask = nil
         commitWhenFinal = false
-        let text = finalizedText
+        // Sin signos sueltos al principio (". Hello" → "Hello").
+        let text = String(finalizedText.drop { $0.isPunctuation || $0.isWhitespace })
         finalizedText = ""
-        guard !text.isEmpty else { return }
+        guard Self.hasWords(text) else { return }
         let now = ContinuousClock.now
         let phraseEndedAt = lastSpeechAt
         if let segmentStart {
