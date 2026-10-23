@@ -73,6 +73,8 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     /// Se le ha pedido al analizador que dé por definitivo lo que tenga (`forceFinal`): en cuanto
     /// llegue, la frase se cierra sin esperar otra pausa.
     private var commitWhenFinal = false
+    /// Hasta dónde del audio llega lo último reconocido (provisional o definitivo).
+    private var lastResultEnd: CMTime?
     private var isFinishing = false
     private var isSuspended = false
 
@@ -118,7 +120,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
                     let text = String(result.text.characters)
                     // Diagnóstico (23/10/2026): qué entrega el analizador exactamente.
                     print("[Traductor] SpeechAnalyzer: \(result.isFinal ? "DEFINITIVO" : "provisional") [\(String(format: "%.2f", result.range.start.seconds))s +\(String(format: "%.2f", result.range.duration.seconds))s] \"\(text)\"")
-                    self?.handle(text: text, isFinal: result.isFinal)
+                    self?.handle(text: text, isFinal: result.isFinal, endsAt: result.range.end)
                 }
             } catch {
                 self?.continuation.yield(.failure(.recognitionFailed(error.localizedDescription)))
@@ -292,7 +294,10 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         return output
     }
 
-    private func handle(text: String, isFinal: Bool) {
+    private func handle(text: String, isFinal: Bool, endsAt: CMTime) {
+        if Self.hasWords(text) {
+            lastResultEnd = endsAt
+        }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Bug real (23/10/2026): tras la 1ª frase, al decir "Hello" se traducía y se decía ".". El
         // analizador entrega a veces la puntuación como un trozo aparte: sin letras ni números no
@@ -331,7 +336,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             if self.volatileText.isEmpty {
                 self.commitSegment()
             } else {
-                self.forceFinal()
+                self.forceFinal(throughLastResult: true)
                 self.scheduleBackupCommit()
             }
         }
@@ -341,12 +346,19 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         text.contains { $0.isLetter || $0.isNumber }
     }
 
-    /// Pide al analizador que dé por definitivo todo lo oído hasta ahora.
-    private func forceFinal() {
+    /// Pide al analizador que dé por definitivo lo oído hasta ahora.
+    ///
+    /// `throughLastResult`: solo hasta el final de lo último reconocido, no hasta el final del
+    /// audio. Bug real (23/10/2026): tras una pausa, si la persona ya había empezado a decir lo
+    /// siguiente ("okay", o el resto de la frase), esas décimas aún no tenían texto, y al cerrar
+    /// todo el audio la palabra quedaba cortada y se perdía. Así lo nuevo sigue abierto y va a la
+    /// frase siguiente. Al suspender o terminar, todo (`nil`): ya no llega más audio.
+    private func forceFinal(throughLastResult: Bool = false) {
         commitWhenFinal = true
         let analyzer = analyzer
+        let end = throughLastResult ? lastResultEnd : nil
         Task {
-            try? await analyzer?.finalize(through: nil)
+            try? await analyzer?.finalize(through: end)
         }
     }
 

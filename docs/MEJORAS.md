@@ -2207,3 +2207,17 @@ consola: `[Traductor] SpeechAnalyzer: DEFINITIVO/provisional [inicio +duración]
 
 **Probarlo:** `git pull` (en la rama `speechanalyzer`) y Run. Repetir lo mismo (frase, luego
 "Hello", y más frases). Si algo sale raro, pasar las líneas `[Traductor] SpeechAnalyzer:`.
+
+### 2ª prueba (23/10/2026): mejor, pero a veces se pierde lo dicho tras una pausa o un "okay" al principio
+
+**Causa probable:** tras la pausa se pedía al analizador `finalize(through: nil)` = dar por
+definitivo **todo el audio** recibido. Si la persona ya había empezado a decir lo siguiente, esas
+décimas aún no tenían texto (el analizador va un poco por detrás) y la palabra quedaba cortada.
+
+**Arreglo:** se guarda dónde acaba en el audio lo último reconocido (`lastResultEnd`, de
+`result.range`) y la pausa solo finaliza **hasta ahí**; lo nuevo sigue abierto y va a la frase
+siguiente. Al suspender o terminar ("Responder", silencio largo) se sigue finalizando todo.
+
+**Si sigue pasando:** pasar las líneas `[Traductor] SpeechAnalyzer:` de ese momento (se verá si el
+"okay" llegó como provisional y desapareció en el definitivo). Siguiente palanca: quitar
+`.fastResults` (más preciso con palabras cortas, a cambio de algo de retraso).
