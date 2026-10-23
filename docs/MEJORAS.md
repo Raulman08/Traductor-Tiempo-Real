@@ -2066,3 +2066,23 @@ una pausa`.
 **Probarlo:** `git pull` y Run (no hay archivos nuevos). Decir varias frases con pausas de 1-3 s:
 todas deben traducirse, sin repetir ninguna ya traducida. Si se repite una frase o vuelve a
 quedarse sordo, pasar la consola (las líneas `[Traductor]`).
+
+### Repetía una frase de antes al pulsar "Responder" (23/10/2026)
+
+**Síntoma (usuario):** con el arreglo anterior funciona, pero alguna vez, al pulsar para hablar en
+español (la 2ª vez), ha sonado una frase ya traducida.
+
+**Causa:** al pulsar Responder, el reconocimiento del inglés se cierra (`endRecognition` →
+`endAudio`). Eso hace que el reconocedor mande un último resultado con **todo** lo dicho, que
+llegaba todavía con el número del reconocimiento activo. Como el reconocedor había empezado de
+cero entre medias, ese texto completo no coincidía con la última frase y se tomaba por nuevo →
+se traducía otra vez.
+
+**Arreglo (`OnDeviceEngine`):**
+- `endRecognition` sube `phraseNumber`: lo que llegue de un reconocimiento cerrado se ignora.
+- `committedHistory`: todo lo traducido en el reconocimiento actual. Si el reconocedor vuelve a
+  dar el texto completo tras haber empezado de cero, se reconoce y no se repite (consola:
+  `vuelve el texto completo, no se repite`).
+
+**Probarlo:** `git pull` y Run. Hablar varias frases en inglés con pausas, Responder, más inglés,
+Responder otra vez (varias veces): no debe sonar ninguna frase ya traducida.

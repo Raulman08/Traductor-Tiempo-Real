@@ -43,6 +43,10 @@ final class OnDeviceEngine: TranslationEngine {
     /// Las palabras ya traducidas, normalizadas: para notar cuándo el reconocedor ha empezado de
     /// cero (ver `transcriptionWasReset(_:)`).
     private var committedWords: [String] = []
+    /// Todo lo traducido en este reconocimiento, aunque el reconocedor haya empezado de cero
+    /// entre medias: a veces, tras empezar de cero, vuelve a dar el texto completo (sobre todo en
+    /// el resultado definitivo), y sin esto se tomaba por nuevo y se traducía otra vez.
+    private var committedHistory: [String] = []
     /// Palabras del último resultado (para saber hasta dónde se ha traducido al cerrar una frase).
     private var latestWords: [WordConfidence] = []
     /// Por debajo de esto una palabra se marca como dudosa. Las confianzas del reconocedor van de
@@ -198,6 +202,7 @@ final class OnDeviceEngine: TranslationEngine {
 
         committedWordCount = 0
         committedWords = []
+        committedHistory = []
         latestWords = []
 
         recognitionTask = recognizer?.recognitionTask(with: newRequest) { [weak self] result, error in
@@ -250,8 +255,19 @@ final class OnDeviceEngine: TranslationEngine {
         guard committedWordCount > 0, !words.isEmpty else { return false }
         let overlap = min(words.count, committedWords.count)
         guard overlap > 0 else { return false }
-        let matches = (0..<overlap).filter { Self.normalized(words[$0].word) == committedWords[$0] }.count
+        let matches = Self.matchCount(words, committedWords)
         return matches * 2 < overlap || (words.count < committedWordCount && matches < overlap)
+    }
+
+    /// Cuántas de las primeras palabras coinciden, en su sitio, con `reference`.
+    private static func matchCount(_ words: [WordConfidence], _ reference: [String]) -> Int {
+        let overlap = min(words.count, reference.count)
+        return (0..<overlap).filter { normalized(words[$0].word) == reference[$0] }.count
+    }
+
+    private static func mostlyMatches(_ words: [WordConfidence], _ reference: [String]) -> Bool {
+        let overlap = min(words.count, reference.count)
+        return overlap > 0 && matchCount(words, reference) * 2 >= overlap
     }
 
     private static func normalized(_ word: String) -> String {
@@ -267,9 +283,16 @@ final class OnDeviceEngine: TranslationEngine {
         guard phrase == phraseNumber else { return }
         if let text {
             if transcriptionWasReset(words) {
-                print("[Traductor] Reconocimiento (\(direction.rawValue)): el reconocedor empezó de cero tras una pausa")
-                committedWordCount = 0
-                committedWords = []
+                if Self.mostlyMatches(words, committedHistory), words.count >= committedHistory.count - 1 {
+                    // Ha vuelto a dar el texto completo: lo traducido es todo el historial.
+                    print("[Traductor] Reconocimiento (\(direction.rawValue)): vuelve el texto completo, no se repite")
+                    committedWordCount = committedHistory.count
+                    committedWords = committedHistory
+                } else {
+                    print("[Traductor] Reconocimiento (\(direction.rawValue)): el reconocedor empezó de cero tras una pausa")
+                    committedWordCount = 0
+                    committedWords = []
+                }
             }
             latestWords = words
             let pending = Self.pendingPart(of: text, words: words, after: committedWordCount)
@@ -402,6 +425,7 @@ final class OnDeviceEngine: TranslationEngine {
         segmentTask = nil
         let text = pendingText.trimmingCharacters(in: .whitespacesAndNewlines)
         pendingText = ""
+        committedHistory += latestWords.dropFirst(committedWordCount).map { Self.normalized($0.word) }
         committedWordCount = latestWords.count
         committedWords = latestWords.map { Self.normalized($0.word) }
         let now = ContinuousClock.now
@@ -513,6 +537,11 @@ final class OnDeviceEngine: TranslationEngine {
     }
 
     private func endRecognition() {
+        // Lo que llegue después del reconocimiento cerrado se ignora (`handle`). Bug real
+        // (23/10/2026): al pulsar "Responder", `endAudio()` hacía que el reconocedor diera un
+        // último resultado con TODO lo dicho, que llegaba aún con el mismo número y se volvía a
+        // traducir — sonaba una frase de antes.
+        phraseNumber += 1
         request?.endAudio()
         recognitionTask?.cancel()
         request = nil
