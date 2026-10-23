@@ -32,6 +32,9 @@ nonisolated final class VoiceActivityGate: @unchecked Sendable {
         var isBypassed = false
         /// Pedido desde el main actor: volver a "silencio" en el siguiente búfer.
         var resetRequested = false
+        /// Última vez que se oyó voz. Para que la traducción no empiece a sonar por el altavoz
+        /// mientras alguien sigue hablando (`heardVoice(within:)`).
+        var lastVoiceAt: ContinuousClock.Instant?
     }
 
     /// A dónde va el audio cuando la puerta está abierta. Asignar antes de arrancar el audio.
@@ -77,6 +80,13 @@ nonisolated final class VoiceActivityGate: @unchecked Sendable {
 
     var isSpeaking: Bool { shared.withLock { $0.isSpeaking } }
 
+    /// Si se ha oído voz en los últimos `interval`. Más fino que `isSpeaking`, que tarda
+    /// `hangover` (4 s) en volver a silencio.
+    func heardVoice(within interval: Duration) -> Bool {
+        guard let last = shared.withLock({ $0.lastVoiceAt }) else { return false }
+        return last.duration(to: .now) < interval
+    }
+
     func markReady() {
         shared.withLock { $0.isReady = true }
     }
@@ -91,6 +101,7 @@ nonisolated final class VoiceActivityGate: @unchecked Sendable {
             $0.resetRequested = true
             $0.isSpeaking = false
             $0.isReady = false
+            $0.lastVoiceAt = nil
         }
     }
 
@@ -118,6 +129,10 @@ nonisolated final class VoiceActivityGate: @unchecked Sendable {
         if isLoud {
             loudBuffers += 1
             lastVoiceAt = now
+            // Como al abrir la puerta: dos búferes seguidos, no un golpe suelto.
+            if loudBuffers >= 2 {
+                shared.withLock { $0.lastVoiceAt = now }
+            }
         } else {
             loudBuffers = 0
         }

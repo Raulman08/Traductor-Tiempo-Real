@@ -2233,6 +2233,8 @@ some milk" se tira entero. Con auriculares no pasa (el micro no se ignora nunca)
 decir la traducción mientras la persona siga hablando — el texto sale igual de rápido, pero la
 voz espera ~1 s sin voz (la puerta de voz ya mide el volumen). Con auriculares, sin cambios.
 
+**Hecho el 23/10/2026** — ver "No hablar encima" al final.
+
 ---
 
 ## Detectar idioma: responder hablando sin pulsar nada (rama `speechanalyzer`, 23/10/2026)
@@ -2354,3 +2356,32 @@ medía ni el retraso percibido ni la salida de audio; y las etapas de Responder 
 propósito. **Arreglo:** `enqueueMeasured` (un solo sitio que pone a sonar y mide el primer trozo
 de cada frase) para los tres caminos, y las etapas de Responder también van al panel. El panel
 mezcla los dos sentidos (el retraso medio es de todas las frases).
+
+## No hablar encima: la voz de la traducción espera a que se deje de hablar (rama `speechanalyzer`, 23/10/2026)
+
+**Problema:** sin auriculares, mientras suena una traducción el micro se ignora (protección
+contra eco), y lo que se diga en ese rato se pierde ("I went to the store… and bought some milk"
+→ solo la 1ª parte). Con "Detectar idioma" es más fácil que pase: el inglés y el español suenan
+por el altavoz, y mientras suena el inglés (lo que dice el usuario) el micro está en silencio
+**también con auriculares**.
+
+**Arreglo:** el texto sale igual de rápido, pero la voz se retiene mientras alguien siga hablando.
+- `VoiceActivityGate` anota cuándo oyó voz por última vez (`heardVoice(within:)`; dos búferes
+  seguidos por encima del ruido, como al abrir la puerta). `isSpeaking` no sirve: tarda 4 s.
+- `SessionViewModel.playOrHold`: si se ha oído voz hace menos de **1 s** (`holdSilence`), la voz
+  se guarda; cada 100 ms se mira y, tras 1 s de silencio, suena todo lo retenido en orden. Tope
+  de **8 s** (`maxHold`): si alguien habla sin parar, suena igual.
+- Solo retiene si el micro se iba a perder: lo de la otra persona solo **sin auriculares**; lo
+  del usuario con "Detectar idioma", siempre. Responder no cambia (ya se suelta el botón al
+  acabar). Si ya está sonando algo, no se retiene (el micro ya está ignorado; solo dejaría hueco).
+- Pausa/Detener tiran lo retenido.
+- "Detalles técnicos": la espera cuenta en el retraso percibido (es lo que se nota), no en
+  "Cola + salida de audio".
+
+**Límite:** lo que se diga **una vez empezada** a sonar la traducción se sigue perdiendo sin
+auriculares. Solo se evita empezar a hablar encima. Una pausa de más de 1 s a mitad de frase
+deja sonar la 1ª parte; si pasa a menudo, subir `holdSilence` (a cambio de más retraso).
+
+**Cómo probarlo:** sin auriculares, "I went to the store…" (pausa corta) "…and bought some milk".
+Tiene que salir el texto de la 1ª parte enseguida y sonar las dos al final. Consola:
+`[Traductor] Voz retenida: alguien sigue hablando` y `Voz retenida: suena tras X seconds`.

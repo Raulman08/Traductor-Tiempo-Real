@@ -79,7 +79,7 @@ nonisolated final class AudioEngineManager: @unchecked Sendable {
     /// Si la salida es el altavoz del iPhone (sin auriculares): solo entonces hace falta la
     /// protección contra el eco. Se calcula al arrancar; un cambio de ruta recrea este objeto
     /// (`SessionViewModel.recoverPipeline()`), así que no hace falta seguirlo en vivo.
-    private var outputIsSpeaker = false
+    private(set) var outputIsSpeaker = false
     /// Traducción programada que aún no ha terminado de sonar. Se toca desde el hilo del tap, el
     /// de los callbacks del reproductor y el main actor, de ahí el lock.
     private let pendingPlayback = OSAllocatedUnfairLock(initialState: PlaybackQueue())

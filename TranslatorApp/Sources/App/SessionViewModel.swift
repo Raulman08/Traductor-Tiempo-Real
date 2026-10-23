@@ -82,6 +82,20 @@ final class SessionViewModel {
     /// reconocer). Cuándo debería acabar de sonar, calculado como en la respuesta.
     private var outgoingAudioEndsAt: ContinuousClock.Instant?
     private var outgoingTask: Task<Void, Never>?
+    /// Voz de traducciones retenida mientras alguien sigue hablando (ver `playOrHold`).
+    private var heldAudio: [HeldAudio] = []
+    private var holdTask: Task<Void, Never>?
+
+    private struct HeldAudio {
+        let buffer: AVAudioPCMBuffer
+        let phraseEndedAt: ContinuousClock.Instant?
+        let outgoing: Bool
+    }
+
+    /// Silencio que se espera antes de dejar sonar la voz retenida.
+    private static let holdSilence: Duration = .seconds(1)
+    /// Como mucho se retiene esto: si alguien habla sin parar, la voz acaba sonando igual.
+    private static let maxHold: Duration = .seconds(8)
 
     init(
         conversationStore: ConversationStore,
@@ -191,6 +205,7 @@ final class SessionViewModel {
         isTranslating = false
         isVoiceDetected = false
         gate = nil
+        discardHeldAudio()
         finishOutgoing()
         state = .paused
     }
@@ -408,11 +423,11 @@ final class SessionViewModel {
         case .uncertainWords(let source, let words):
             markUncertain(words, in: source, speaker: .other)
         case .synthesizedAudio(let buffer, let phraseEndedAt, let direction):
-            if direction == .spanishToEnglish {
-                playOutgoing(buffer, phraseEndedAt: phraseEndedAt)
-                return
-            }
-            enqueueMeasured(buffer, phraseEndedAt: phraseEndedAt)
+            playOrHold(HeldAudio(
+                buffer: buffer,
+                phraseEndedAt: phraseEndedAt,
+                outgoing: direction == .spanishToEnglish
+            ))
         case .stageLatency(let stage, let duration):
             latency.record(stage, duration: duration)
             // El reconocimiento termina justo antes de lanzar la traducción — es la señal más
@@ -448,12 +463,80 @@ final class SessionViewModel {
         engine?.suspendListening()
     }
 
+    // MARK: - No hablar encima: la voz espera a que se deje de hablar
+
+    /// Sin auriculares, mientras suena una traducción el micro se ignora (protección contra eco),
+    /// y lo que se dijera en ese rato se perdía entero ("I went to the store… and bought some
+    /// milk" → solo la 1ª parte, 23/10/2026). Ahora, si alguien ha hablado hace menos de
+    /// `holdSilence`, la voz se retiene hasta que haya silencio; el texto sale igual de rápido.
+    /// Lo mismo con lo que el usuario dice en español con "Detectar idioma": mientras suena, el
+    /// micro está en silencio también con auriculares. Con auriculares, lo de la otra persona
+    /// suena sin esperar (el micro sigue escuchando).
+    private func playOrHold(_ item: HeldAudio) {
+        if heldAudio.isEmpty && !shouldHoldVoice(outgoing: item.outgoing) {
+            play(item)
+            return
+        }
+        heldAudio.append(item)
+        guard holdTask == nil else { return }
+        print("[Traductor] Voz retenida: alguien sigue hablando")
+        let heldAt = ContinuousClock.now
+        holdTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self else { return }
+                let waited = heldAt.duration(to: .now)
+                let stillTalking = self.gate?.heardVoice(within: Self.holdSilence) ?? false
+                if !stillTalking || waited > Self.maxHold {
+                    print("[Traductor] Voz retenida: suena tras \(waited)")
+                    self.releaseHeldAudio()
+                    return
+                }
+            }
+        }
+    }
+
+    private func shouldHoldVoice(outgoing: Bool) -> Bool {
+        guard let audio, let gate else { return false }
+        guard outgoing || audio.outputIsSpeaker else { return false }
+        // Si ya suena algo, el micro ya está ignorado: esperar solo dejaría un hueco. (Y con
+        // "Detectar idioma" y auriculares, la puerta oiría el propio altavoz como voz.)
+        guard !audio.isPlaybackActive else { return false }
+        return gate.heardVoice(within: Self.holdSilence)
+    }
+
+    private func releaseHeldAudio() {
+        holdTask?.cancel()
+        holdTask = nil
+        let items = heldAudio
+        heldAudio = []
+        guard state == .listening else { return }
+        for item in items {
+            play(item)
+        }
+    }
+
+    private func discardHeldAudio() {
+        holdTask?.cancel()
+        holdTask = nil
+        heldAudio = []
+    }
+
+    private func play(_ item: HeldAudio) {
+        if item.outgoing {
+            playOutgoing(item.buffer, phraseEndedAt: item.phraseEndedAt)
+        } else {
+            enqueueMeasured(item.buffer, phraseEndedAt: item.phraseEndedAt)
+        }
+    }
+
     // MARK: - Detectar idioma: lo dicho en español suena en inglés por el altavoz
 
     /// Pone a sonar un trozo de traducción. En el primero de cada frase (`phraseEndedAt`) se mide
     /// cuándo empieza a sonar de verdad, para "Detalles técnicos". Para los dos idiomas: antes
     /// solo se medía lo de la otra persona, y lo dicho por el usuario (Responder, "Detectar
-    /// idioma") no salía en el panel (23/10/2026).
+    /// idioma") no salía en el panel (23/10/2026). Si la voz se retuvo (`playOrHold`), la espera
+    /// cuenta en el retraso percibido pero no en "Cola + salida de audio".
     private func enqueueMeasured(_ buffer: AVAudioPCMBuffer, phraseEndedAt: ContinuousClock.Instant?) {
         guard let audio else { return }
         guard let phraseEndedAt else {
@@ -728,6 +811,7 @@ final class SessionViewModel {
         audio = nil
         gate = nil
         isVoiceDetected = false
+        discardHeldAudio()
         finishOutgoing()
         AudioSessionConfigurator.deactivate()
         state = .idle
