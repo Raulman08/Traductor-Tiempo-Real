@@ -2527,3 +2527,11 @@ launched"**. Run (no abre la app; espera) y tocar el botón: Xcode se engancha a
 
 También pendientes de la consola: 1ª frase 2,6 s (media 1,2 s) y "I don't know" → "know" en
 español con "Detectar idioma".
+
+### 2ª prueba (23/10/2026): el botón no hace nada y Xcode ni se engancha
+
+La app no llegaba a arrancar: el intent se ejecutaba en la extensión de widgets (allí no hay
+handler, la orden se queda pendiente). **Arreglo:** `ToggleTranslationIntent` también es
+`LiveActivityIntent`, como Pausa/Detener, que sí llegan a la app. Si siguiera sin arrancar: con el
+esquema **TranslatorWidgets**, la consola de la extensión diría `Orden toggle recibida en
+com.example.traductor.widgets`.

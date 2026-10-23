@@ -13,7 +13,11 @@ import AppIntents
 ///
 /// `nonisolated` (el proyecto aísla todo al main actor por defecto): los requisitos estáticos de
 /// `AppIntent` no están aislados; solo `perform()` necesita el main actor.
-nonisolated struct ToggleTranslationIntent: AudioRecordingIntent {
+/// También `LiveActivityIntent`: así iOS lo ejecuta en la app y no en la extensión de widgets.
+/// Solo con `AudioRecordingIntent`, el botón del Centro de Control lo ejecutaba en la extensión
+/// (sin micrófono ni sesión: no pasaba nada, 23/10/2026); Pausa y Detener, que ya eran
+/// `LiveActivityIntent`, sí llegaban a la app.
+nonisolated struct ToggleTranslationIntent: AudioRecordingIntent, LiveActivityIntent {
     // `static let` con literal: el extractor de metadatos de App Intents (en tiempo de
     // compilación) necesita leer el título como constante. `LocalizedStringResource` es
     // `Sendable`, así que Swift 6 lo acepta.
