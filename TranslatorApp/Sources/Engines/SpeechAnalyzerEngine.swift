@@ -127,6 +127,8 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     /// una frase con el ganador, el otro reconocedor seguía con su versión de ese mismo audio y la
     /// soltaba como frase nueva ("It's working well" → "It's working" + "Well?").
     private var committedThrough: CMTime?
+    /// Ya se esperó, en esta frase, a que hablaran los reconocedores que no habían dicho nada.
+    private var waitedForSilentLanes = false
     private var isFinishing = false
     private var isSuspended = false
 
@@ -488,6 +490,18 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         }
     }
 
+    /// El sentido cuyo idioma es, con más de un 80 % de seguridad, el del texto escrito. `nil` si
+    /// no está claro (frases muy cortas, palabras que existen en los dos idiomas…).
+    private static func writtenLanguage(of text: String, among directions: [TranslationDirection]) -> TranslationDirection? {
+        guard text.split(separator: " ").count >= 2 else { return nil }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.languageConstraints = directions.map(\.spokenLanguage)
+        recognizer.processString(text)
+        guard let (language, probability) = recognizer.languageHypotheses(withMaximum: 1).first,
+              probability > 0.8 else { return nil }
+        return directions.first { $0.spokenLanguage == language }
+    }
+
     /// Probabilidad (0-1) de que `text` esté en el idioma que reconoce `direction`, eligiendo solo
     /// entre los idiomas de la conversación. Sirve para cualquier idioma (no solo inglés/español).
     private static func languageProbability(
@@ -542,6 +556,21 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     private func commitSegment() {
         segmentTask?.cancel()
         segmentTask = nil
+        // "Detectar idioma": si algún reconocedor aún no ha dicho nada (va más lento), se le
+        // espera una vez, 0,6 s; si no, el otro ganaba sin competir (23/10/2026: "Thanks for
+        // ask" → "Thanks For Us" en español). Si en ese rato llega algo, se vuelve a decidir.
+        if lanes.count > 1, !waitedForSilentLanes,
+           lanes.contains(where: { Self.hasWords($0.live) }),
+           lanes.contains(where: { !Self.hasWords($0.live) }) {
+            waitedForSilentLanes = true
+            segmentTask = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(600))
+                guard !Task.isCancelled else { return }
+                self?.commitSegment()
+            }
+            return
+        }
+        waitedForSilentLanes = false
         commitWhenFinal = false
         let best = bestLane()
         if lanes.count > 1 {
@@ -552,7 +581,15 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             }
             print("[Traductor] Detectar idioma: \(candidates.joined(separator: " | ")) → \(lanes[best].direction.rawValue)")
         }
-        let direction = lanes[best].direction
+        var direction = lanes[best].direction
+        // Si el texto ganador está claramente en OTRO idioma de la conversación, se traduce como
+        // ese idioma: el reconocedor de español a veces escribe en inglés lo que oye en inglés
+        // ("Thanks For Us"), y ese texto se traduce bien como inglés.
+        if lanes.count > 1, let written = Self.writtenLanguage(of: lanes[best].finalizedText, among: directions),
+           written != direction {
+            print("[Traductor] Detectar idioma: el texto está en \(written.spokenLanguage.rawValue) → se traduce como \(written.rawValue)")
+            direction = written
+        }
         if let end = lanes[best].finalEnd {
             committedThrough = max(committedThrough ?? end, end)
         }

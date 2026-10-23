@@ -2329,3 +2329,17 @@ si fuera español); "It's working well" → "It's working" a la derecha + "Well?
 **Probarlo:** `git pull` (rama `speechanalyzer`) y Run. Repetir la conversación de la captura
 ("Thanks for asking", "It's working well", frases cortas en los dos idiomas). Si elige mal, pasar
 las líneas `[Traductor] Detectar idioma:`.
+
+### 3ª prueba de "Detectar idioma" (23/10/2026): "Thanks for ask" → "Thanks For Us" en español, a veces
+
+Sin la consola, dos causas posibles; se cubren las dos:
+1. **El reconocedor de inglés llega tarde:** si al cerrar la frase aún no ha dado texto, el de
+   español gana sin competir. Ahora, si algún reconocedor no ha dicho nada, se le espera **una
+   vez 0,6 s** antes de decidir (`waitedForSilentLanes`).
+2. **El texto ganador está en otro idioma:** si el detector de idioma está seguro (> 80 %, con al
+   menos 2 palabras) de que lo escrito es de otro idioma de la conversación, se traduce como ese
+   (`writtenLanguage`). "Thanks For Us" → inglés → a la izquierda, al español. Consola: `el texto
+   está en en → se traduce como englishToSpanish`.
+
+**Si sigue fallando:** pasar las líneas `[Traductor] Detectar idioma:` y `SpeechAnalyzer en-US/es-ES`
+de esa frase — sin ellas ya no se puede afinar más a ciegas.
