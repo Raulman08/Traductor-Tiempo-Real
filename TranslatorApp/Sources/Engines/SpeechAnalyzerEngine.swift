@@ -132,7 +132,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     private var isFinishing = false
     private var isSuspended = false
 
-    convenience init(direction: TranslationDirection = .englishToSpanish, speaksTranslation: Bool = true) {
+    convenience init(direction: TranslationDirection = .foreignToSpanish, speaksTranslation: Bool = true) {
         self.init(directions: [direction], speaksTranslation: speaksTranslation)
     }
 
@@ -493,13 +493,20 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     /// El sentido cuyo idioma es, con más de un 80 % de seguridad, el del texto escrito. `nil` si
     /// no está claro (frases muy cortas, palabras que existen en los dos idiomas…).
     static func writtenLanguage(of text: String, among directions: [TranslationDirection]) -> TranslationDirection? {
-        guard text.split(separator: " ").count >= 2 else { return nil }
+        guard wordCount(text) >= 2 else { return nil }
         let recognizer = NLLanguageRecognizer()
         recognizer.languageConstraints = directions.map(\.spokenLanguage)
         recognizer.processString(text)
         guard let top = recognizer.languageHypotheses(withMaximum: 1).max(by: { $0.value < $1.value }),
               top.value > 0.8 else { return nil }
         return directions.first { $0.spokenLanguage == top.key }
+    }
+
+    /// Palabras de verdad, no separadas por espacios: el chino o el japonés no los usan.
+    static func wordCount(_ text: String) -> Int {
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        return tokenizer.tokens(for: text.startIndex..<text.endIndex).count
     }
 
     /// Probabilidad (0-1) de que `text` esté en el idioma que reconoce `direction`, eligiendo solo

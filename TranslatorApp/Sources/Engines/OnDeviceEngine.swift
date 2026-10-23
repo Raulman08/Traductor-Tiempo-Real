@@ -88,7 +88,7 @@ final class OnDeviceEngine: TranslationEngine {
     /// que aquí no se sintetiza (ahorra CPU y batería).
     nonisolated let speaksTranslation: Bool
 
-    init(direction: TranslationDirection = .englishToSpanish, speaksTranslation: Bool = true) {
+    init(direction: TranslationDirection = .foreignToSpanish, speaksTranslation: Bool = true) {
         self.direction = direction
         self.speaksTranslation = speaksTranslation
         voice = Self.cachedVoice(for: direction)
@@ -106,7 +106,7 @@ final class OnDeviceEngine: TranslationEngine {
         // tardar; en el main actor congelaba la animación del botón Iniciar (bug 22/10/2026).
         let recognizer = await Self.makeRecognizer(locale: direction.recognitionLocale)
         guard let recognizer, recognizer.isAvailable else {
-            let language = direction == .englishToSpanish ? "inglés" : "español"
+            let language = direction == .foreignToSpanish ? "inglés" : "español"
             throw TranslationEngineError.recognitionFailed(
                 "El reconocimiento de voz en \(language) no está disponible en este dispositivo."
             )
@@ -355,7 +355,9 @@ final class OnDeviceEngine: TranslationEngine {
     static func pauseBeforeCommit(for text: String) -> Duration {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let last = trimmed.last else { return silencePause }
-        if "?!".contains(last) { return questionPause }
+        // También los signos de ancho completo del chino y el japonés (？！。).
+        if "?!？！".contains(last) { return questionPause }
+        if last == "。" { return periodPause }
         guard last == "." else { return silencePause }
         let lastWord = trimmed.split(separator: " ").last.map { $0.lowercased() } ?? ""
         return abbreviations.contains(lastWord) ? silencePause : periodPause
@@ -450,30 +452,45 @@ final class OnDeviceEngine: TranslationEngine {
     /// una vez por motor (en `init`), no en cada frase.
     ///
     /// Recorrer las voces instaladas es lento (con muchas voces descargadas, lo bastante para
-    /// congelar la pantalla). Por eso se calcula **una vez por idioma** (`static let`, que Swift
-    /// inicializa una sola vez y de forma segura entre hilos) y se precalcula en segundo plano al
-    /// abrir la app (`prewarmVoices()`). Bug real (22/10/2026): calcularlo en cada `init` hacía que
-    /// el botón Iniciar se quedara en blanco un momento antes de ponerse verde.
-    // `nonisolated` sin `unsafe`: en el SDK de iOS 26 `AVSpeechSynthesisVoice` ya es `Sendable`
-    // (Xcode avisaba de que el `unsafe` sobraba).
-    private nonisolated static let spanishVoice = bestVoice(for: .englishToSpanish)
-    private nonisolated static let englishVoice = bestVoice(for: .spanishToEnglish)
+    /// congelar la pantalla). Por eso se calcula **una vez por idioma** y se guarda (`voiceCache`),
+    /// y se precalcula en segundo plano al abrir la app (`prewarmVoices()`). Bug real
+    /// (22/10/2026): calcularlo en cada `init` hacía que el botón Iniciar se quedara en blanco un
+    /// momento antes de ponerse verde. Antes eran dos `static let` (español e inglés); con el
+    /// idioma de la otra persona a elegir (23/10/2026), un diccionario por idioma.
+    private nonisolated static let voiceCache = OSAllocatedUnfairLock<[String: AVSpeechSynthesisVoice]>(initialState: [:])
 
     nonisolated static func cachedVoice(for direction: TranslationDirection) -> AVSpeechSynthesisVoice? {
-        direction == .englishToSpanish ? spanishVoice : englishVoice
+        cachedVoice(identifier: direction.voiceLocaleIdentifier)
+    }
+
+    /// Para un idioma concreto ("en-US"), p. ej. el Repaso, que es en inglés con cualquier idioma
+    /// elegido.
+    nonisolated static func cachedVoice(identifier: String) -> AVSpeechSynthesisVoice? {
+        if let cached = voiceCache.withLock({ $0[identifier] }) { return cached }
+        guard let voice = bestVoice(for: identifier) else { return nil }
+        voiceCache.withLock { $0[identifier] = voice }
+        return voice
     }
 
     /// Al abrir la app, fuera del hilo principal: así al pulsar Iniciar la voz ya está elegida.
     nonisolated static func prewarmVoices() {
-        _ = spanishVoice
-        _ = englishVoice
+        for direction in TranslationDirection.allCases {
+            _ = cachedVoice(for: direction)
+        }
     }
 
-    private nonisolated static func bestVoice(for direction: TranslationDirection) -> AVSpeechSynthesisVoice? {
-        AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language.hasPrefix(direction.voiceLanguagePrefix) }
-            .max { $0.quality.rawValue < $1.quality.rawValue }
-            ?? AVSpeechSynthesisVoice(language: direction.fallbackVoiceLanguage)
+    /// La de mejor calidad de esa región ("es-ES", "zh-CN") y, si no hay, de cualquier región del
+    /// idioma (para el chino de China no vale una voz de Hong Kong, que es cantonés: por eso
+    /// primero la región).
+    private nonisolated static func bestVoice(for identifier: String) -> AVSpeechSynthesisVoice? {
+        let voices = AVSpeechSynthesisVoice.speechVoices()
+        let code = Locale(identifier: identifier).language.languageCode?.identifier ?? identifier
+        let normalized = identifier.replacingOccurrences(of: "_", with: "-")
+        let sameRegion = voices.filter { $0.language == normalized }
+        let sameLanguage = voices.filter { Locale(identifier: $0.language).language.languageCode?.identifier == code }
+        let candidates = sameRegion.isEmpty ? sameLanguage : sameRegion
+        return candidates.max { $0.quality.rawValue < $1.quality.rawValue }
+            ?? AVSpeechSynthesisVoice(language: normalized)
     }
 
     private func endRecognition() {

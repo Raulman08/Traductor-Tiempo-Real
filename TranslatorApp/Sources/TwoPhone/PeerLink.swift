@@ -14,7 +14,7 @@ nonisolated struct PeerMessage: Codable, Sendable {
     }
 
     let kind: Kind
-    /// Sentido de traducción de quien envía (`.spanishToEnglish` = habla español).
+    /// Sentido de traducción de quien envía (`.spanishToForeign` = habla español).
     var speakerDirection: TranslationDirection?
     var original: String?
     var translation: String?

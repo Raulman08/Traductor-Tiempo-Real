@@ -2628,3 +2628,93 @@ TranslatorWidgets. `SpeechAnalyzerEngine.writtenLanguage` pasa de `private` a in
 
 **Cómo ejecutarlas:** regenerar el proyecto (objetivo nuevo), destino un **simulador de iOS 26**
 (p. ej. iPhone 17) y **Cmd+U**. Con el iPhone como destino también funcionan.
+
+## Más idiomas: el de la otra persona a elegir (23/10/2026)
+
+**Decisión del usuario:** él habla siempre **español**; lo que se elige es el idioma de la otra
+persona, entre **todos los que soporte el iPhone**. Los dos idiomas libres (p. ej. inglés ↔ chino)
+quizá en el futuro: ver "Idiomas libres (futuro)" más abajo, con el prompt preparado.
+
+### Qué se ha hecho
+
+- **`ForeignLanguage`** (`Engines/ForeignLanguage.swift`): el idioma de la otra persona
+  (identificador del reconocedor, "en-US", "zh-CN"…), guardado en `UserDefaults`
+  (`foreignLanguage`; vacío = inglés). Da el par para Translation (sin región, como el "en"
+  probado; el chino con escritura: `zh-Hans`, o `zh-Hant` en Taiwán/Hong Kong/Macao), el idioma
+  para el detector de "Detectar idioma", el nombre en español y una frase para precalentar la voz.
+  **`available()`**: los idiomas que el iPhone sabe reconocer (`SpeechTranscriber` en iOS 26; si
+  no, `SFSpeechRecognizer` sin conexión), traducir al español (`LanguageAvailability`) y decir
+  en voz alta (hay alguna voz instalada).
+- **`TranslationDirection`**: los casos pasan a `foreignToSpanish` / `spanishToForeign`
+  (**mismos valores guardados**: `englishToSpanish` / `spanishToEnglish`, para leer las
+  conversaciones y los mensajes de dos iPhones de antes). Todas sus propiedades salen de
+  `ForeignLanguage.current`.
+- **Voces:** una por idioma en caché (`OnDeviceEngine.voiceCache`), mejor de la misma región
+  (para "zh-CN" no vale una voz de Hong Kong, que es cantonés).
+- **Frases guardadas:** el campo `english` pasa a `foreign` (en disco sigue llamándose "english")
+  y cada frase guarda su `language`; las antiguas, inglés. Pruebas de las dos cosas.
+- **Cambiar de idioma solo con la conversación parada** (`reportLanguageChangeNeedsStop`): tocando
+  "EN → ES" en la cabecera o "Idioma de la otra persona" en el menú → `LanguagePickerView` (lista
+  con buscador). Las vistas ocultas de traducción se recrean con el idioma nuevo (`.id`).
+- **`TranslationBridge.translate(_:direction:language:)`**: traducir con un idioma que no es el
+  elegido (corregir una frase de una conversación en otro idioma; el Repaso, que es en inglés).
+  En iOS 26, con una sesión propia; en iOS 18 avisa de que hay que elegir ese idioma.
+- **Chino/japonés:** "Detectar idioma" cuenta palabras con `NLTokenizer` (no hay espacios) y el
+  corte de frases reconoce `。？！`.
+- Asistente de conversaciones, editar frase, dos iPhones, Responder, cabecera y pie: con el
+  nombre del idioma. **Dos iPhones**: los dos con el mismo idioma elegido.
+
+### Qué NO cambia (de momento)
+
+- **Repaso ("Aprende inglés")** sigue siendo solo inglés: "Guardar para repasar" solo aparece en
+  frases en inglés, y el repaso usa siempre reconocedor y voz en inglés. Generalizarlo (practicar
+  chino, etc.) necesita su reconocedor, su voz y otras instrucciones para Apple Intelligence.
+- La comparación de palabras del repaso hablado y "Guardar una parte" cortan por espacios (solo
+  inglés, no afecta).
+
+### Riesgos
+
+- Sin compilar. Los nombres de idioma vienen del sistema; algún idioma puede salir en la lista y
+  fallar al usarlo (modelo de voz o traducción que no se descarga): el error lo dirá.
+- La primera vez con un idioma: descarga del modelo de reconocimiento (la app lo pide sola) y de
+  la traducción (aviso del sistema).
+
+### Cómo probarlo
+
+`git pull` y **regenerar el proyecto** (archivos nuevos). Tocar "EN → ES" → elegir p. ej.
+"Chino (China continental)" → Iniciar. Que alguien hable en chino (o un vídeo): texto en chino y
+traducción al español; Responder: tu español sale en chino. Volver a inglés: todo como antes, y
+las conversaciones guardadas de antes siguen ahí.
+
+## Idiomas libres (futuro)
+
+Hoy el usuario habla siempre español y solo se elige el idioma de la otra persona. Si algún día
+se quiere cualquier par (inglés ↔ chino, francés ↔ alemán…), este sería el plan:
+
+```text
+En la app Traductor Tiempo Real (repo Raulman08/Traductor-Tiempo-Real, rama main), quiero que
+los DOS idiomas de la conversación sean libres: el mío ya no es siempre español.
+
+Contexto: hoy el usuario habla siempre español y solo se elige el idioma de la otra persona
+(`ForeignLanguage`, guardado en UserDefaults "foreignLanguage"). `TranslationDirection` tiene
+dos casos, `foreignToSpanish` y `spanishToForeign` (en disco: "englishToSpanish" y
+"spanishToEnglish"), y saca todo de `ForeignLanguage.current` con el español escrito a mano.
+`ConversationExchange` guarda `foreign` (en disco "english"), `spanish` y `language` (el
+extranjero). Lee docs/MEJORAS.md, "Más idiomas: el de la otra persona a elegir", antes de
+empezar, y revisa el código actual: puede haber cambiado desde que se escribió esto.
+
+Qué quiero:
+1. Un ajuste "Mi idioma" además del de la otra persona (por defecto español), con el mismo
+   selector (`LanguagePickerView`) y la misma lista (`ForeignLanguage.available()`, que hoy
+   filtra por "se puede traducir AL ESPAÑOL": tiene que pasar a "entre los dos elegidos").
+2. Generalizar `TranslationDirection` (otherToMine / mineToOther) y todo lo que hoy asume
+   español: `spokenLanguage`, `translationSource/Target`, `voiceLocaleIdentifier`, las frases de
+   precalentamiento, "Detectar idioma", Responder, dos iPhones, el asistente de Apple
+   Intelligence (instrucciones en el idioma del usuario) y los textos de la pantalla.
+3. `ConversationExchange`: guardar los dos idiomas; las frases antiguas sin ellos son
+   inglés ↔ español, y las del 23/10/2026 en adelante "language" ↔ español. NO romper la
+   lectura de conversaciones guardadas (hay pruebas en Tests/ModelTests.swift: amplíalas).
+4. El Repaso: decidir con el usuario si se generaliza (practicar el idioma de la otra persona).
+5. Mantener: cambiar de idioma solo con la conversación parada; pruebas al día (Cmd+U);
+   docs/MEJORAS.md con qué se ha hecho, riesgos y cómo probarlo; commit y push a main.
+```

@@ -27,18 +27,18 @@ enum EngineConfiguration {
     @MainActor
     static func makeAutoDetectEngine() -> (any TranslationEngine)? {
         if preferSpeechAnalyzer, #available(iOS 26.0, *) {
-            return SpeechAnalyzerEngine(directions: [.englishToSpanish, .spanishToEnglish])
+            return SpeechAnalyzerEngine(directions: [.foreignToSpanish, .spanishToForeign])
         }
         return nil
     }
 
-    /// El motor de la sesión normal: escucha a la otra persona en inglés y traduce al español.
+    /// El motor de la sesión normal: escucha a la otra persona en su idioma y traduce al español.
     @MainActor
     static func makeCurrentEngine() -> any TranslationEngine {
-        makeEngine(direction: .englishToSpanish)
+        makeEngine(direction: .foreignToSpanish)
     }
 
-    /// Cualquier sentido: el contrario (español → inglés) es para "Responder hablando" y el modo
+    /// Cualquier sentido: el contrario (español → el otro idioma) es para "Responder hablando" y el modo
     /// de dos iPhones.
     /// `speaksTranslation: false` para el modo de dos iPhones (la voz la pone el otro iPhone).
     @MainActor

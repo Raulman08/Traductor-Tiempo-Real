@@ -1,77 +1,77 @@
 import Foundation
 import NaturalLanguage
 
-/// Sentido de la traducción. La app traduce entre inglés y español; hasta el 21/10/2026 solo en
-/// un sentido (lo que dice la otra persona en inglés → español para el usuario). El sentido
-/// contrario es la base de "Responder hablando" y del modo de dos iPhones — ver
-/// docs/MEJORAS.md, "Plan revisado".
+/// Sentido de la traducción entre el idioma de la otra persona (`ForeignLanguage.current`:
+/// inglés por defecto, o el elegido) y el español del usuario.
+///
+/// Hasta el 23/10/2026 era siempre inglés ↔ español, y los casos se llamaban `englishToSpanish`
+/// y `spanishToEnglish`. Se mantienen esos valores en crudo (`rawValue`): son los que hay en las
+/// conversaciones guardadas y en los mensajes del modo de dos iPhones.
 ///
 /// Todo lo que depende del idioma (reconocedor, par de traducción, voz) sale de aquí, para que
-/// `OnDeviceEngine` no tenga ningún idioma escrito a mano.
+/// los motores no tengan ningún idioma escrito a mano. Se lee en el momento: los motores lo
+/// consultan al arrancar, y el idioma solo se cambia con la conversación parada.
 nonisolated enum TranslationDirection: String, Codable, Sendable, CaseIterable {
-    /// Se reconoce inglés y se traduce al español.
-    case englishToSpanish
-    /// Se reconoce español y se traduce al inglés.
-    case spanishToEnglish
+    /// Lo que dice la otra persona en su idioma → español.
+    case foreignToSpanish = "englishToSpanish"
+    /// Lo que dice el usuario en español → el idioma de la otra persona.
+    case spanishToForeign = "spanishToEnglish"
 
-    /// Idioma del reconocedor de voz (`SFSpeechRecognizer`).
+    /// Idioma del reconocedor de voz.
     var recognitionLocale: Locale {
         switch self {
-        case .englishToSpanish: Locale(identifier: "en-US")
-        case .spanishToEnglish: Locale(identifier: "es-ES")
+        case .foreignToSpanish: ForeignLanguage.current.locale
+        case .spanishToForeign: Locale(identifier: "es-ES")
         }
     }
 
     /// Idioma que se habla (el del reconocedor), para el detector de idioma de "Detectar idioma".
     var spokenLanguage: NLLanguage {
-        NLLanguage(rawValue: recognitionLocale.language.languageCode?.identifier ?? "und")
+        switch self {
+        case .foreignToSpanish: ForeignLanguage.current.nlLanguage
+        case .spanishToForeign: .spanish
+        }
     }
 
     /// Par para el framework Translation. Sin región a propósito: "en" → "es" es lo que funciona
-    /// probado en el iPhone (con "en-US"/"es-ES" se probó en el paso 6 y no arregló nada).
+    /// probado en el iPhone (con "en-US"/"es-ES" se probó en el paso 6 y no arregló nada). El
+    /// chino lleva la escritura (ver `ForeignLanguage.translationLanguage`).
     var translationSource: Locale.Language {
         switch self {
-        case .englishToSpanish: Locale.Language(identifier: "en")
-        case .spanishToEnglish: Locale.Language(identifier: "es")
+        case .foreignToSpanish: ForeignLanguage.current.translationLanguage
+        case .spanishToForeign: Locale.Language(identifier: "es")
         }
     }
 
     var translationTarget: Locale.Language {
         switch self {
-        case .englishToSpanish: Locale.Language(identifier: "es")
-        case .spanishToEnglish: Locale.Language(identifier: "en")
+        case .foreignToSpanish: Locale.Language(identifier: "es")
+        case .spanishToForeign: ForeignLanguage.current.translationLanguage
         }
     }
 
-    /// Prefijo para elegir la mejor voz instalada del idioma de destino.
-    var voiceLanguagePrefix: String {
+    /// Idioma (con región) de la voz que dice la traducción: se prefiere una voz de esa misma
+    /// región y, si no hay, cualquiera del idioma (ver `OnDeviceEngine.bestVoice`).
+    var voiceLocaleIdentifier: String {
         switch self {
-        case .englishToSpanish: "es"
-        case .spanishToEnglish: "en"
-        }
-    }
-
-    /// Voz de respaldo si no se encuentra ninguna instalada del idioma de destino.
-    var fallbackVoiceLanguage: String {
-        switch self {
-        case .englishToSpanish: "es-ES"
-        case .spanishToEnglish: "en-US"
+        case .foreignToSpanish: "es-ES"
+        case .spanishToForeign: ForeignLanguage.current.identifier
         }
     }
 
     /// Frase corta en el idioma de ORIGEN, para precalentar la traducción.
     var translationWarmUpText: String {
         switch self {
-        case .englishToSpanish: "Hello."
-        case .spanishToEnglish: "Hola."
+        case .foreignToSpanish: ForeignLanguage.current.warmUpPhrase
+        case .spanishToForeign: "Hola."
         }
     }
 
     /// Frase corta en el idioma de DESTINO, para precalentar la voz.
     var synthesisWarmUpText: String {
         switch self {
-        case .englishToSpanish: "Hola."
-        case .spanishToEnglish: "Hello."
+        case .foreignToSpanish: "Hola."
+        case .spanishToForeign: ForeignLanguage.current.warmUpPhrase
         }
     }
 }

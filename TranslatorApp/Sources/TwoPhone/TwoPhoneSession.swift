@@ -15,8 +15,8 @@ import UIKit
 final class TwoPhoneSession {
     let link = PeerLink()
 
-    /// En qué idioma habla el dueño de ESTE iPhone: `.spanishToEnglish` = habla español.
-    var myDirection: TranslationDirection = .spanishToEnglish
+    /// En qué idioma habla el dueño de ESTE iPhone: `.spanishToForeign` = habla español.
+    var myDirection: TranslationDirection = .spanishToForeign
     private(set) var peerDirection: TranslationDirection?
     private(set) var exchanges: [ConversationExchange] = []
     /// El micro de este iPhone está escuchando a su dueño. Silenciarlo no corta el audio: se
@@ -101,7 +101,7 @@ final class TwoPhoneSession {
             peerDirection = message.speakerDirection
         case .phrase:
             guard let original = message.original, let translation = message.translation else { return }
-            let direction = message.speakerDirection ?? peerDirection ?? (myDirection == .spanishToEnglish ? .englishToSpanish : .spanishToEnglish)
+            let direction = message.speakerDirection ?? peerDirection ?? (myDirection == .spanishToForeign ? .foreignToSpanish : .spanishToForeign)
             exchanges.append(ConversationExchange(
                 original: original,
                 translation: translation,

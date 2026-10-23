@@ -70,13 +70,13 @@ final class StudyStore {
     }
 
     func contains(_ exchange: ConversationExchange) -> Bool {
-        cards.contains { $0.english == exchange.english && $0.spanish == exchange.spanish }
+        cards.contains { $0.english == exchange.foreign && $0.spanish == exchange.spanish }
     }
 
     /// Guarda la frase si no estaba ya (misma frase en inglés y en español).
     func add(_ exchange: ConversationExchange) {
         guard !contains(exchange) else { return }
-        cards.insert(StudyCard(english: exchange.english, spanish: exchange.spanish), at: 0)
+        cards.insert(StudyCard(english: exchange.foreign, spanish: exchange.spanish), at: 0)
         persist()
     }
 

@@ -571,7 +571,8 @@ final class Pronunciation {
     private let synthesizer = AVSpeechSynthesizer()
     /// La misma voz inglesa que "Responder hablando", ya elegida al abrir la app (recorrer las
     /// voces instaladas es lento).
-    private let voice = OnDeviceEngine.cachedVoice(for: .spanishToEnglish)
+    // En inglés siempre: el Repaso es para aprender inglés, sea cual sea el idioma elegido.
+    private let voice = OnDeviceEngine.cachedVoice(identifier: ForeignLanguage.english.identifier)
 
     /// `slow`: a la mitad de velocidad, para oír bien cada sonido de una palabra difícil.
     func speak(_ text: String, slow: Bool = false) {
@@ -593,6 +594,15 @@ struct StudySaveButton: View {
     var onSavePart: (() -> Void)?
 
     var body: some View {
+        // El Repaso es para aprender inglés (se practica con el reconocedor y la voz en inglés):
+        // con otros idiomas no se ofrece, hasta que se generalice (docs/MEJORAS.md).
+        if exchange.language.isEnglish {
+            saveOptions
+        }
+    }
+
+    @ViewBuilder
+    private var saveOptions: some View {
         if studyStore.contains(exchange) {
             Label("Ya está en Repaso", systemImage: "checkmark")
         } else {
@@ -701,7 +711,7 @@ enum StudyCardSaver {
         if meaning.isEmpty {
             // Mismo traductor que la conversación en vivo (la vista que lo aloja sigue montada
             // debajo de estas pantallas).
-            meaning = (try? await TranslationBridge.bridge(for: .englishToSpanish).translate(english)) ?? ""
+            meaning = (try? await TranslationBridge.translate(english, direction: .foreignToSpanish, language: .english)) ?? ""
         }
         guard !meaning.isEmpty else {
             return "No se pudo traducir. Escribe tú el significado."

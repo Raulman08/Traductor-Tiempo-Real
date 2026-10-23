@@ -20,11 +20,11 @@ struct EditExchangeView: View {
     }
 
     private var originalLanguage: String {
-        exchange.direction == .englishToSpanish ? "inglés" : "español"
+        exchange.originalLanguageName
     }
 
     private var translationLanguage: String {
-        exchange.direction == .englishToSpanish ? "español" : "inglés"
+        exchange.translationLanguageName
     }
 
     private var trimmedOriginal: String {
@@ -98,7 +98,7 @@ struct EditExchangeView: View {
         errorMessage = nil
         defer { isTranslating = false }
         do {
-            translation = try await TranslationBridge.bridge(for: exchange.direction).translate(trimmedOriginal)
+            translation = try await TranslationBridge.translate(trimmedOriginal, direction: exchange.direction, language: exchange.language)
         } catch {
             errorMessage = "No se pudo traducir: \(error.localizedDescription)"
         }

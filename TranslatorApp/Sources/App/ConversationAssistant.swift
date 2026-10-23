@@ -94,13 +94,15 @@ enum ConversationAssistant {
     }
 
     private static func instructions(for conversation: SavedConversation) -> String {
-        """
+        // El idioma de la otra persona en esa conversación (las antiguas, inglés).
+        let language = conversation.exchanges.first?.language.name ?? ForeignLanguage.english.name
+        return """
         Ayudas a una persona hispanohablante a repasar una conversación que tuvo con alguien que \
-        hablaba en inglés. Responde siempre en español, de forma breve y concreta. Usa solo la \
+        hablaba en \(language). Responde siempre en español, de forma breve y concreta. Usa solo la \
         información de la conversación; si algo no aparece en ella, dilo claramente en vez de \
         inventarlo.
 
-        Conversación, frase a frase en el idioma en que se dijo ("Otra persona" habla en inglés; \
+        Conversación, frase a frase en el idioma en que se dijo ("Otra persona" habla en \(language); \
         "Yo" es la persona a la que ayudas y habla en español):
         \(transcript(for: conversation))
         """

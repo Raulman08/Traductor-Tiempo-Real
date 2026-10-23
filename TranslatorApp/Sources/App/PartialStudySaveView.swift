@@ -24,7 +24,7 @@ struct PartialStudySaveView: View {
     init(exchange: ConversationExchange, store: StudyStore) {
         self.exchange = exchange
         self.store = store
-        words = exchange.english.split(separator: " ").map(String.init)
+        words = exchange.foreign.split(separator: " ").map(String.init)
     }
 
     /// Lo elegido, sin los signos de los extremos ("forecast," → "forecast").
@@ -148,7 +148,7 @@ struct PartialStudySaveView: View {
         }
         isTranslating = true
         defer { isTranslating = false }
-        if let translated = try? await TranslationBridge.bridge(for: .englishToSpanish).translate(text),
+        if let translated = try? await TranslationBridge.translate(text, direction: .foreignToSpanish, language: .english),
            text == selectedText {
             meaning = translated
         }
@@ -161,7 +161,7 @@ struct PartialStudySaveView: View {
         if let error = await StudyCardSaver.save(
             english: selectedText,
             meaning: meaning,
-            context: exchange.english,
+            context: exchange.foreign,
             store: store
         ) {
             errorMessage = error

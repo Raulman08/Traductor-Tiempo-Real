@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 import Testing
 @testable import TranslatorApp
 
@@ -9,21 +10,21 @@ struct ConversationExchangeTests {
         let exchange = ConversationExchange(
             original: "Por ahora está yendo bien",
             translation: "So far it's going well",
-            direction: .spanishToEnglish,
+            direction: .spanishToForeign,
             speaker: .me
         )
         #expect(exchange.spanish == "Por ahora está yendo bien")
-        #expect(exchange.english == "So far it's going well")
+        #expect(exchange.foreign == "So far it's going well")
         #expect(exchange.original == "Por ahora está yendo bien")
         #expect(exchange.translation == "So far it's going well")
     }
 
     @Test("Corregir a mano cambia el texto, quita las palabras dudosas y la marca como editada")
     func manualEdit() {
-        var exchange = ConversationExchange(original: "Hello Rahul", translation: "Hola Rahul", direction: .englishToSpanish, speaker: .other)
+        var exchange = ConversationExchange(original: "Hello Rahul", translation: "Hola Rahul", direction: .foreignToSpanish, speaker: .other)
         exchange.uncertainWords = ["Rahul"]
         exchange.update(original: "Hello Raul", translation: "Hola Raul")
-        #expect(exchange.english == "Hello Raul")
+        #expect(exchange.foreign == "Hello Raul")
         #expect(exchange.spanish == "Hola Raul")
         #expect(exchange.uncertainWords.isEmpty)
         #expect(exchange.isEdited)
@@ -35,7 +36,9 @@ struct ConversationExchangeTests {
         let json = #"[{"id":"9F1C2B7E-3A4D-4B5C-8D6E-1F2A3B4C5D6E","english":"Hello","spanish":"Hola"}]"#
         let exchanges = try JSONDecoder().decode([ConversationExchange].self, from: Data(json.utf8))
         #expect(exchanges.count == 1)
-        #expect(exchanges[0].direction == .englishToSpanish)
+        #expect(exchanges[0].direction == .foreignToSpanish)
+        #expect(exchanges[0].foreign == "Hello")
+        #expect(exchanges[0].language == .english)
         #expect(exchanges[0].speaker == .other)
         #expect(exchanges[0].uncertainWords.isEmpty)
         #expect(!exchanges[0].isEdited)
@@ -43,10 +46,19 @@ struct ConversationExchangeTests {
 
     @Test("Guardar y volver a leer deja la frase igual")
     func roundTrip() throws {
-        var exchange = ConversationExchange(original: "Gracias", translation: "Thanks", direction: .spanishToEnglish, speaker: .me)
+        var exchange = ConversationExchange(original: "谢谢", translation: "Gracias", direction: .foreignToSpanish, speaker: .other, language: ForeignLanguage(identifier: "zh-CN"))
         exchange.uncertainWords = ["Gracias"]
         let decoded = try JSONDecoder().decode(ConversationExchange.self, from: JSONEncoder().encode(exchange))
         #expect(decoded == exchange)
+        #expect(decoded.language.identifier == "zh-CN")
+    }
+
+    @Test("Se sigue guardando con el nombre antiguo (\"english\"), para que una versión anterior de la app pueda leerlo")
+    func keepsOldFieldName() throws {
+        let exchange = ConversationExchange(original: "Hello", translation: "Hola", direction: .foreignToSpanish, speaker: .other, language: .english)
+        let json = String(decoding: try JSONEncoder().encode(exchange), as: UTF8.self)
+        #expect(json.contains("\"english\":\"Hello\""))
+        #expect(json.contains("\"direction\":\"englishToSpanish\""))
     }
 }
 
@@ -70,23 +82,62 @@ struct LatencyRecorderTests {
 
 @Suite("Detectar idioma: idioma del texto")
 struct WrittenLanguageTests {
-    private let both: [TranslationDirection] = [.englishToSpanish, .spanishToEnglish]
+    private let both: [TranslationDirection] = [.foreignToSpanish, .spanishToForeign]
 
+    // Comparan con el inglés: si en el iPhone de pruebas hay otro idioma elegido, se saltan.
     @Test("Una frase clara en inglés se traduce como inglés")
     func clearEnglish() throws {
-        guard #available(iOS 26.0, *) else { return }
-        #expect(SpeechAnalyzerEngine.writtenLanguage(of: "Thanks for asking, how are you today?", among: both) == .englishToSpanish)
+        guard #available(iOS 26.0, *), ForeignLanguage.current.isEnglish else { return }
+        #expect(SpeechAnalyzerEngine.writtenLanguage(of: "Thanks for asking, how are you today?", among: both) == .foreignToSpanish)
     }
 
     @Test("Una frase clara en español se traduce como español")
     func clearSpanish() throws {
-        guard #available(iOS 26.0, *) else { return }
-        #expect(SpeechAnalyzerEngine.writtenLanguage(of: "Por ahora está yendo bien, gracias", among: both) == .spanishToEnglish)
+        guard #available(iOS 26.0, *), ForeignLanguage.current.isEnglish else { return }
+        #expect(SpeechAnalyzerEngine.writtenLanguage(of: "Por ahora está yendo bien, gracias", among: both) == .spanishToForeign)
     }
 
     @Test("Con una sola palabra no decide (no es fiable)")
     func singleWordUndecided() throws {
         guard #available(iOS 26.0, *) else { return }
         #expect(SpeechAnalyzerEngine.writtenLanguage(of: "Okay", among: both) == nil)
+    }
+
+    @Test("Cuenta palabras también sin espacios (chino)")
+    func wordsWithoutSpaces() throws {
+        guard #available(iOS 26.0, *) else { return }
+        #expect(SpeechAnalyzerEngine.wordCount("我今天很好") >= 2)
+        #expect(SpeechAnalyzerEngine.wordCount("Thanks for asking") == 3)
+    }
+}
+
+@Suite("Idioma de la otra persona")
+struct ForeignLanguageTests {
+    @Test("Inglés: traducción sin región, voz con región, EN en la cabecera")
+    func english() {
+        let english = ForeignLanguage.english
+        #expect(english.translationLanguage == Locale.Language(identifier: "en"))
+        #expect(english.shortName == "EN")
+        #expect(english.isEnglish)
+        #expect(english.name == "inglés")
+    }
+
+    @Test("Chino: simplificado en China, tradicional en Taiwán y Hong Kong")
+    func chineseScripts() {
+        let mainland = ForeignLanguage(identifier: "zh-CN")
+        let taiwan = ForeignLanguage(identifier: "zh-TW")
+        let hongKong = ForeignLanguage(identifier: "zh-HK")
+        #expect(mainland.translationLanguage == Locale.Language(identifier: "zh-Hans"))
+        #expect(taiwan.translationLanguage == Locale.Language(identifier: "zh-Hant"))
+        #expect(hongKong.translationLanguage == Locale.Language(identifier: "zh-Hant"))
+        #expect(mainland.nlLanguage == .simplifiedChinese)
+        #expect(taiwan.nlLanguage == .traditionalChinese)
+        #expect(mainland.shortName == "ZH")
+    }
+
+    @Test("Nombre en español para la pantalla")
+    func displayName() {
+        #expect(ForeignLanguage(identifier: "fr-FR").displayName.hasPrefix("Francés"))
+        #expect(ForeignLanguage(identifier: "fr-FR").name == "francés")
     }
 }

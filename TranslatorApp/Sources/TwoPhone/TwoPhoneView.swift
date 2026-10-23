@@ -68,14 +68,14 @@ struct TwoPhoneView: View {
         Form {
             Section {
                 Picker("Yo hablo", selection: $session.myDirection) {
-                    Text("Español").tag(TranslationDirection.spanishToEnglish)
-                    Text("English").tag(TranslationDirection.englishToSpanish)
+                    Text("Español").tag(TranslationDirection.spanishToForeign)
+                    Text(ForeignLanguage.current.displayName).tag(TranslationDirection.foreignToSpanish)
                 }
                 .pickerStyle(.segmented)
             } header: {
                 Text("Yo hablo")
             } footer: {
-                Text("En el otro iPhone, la otra persona elige su idioma.")
+                Text("En el otro iPhone, la otra persona elige su idioma. Los dos iPhones tienen que tener el mismo idioma de la otra persona (\(ForeignLanguage.current.name)) en el menú.")
             }
             Section {
                 TextField("Tu nombre (lo verá el otro iPhone)", text: $displayName)
@@ -301,6 +301,6 @@ struct TwoPhoneView: View {
     }
 
     static func languageName(_ direction: TranslationDirection) -> String {
-        direction == .spanishToEnglish ? "español" : "inglés"
+        direction == .spanishToForeign ? "español" : ForeignLanguage.current.name
     }
 }

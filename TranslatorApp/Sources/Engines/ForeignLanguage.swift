@@ -1,0 +1,120 @@
+import AVFoundation
+import Foundation
+import NaturalLanguage
+import Speech
+@preconcurrency import Translation
+
+/// El idioma de la otra persona. El usuario habla siempre español (decisión del 23/10/2026); lo
+/// que se elige es el otro lado: inglés (por defecto), chino, francés… cualquiera que el iPhone
+/// sepa reconocer, traducir al español y decir en voz alta (`available()`).
+///
+/// Se guarda en `UserDefaults` y lo leen los motores al arrancar (`TranslationDirection` lo
+/// consulta en cada propiedad): se cambia solo con la conversación parada, para que
+/// reconocedor, traducción y voz nunca vayan con idiomas distintos.
+///
+/// Si algún día se quieren los dos idiomas libres (p. ej. inglés ↔ chino), ver el prompt en
+/// docs/MEJORAS.md, "Idiomas libres (futuro)".
+nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
+    /// Identificador del reconocedor de voz, con región: "en-US", "zh-CN", "fr-FR"…
+    let identifier: String
+
+    var id: String { identifier }
+
+    static let english = ForeignLanguage(identifier: "en-US")
+    static let storageKey = "foreignLanguage"
+
+    /// El elegido ahora (inglés si nunca se ha cambiado). `UserDefaults` se puede leer desde
+    /// cualquier hilo: lo leen también los motores fuera del main actor.
+    static var current: ForeignLanguage {
+        guard let stored = UserDefaults.standard.string(forKey: storageKey), !stored.isEmpty else { return .english }
+        return ForeignLanguage(identifier: stored)
+    }
+
+    var locale: Locale { Locale(identifier: identifier) }
+
+    /// "en", "zh", "fr"…
+    var languageCode: String {
+        locale.language.languageCode?.identifier ?? identifier
+    }
+
+    var isEnglish: Bool { languageCode == "en" }
+
+    /// "Inglés (Estados Unidos)", "Chino (China continental)"… en español.
+    var displayName: String {
+        let name = Locale(identifier: "es-ES").localizedString(forIdentifier: identifier) ?? identifier
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
+
+    /// Solo el idioma, sin región, en minúsculas para frases: "inglés", "chino".
+    var name: String {
+        Locale(identifier: "es-ES").localizedString(forLanguageCode: languageCode) ?? languageCode
+    }
+
+    /// Para la cabecera: "EN", "ZH".
+    var shortName: String { languageCode.uppercased() }
+
+    /// Escritura del chino: tradicional en Taiwán, Hong Kong y Macao; simplificada en el resto.
+    private var chineseScript: String {
+        let region = locale.region?.identifier ?? ""
+        return ["TW", "HK", "MO"].contains(region) ? "Hant" : "Hans"
+    }
+
+    /// Para el framework Translation. Sin región, como el "en" → "es" probado en el iPhone (con
+    /// región no mejoraba nada); el chino necesita la escritura (simplificado/tradicional).
+    var translationLanguage: Locale.Language {
+        languageCode == "zh"
+            ? Locale.Language(identifier: "zh-\(chineseScript)")
+            : Locale.Language(identifier: languageCode)
+    }
+
+    /// Para el detector de idioma del texto ("Detectar idioma").
+    var nlLanguage: NLLanguage {
+        languageCode == "zh" ? NLLanguage(rawValue: "zh-\(chineseScript)") : NLLanguage(rawValue: languageCode)
+    }
+
+    /// Frase corta en este idioma para precalentar la voz (la primera síntesis es la más lenta).
+    var warmUpPhrase: String {
+        [
+            "en": "Hello.", "fr": "Bonjour.", "de": "Hallo.", "it": "Ciao.", "pt": "Olá.",
+            "zh": "你好。", "ja": "こんにちは。", "ko": "안녕하세요.", "ru": "Привет.", "ar": "مرحبا.",
+            "nl": "Hallo.", "pl": "Cześć.", "tr": "Merhaba.", "uk": "Привіт.", "hi": "नमस्ते।",
+            "th": "สวัสดี", "vi": "Xin chào.", "id": "Halo.", "sv": "Hej.", "da": "Hej.",
+        ][languageCode] ?? "OK."
+    }
+
+    /// Los idiomas que este iPhone sabe reconocer, traducir al español y decir en voz alta,
+    /// ordenados por nombre. Tarda (pregunta a varios servicios del sistema): llamarlo fuera de
+    /// la pantalla principal, al abrir el selector. En el main actor por `EngineConfiguration`.
+    @MainActor
+    static func available() async -> [ForeignLanguage] {
+        let recognizable = await recognizableLocales()
+        let voiceLanguages = Set(AVSpeechSynthesisVoice.speechVoices().map(\.language))
+        let voiceCodes = Set(voiceLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier })
+        let availability = LanguageAvailability()
+        let spanish = Locale.Language(identifier: "es")
+        var result: [ForeignLanguage] = []
+        var seen = Set<String>()
+        for locale in recognizable {
+            let language = ForeignLanguage(identifier: locale.identifier(.bcp47))
+            guard language.languageCode != "es",
+                  seen.insert(language.identifier).inserted,
+                  voiceCodes.contains(language.languageCode) else { continue }
+            let status = await availability.status(from: language.translationLanguage, to: spanish)
+            guard status != .unsupported else { continue }
+            result.append(language)
+        }
+        return result.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+    }
+
+    /// Con el motor nuevo (iOS 26), los de `SpeechTranscriber`; si no, los de
+    /// `SFSpeechRecognizer` que funcionan sin conexión (el motor antiguo lo exige).
+    @MainActor
+    private static func recognizableLocales() async -> [Locale] {
+        if EngineConfiguration.preferSpeechAnalyzer, #available(iOS 26.0, *) {
+            return await SpeechTranscriber.supportedLocales
+        }
+        return Array(SFSpeechRecognizer.supportedLocales()).filter {
+            SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition ?? false
+        }
+    }
+}
