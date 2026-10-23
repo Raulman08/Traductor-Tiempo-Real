@@ -263,6 +263,7 @@ final class SessionViewModel {
         exchanges = []
         pendingUncertainWords = [:]
         latency.reset()
+        tearDownPipeline()
         liveDirection = .englishToSpanish
         isAutoDetectSession = EngineConfiguration.isAutoDetectAvailable
             && UserDefaults.standard.bool(forKey: EngineConfiguration.autoDetectLanguageKey)
@@ -330,9 +331,8 @@ final class SessionViewModel {
             } catch {
                 guard self.audio === audio else { return }
                 print("[Traductor] No se pudo arrancar el audio: \(error)")
-                state = .error(error.localizedDescription)
-                self.engine = nil
-                self.audio = nil
+                tearDownPipeline()
+                state = .error(Self.startFailure("el audio", error))
                 return
             }
             eventsTask = Task {
@@ -351,9 +351,41 @@ final class SessionViewModel {
                     gate.markReady()
                 }
             } catch {
-                state = .error(error.localizedDescription)
+                // Sin limpiar, el audio y el micro seguían en marcha: al Iniciar otra vez había
+                // dos micrófonos a la vez y solo se reconocía la primera frase (23/10/2026, tras
+                // fallar el arranque desde el Centro de Control).
+                guard self.engine === engine else { return }
+                print("[Traductor] No se pudo arrancar el reconocimiento: \(error)")
+                tearDownPipeline()
+                state = .error(Self.startFailure("el reconocimiento de voz", error))
             }
         }
+    }
+
+    /// Para y suelta motor, audio y puerta de voz (lo que deja `beginPipeline()`), sin tocar el
+    /// estado ni la conversación. Por si quedó algo de un arranque fallido, también se llama
+    /// antes de arrancar.
+    private func tearDownPipeline() {
+        pipelineStart = nil
+        eventsTask?.cancel()
+        eventsTask = nil
+        audio?.stop()
+        audio = nil
+        gate = nil
+        isVoiceDetected = false
+        inputRouter.setMainEngine(nil)
+        if let engine {
+            Task { await engine.stop() }
+        }
+        engine = nil
+        AudioSessionConfigurator.deactivate()
+    }
+
+    /// Mensaje de error que dice en qué paso falló (y si la app estaba en segundo plano, como al
+    /// iniciar desde el Centro de Control).
+    private static func startFailure(_ step: String, _ error: Error) -> String {
+        let background = UIApplication.shared.applicationState == .active ? "" : " (app en segundo plano)"
+        return "No se pudo arrancar \(step)\(background): \(error.localizedDescription) [\(String(describing: error))]"
     }
 
     /// Llamado cuando una llamada/Siri interrumpe el audio y el sistema avisa de que se puede

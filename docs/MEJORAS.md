@@ -2535,3 +2535,17 @@ handler, la orden se queda pendiente). **Arreglo:** `ToggleTranslationIntent` ta
 `LiveActivityIntent`, como Pausa/Detener, que sí llegan a la app. Si siguiera sin arrancar: con el
 esquema **TranslatorWidgets**, la consola de la extensión diría `Orden toggle recibida en
 com.example.traductor.widgets`.
+
+### 3ª prueba (23/10/2026): el botón no hace nada visible, pero al abrir la app hay un error
+
+**Dato clave:** la orden **sí llega a la app** (arranca en segundo plano, intenta empezar y
+falla). Después, al Iniciar a mano solo se reconocía la primera frase, y en la sesión siguiente
+iba bien.
+
+- **Solo la 1ª frase tras el error:** si el audio arrancaba pero el reconocedor fallaba
+  (`engine.start()`), se marcaba el error y el audio con su micro seguía en marcha; al Iniciar se
+  creaba otro encima. **Arreglo:** `tearDownPipeline()` al fallar cualquiera de los dos pasos y
+  antes de cada arranque.
+- **Por qué falla en segundo plano:** pendiente. El mensaje de error ahora dice el paso ("el
+  audio" o "el reconocimiento de voz"), si la app estaba en segundo plano, y el error completo
+  entre corchetes.
