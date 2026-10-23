@@ -58,6 +58,8 @@ final class SessionViewModel {
     private var engine: (any TranslationEngine)?
     private var audio: AudioEngineManager?
     private var eventsTask: Task<Void, Never>?
+    /// El arranque del audio y el motor (`beginPipeline()`), para poder esperar a que acabe.
+    private var pipelineStart: Task<Void, Never>?
     /// A qué motor va el micrófono (sesión, respuesta o ninguno). Vive toda la vida del view
     /// model: sobrevive a `recoverPipeline()`, que solo cambia el motor de la sesión.
     private let inputRouter = AudioInputRouter()
@@ -171,8 +173,9 @@ final class SessionViewModel {
     }
 
     /// Órdenes desde fuera de la pantalla: atajos, Centro de Control y botones de la Live
-    /// Activity (ver `AppCommands`). Pausa y Detener pueden llegar con la app en segundo plano.
-    func perform(_ command: AppCommands.Command) {
+    /// Activity (ver `AppCommands`), con la app a menudo en segundo plano. Al iniciar o reanudar
+    /// no termina hasta que el micrófono escucha (o falla): ver `AppCommands.handler`.
+    func perform(_ command: AppCommands.Command) async {
         switch command {
         case .toggle:
             toggle()
@@ -183,6 +186,10 @@ final class SessionViewModel {
         case .stop:
             if isInSession { stopSession() }
         }
+        if state == .listening {
+            await pipelineStart?.value
+        }
+        print("[Traductor] Orden \(command) hecha → \(state)")
     }
 
     // MARK: - Pausa
@@ -301,7 +308,7 @@ final class SessionViewModel {
         audio.onConfigurationChange = { [weak self] in
             self?.recoverPipeline()
         }
-        Task {
+        pipelineStart = Task {
             do {
                 // Fuera del hilo principal (ver `AudioSessionConfigurator`): el botón responde
                 // al instante en vez de esperar a que el sistema active el audio.
@@ -322,6 +329,7 @@ final class SessionViewModel {
                 }
             } catch {
                 guard self.audio === audio else { return }
+                print("[Traductor] No se pudo arrancar el audio: \(error)")
                 state = .error(error.localizedDescription)
                 self.engine = nil
                 self.audio = nil

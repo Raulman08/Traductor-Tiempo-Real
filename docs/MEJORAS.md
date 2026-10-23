@@ -2510,3 +2510,20 @@ la app después, la conversación está en pantalla.
 Pendiente de la línea de consola `[Traductor] Detectar idioma: en-US idioma … conf … | es-ES …`
 de esa frase: el reconocedor de español escribe "okey perfecto" (texto español de verdad), así que
 el criterio del idioma del texto le da la razón. Sin los números no se puede afinar.
+
+### 1ª prueba de "iniciar sin abrir la app" (23/10/2026): el botón del Centro de Control no empieza
+
+Sin consola de la app (el esquema seguía en TranslatorWidgets). Causa probable: `perform()`
+terminaba al instante y el audio se encendía después, en una tarea aparte; con la app en segundo
+plano, iOS la puede dormir en cuanto acaba `perform()`, antes de escuchar. **Arreglo:** el
+handler de `AppCommands` es `async` y `SessionViewModel.perform` espera al arranque
+(`pipelineStart`) antes de volver. Consola: `Orden toggle recibida en <proceso>` (tiene que ser
+`com.example.traductor`; si sale `.widgets`, el intent corre en la extensión y no en la app) y
+`Orden toggle hecha → listening`.
+
+**Ver la consola de la app arrancada desde el Centro de Control:** esquema TranslatorApp →
+Product → Scheme → Edit Scheme → Run → Info → Launch: **"Wait for the executable to be
+launched"**. Run (no abre la app; espera) y tocar el botón: Xcode se engancha al arrancar.
+
+También pendientes de la consola: 1ª frase 2,6 s (media 1,2 s) y "I don't know" → "know" en
+español con "Detectar idioma".

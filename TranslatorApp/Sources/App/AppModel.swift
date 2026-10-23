@@ -24,7 +24,7 @@ final class AppModel {
         // pantalla: iniciar desde el Centro de Control arranca la app en segundo plano, y puede
         // que no llegue a crearse ninguna pantalla.
         AppCommands.shared.handler = { [viewModel] command in
-            viewModel.perform(command)
+            await viewModel.perform(command)
         }
         // Una Live Activity que quedó de una sesión cerrada de golpe ya no sirve. Solo las que
         // había al arrancar (la lista se toma ya): una que cree esta sesión no se toca.

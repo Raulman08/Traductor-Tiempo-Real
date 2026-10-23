@@ -21,7 +21,7 @@ nonisolated struct ToggleTranslationIntent: AudioRecordingIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppCommands.shared.send(.toggle)
+        await AppCommands.shared.send(.toggle)
         return .result()
     }
 }
@@ -32,7 +32,7 @@ nonisolated struct PauseTranslationIntent: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        if !AppCommands.shared.send(.pause) {
+        if !(await AppCommands.shared.send(.pause)) {
             await TranslationActivityAttributes.endAll()
         }
         return .result()
@@ -47,7 +47,7 @@ nonisolated struct StopTranslationIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         // Sin app en marcha que la reciba (se cerró de golpe), la Live Activity se ha quedado
         // huérfana: se quita.
-        if !AppCommands.shared.send(.stop) {
+        if !(await AppCommands.shared.send(.stop)) {
             await TranslationActivityAttributes.endAll()
         }
         return .result()
@@ -61,7 +61,7 @@ nonisolated struct ResumeTranslationIntent: AudioRecordingIntent, LiveActivityIn
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppCommands.shared.send(.resume)
+        await AppCommands.shared.send(.resume)
         return .result()
     }
 }
@@ -89,22 +89,28 @@ final class AppCommands {
     /// sentido iniciar y detener en el mismo instante).
     private var pending: Command?
 
-    var handler: ((Command) -> Void)? {
+    /// Termina cuando la orden se ha cumplido de verdad: al iniciar, con el micrófono ya
+    /// escuchando. Con la app en segundo plano, iOS la puede dormir en cuanto `perform()` acaba;
+    /// si acababa antes de encender el audio, no llegaba a escuchar (Centro de Control,
+    /// 23/10/2026).
+    var handler: ((Command) async -> Void)? {
         didSet {
             guard let handler, let command = pending else { return }
             pending = nil
-            handler(command)
+            Task { await handler(command) }
         }
     }
 
     /// Devuelve si había alguien para atenderla ya (si no, queda pendiente).
     @discardableResult
-    func send(_ command: Command) -> Bool {
+    func send(_ command: Command) async -> Bool {
+        // En qué proceso llega: debería ser la app (com.example.traductor), no la extensión.
+        print("[Traductor] Orden \(command) recibida en \(Bundle.main.bundleIdentifier ?? "?")")
         guard let handler else {
             pending = command
             return false
         }
-        handler(command)
+        await handler(command)
         return true
     }
 }
