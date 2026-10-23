@@ -44,7 +44,7 @@ final class SpeechPractice {
         self.request = request
 
         let audio = AudioEngineManager()
-        // `append(_:)` es seguro desde el hilo de audio (ver `OnDeviceEngine.request`).
+        // `append(_:)` es seguro desde cualquier hilo (documentado por Apple).
         audio.onBuffer = { [request] buffer, _ in
             request.append(buffer)
         }

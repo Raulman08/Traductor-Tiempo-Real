@@ -2132,3 +2132,62 @@ hace (la puerta ya pasa su propia pre-escucha).
 1. Frases seguidas con pausas cortas y largas: ninguna se repite y no se pierde la primera
    palabra (probar a empezar la siguiente justo al acabar la anterior).
 2. Responder, pausa y silencio de más de 4 s siguen funcionando.
+
+---
+
+## Paso 6, 2º intento: `SpeechAnalyzer` (iOS 26) — rama `speechanalyzer` (23/10/2026)
+
+En **rama aparte** (`speechanalyzer`), como pedía la nota del 1er intento: `main` sigue con el
+motor de siempre, que funciona.
+
+### Por qué ahora
+
+Es la API que usa el Traducir de Apple: **un único reconocimiento continuo** en el que el propio
+reconocedor dice qué texto es **provisional** y cuál **definitivo**. Con `SFSpeechRecognizer` el
+reconocimiento continuo falló (había que adivinar qué parte era nueva: frases repetidas o sordo),
+y reiniciar en cada frase se come el principio de la siguiente. Esto ataca la raíz.
+
+### Qué se ha hecho
+
+- **`SpeechAnalyzerEngine`** (nuevo, `Engines/SpeechAnalyzerEngine.swift`), los dos sentidos
+  (inglés → español y "Responder"/dos iPhones):
+  - Lo pesado (crear el transcriptor, descargar el modelo la 1ª vez, `prepareToAnalyze`) va
+    **fuera del hilo principal** (`makeAnalyzer`, `@concurrent`). Cada paso deja su tiempo en la
+    consola: `[Traductor] SpeechAnalyzer: transcriptor creado / modelo cargado en …` y `listo en …`.
+  - `.fastResults` + `.volatileResults`.
+  - Al parar, `cancelAndFinishNow()` (en el 1er intento se esperaba a que terminase de analizar).
+  - Solo se traduce texto **definitivo**. Tras la pausa de siempre (250/400/700 ms,
+    `OnDeviceEngine.pauseBeforeCommit`) se cierra la frase; si queda algo provisional, se pide al
+    analizador que lo dé por definitivo (`finalize`) y se cierra en cuanto llega (respaldo 1,5 s).
+  - **Puerta de voz sin reinicios:** en los silencios largos y al "Responder" simplemente no se le
+    pasa audio (`FeedState.isFeeding`); lo que hubiera a medias se traduce.
+  - **Audio mientras arranca:** cargar el modelo tarda más; el audio de esos momentos se guarda
+    (hasta 5 s) y se le pasa al estar listo (p. ej. pulsar Responder y hablar enseguida).
+  - **Glosario:** como contexto del analizador (`AnalysisContext.contextualStrings`), toda la sesión.
+  - Sin palabras dudosas (paso 11) en este motor.
+- **`EngineConfiguration.preferSpeechAnalyzer = true`**: en iOS 26+ se usa el motor nuevo.
+  `false` → el de siempre, sin tocar nada más.
+
+### Cómo probarlo
+
+**Archivo nuevo y rama nueva:**
+
+```bash
+git fetch origin && git checkout speechanalyzer && git pull
+cd TranslatorApp && rm -rf TranslatorApp.xcodeproj && xcodegen generate
+```
+
+1. **Compila.** API nueva, sin poder compilar en el servidor: si falla, pasar los errores tal cual
+   (lo más probable: nombres de `AnalysisContext`, `prepareToAnalyze` o `finalize`).
+2. **Arranque:** pulsar Iniciar. La 1ª vez puede salir "Descargando el modelo de voz…". Apuntar
+   los tiempos `[Traductor] SpeechAnalyzer:` de la consola. **La app no debe bloquearse.** Si se
+   bloquea: botón de pausa (⏸) de Xcode y captura del hilo 1 (Thread 1).
+3. **Frases seguidas** con pausas cortas y largas: ninguna repetida, ninguna perdida, sin perder
+   la primera palabra. Apuntar si la traducción llega más rápida o más lenta que con `main`.
+4. **Más de 1 minuto** hablando: sin cortes.
+5. **Responder** (también hablando nada más pulsar), **pausa**, silencio de más de 4 s.
+6. **Glosario:** decir "Raul" → ¿sale bien?
+7. Dos iPhones, si se puede.
+
+**Volver al motor de siempre:** `git checkout main` (o `preferSpeechAnalyzer = false`). Si va
+mejor, se fusiona a `main`.

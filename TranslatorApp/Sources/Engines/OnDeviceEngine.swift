@@ -351,7 +351,8 @@ final class OnDeviceEngine: TranslationEngine {
         }
     }
 
-    private static func pauseBeforeCommit(for text: String) -> Duration {
+    /// También la usa `SpeechAnalyzerEngine`, para que los dos motores corten igual.
+    static func pauseBeforeCommit(for text: String) -> Duration {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let last = trimmed.last else { return silencePause }
         if "?!".contains(last) { return questionPause }
