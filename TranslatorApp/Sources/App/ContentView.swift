@@ -27,6 +27,8 @@ struct ContentView: View {
     @State private var isMenuOpen = false
     /// "Detectar idioma": se aplica al pulsar Iniciar (ver `SessionViewModel.isAutoDetectSession`).
     @AppStorage(EngineConfiguration.autoDetectLanguageKey) private var autoDetectLanguage = false
+    /// "Solo subtítulos": la traducción solo se lee (ver `SessionViewModel.isSubtitlesOnly`).
+    @AppStorage(EngineConfiguration.subtitlesOnlyKey) private var subtitlesOnly = false
     /// Desplazamiento del dedo mientras se arrastra el menú (abriéndolo desde el borde o
     /// cerrándolo); 0 cuando no se arrastra.
     @State private var menuDrag: CGFloat = 0
@@ -121,6 +123,13 @@ struct ContentView: View {
             statusChip
             Spacer()
             HStack(spacing: 14) {
+                // Recordatorio de que no va a sonar nada (si no, parecería que la voz falla).
+                if subtitlesOnly {
+                    Image(systemName: "captions.bubble")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(palette.muted)
+                        .accessibilityLabel("Solo subtítulos: la traducción no suena")
+                }
                 languageChip
                 if viewModel.canClearConversation {
                     clearConversationButton
@@ -321,6 +330,17 @@ struct ContentView: View {
                             viewModel.reportSettingAppliesNextSession()
                         }
                     }
+                }
+                // Interruptor, como "Detectar idioma", pero se aplica al momento.
+                menuRow(
+                    icon: "captions.bubble",
+                    title: "Solo subtítulos",
+                    subtitle: subtitlesOnly
+                        ? "Activado: solo texto, sin voz (Responder sí suena)"
+                        : "Desactivado: la traducción se oye",
+                    badge: subtitlesOnly ? "ON" : nil
+                ) {
+                    subtitlesOnly.toggle()
                 }
                 menuRow(
                     icon: "character.book.closed",

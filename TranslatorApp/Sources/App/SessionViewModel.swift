@@ -192,6 +192,14 @@ final class SessionViewModel {
         print("[Traductor] Orden \(command) hecha → \(state)")
     }
 
+    /// "Solo subtítulos": no suena nada automáticamente (lo de la otra persona, ni lo propio con
+    /// "Detectar idioma"); "Responder" sí suena, porque mantenerlo es pedir que se oiga. Se lee
+    /// en cada frase: cambiarlo vale ya, a mitad de conversación. La voz se sigue generando (el
+    /// motor no sabe de esto) y se descarta aquí: es lo más barato del proceso.
+    private var isSubtitlesOnly: Bool {
+        UserDefaults.standard.bool(forKey: EngineConfiguration.subtitlesOnlyKey)
+    }
+
     // MARK: - Pausa
 
     /// Botón de pausa: escuchando → en pausa, en pausa → escuchando.
@@ -485,9 +493,17 @@ final class SessionViewModel {
             ))
             lastError = nil
             isTranslating = false
+            // Sin voz, el retraso que se nota es hasta que sale el texto: pausa hasta cerrar la
+            // frase + traducción (las dos etapas de esta frase, que llegan justo antes).
+            if isSubtitlesOnly,
+               let pause = latency.lastDurations[.speechRecognition],
+               let translation = latency.lastDurations[.translation] {
+                latency.recordPerceivedDelay(pause + translation)
+            }
         case .uncertainWords(let source, let words):
             markUncertain(words, in: source, speaker: .other)
         case .synthesizedAudio(let buffer, let phraseEndedAt, let direction):
+            guard !isSubtitlesOnly else { return }
             playOrHold(HeldAudio(
                 buffer: buffer,
                 phraseEndedAt: phraseEndedAt,
@@ -597,6 +613,8 @@ final class SessionViewModel {
     }
 
     private func play(_ item: HeldAudio) {
+        // Retenida antes de activar "Solo subtítulos": ya no suena.
+        guard !isSubtitlesOnly else { return }
         if item.outgoing {
             playOutgoing(item.buffer, phraseEndedAt: item.phraseEndedAt)
         } else {

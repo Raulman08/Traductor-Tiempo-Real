@@ -2577,3 +2577,26 @@ técnicos" para confirmarlo y, si es eso, bajar la espera a 0,6 s solo para lo p
 batería con el motor nuevo. Pendientes de la consola de la app (esquema **TranslatorApp**):
 "okay perfect" en Detectar idioma, 1ª frase lenta, voz más lenta con el iPhone bloqueado,
 primera palabra perdida a veces.
+
+## Modo "Solo subtítulos" (23/10/2026)
+
+**Para qué:** reuniones, la tele, sitios donde no quieres que el iPhone hable. Solo texto.
+
+**Qué hace:** interruptor "Solo subtítulos" en el menú lateral (`EngineConfiguration.subtitlesOnlyKey`),
+que se aplica **al momento**, también a mitad de conversación. Con él:
+- No suena nada automáticamente: ni lo de la otra persona ni lo propio con "Detectar idioma".
+  **Responder sí suena** (mantenerlo es pedir que se oiga).
+- Icono de subtítulos en la cabecera mientras está activado.
+- Como no suena nada, el micro nunca se ignora (protección contra eco): no se pierde lo que se
+  dice mientras "sonaría" la traducción.
+- "Detalles técnicos": el retraso percibido es hasta que sale el texto (pausa hasta cerrar la
+  frase + traducción).
+
+**Cómo:** `SessionViewModel.isSubtitlesOnly` lee el ajuste en cada frase y descarta el audio
+sintetizado (también el retenido por "no hablar encima"). La voz se sigue generando: el motor fija
+`speaksTranslation` al crearse y no podría cambiar a mitad de conversación; sintetizar es lo más
+barato del proceso. Si la batería lo pidiera, se haría mutable.
+
+**Cómo probarlo:** activar en el menú → hablar en inglés: sale el texto y no suena nada. Desactivar
+a mitad de conversación: la siguiente frase ya suena. Con "Detectar idioma", lo dicho en español
+tampoco suena; con Responder, sí.

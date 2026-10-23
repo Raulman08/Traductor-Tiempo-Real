@@ -11,6 +11,8 @@ enum EngineConfiguration {
 
     /// Clave de "Detectar idioma" (menú lateral): se lee al pulsar Iniciar.
     static let autoDetectLanguageKey = "autoDetectLanguage"
+    /// "Solo subtítulos" (menú lateral): la traducción solo se lee, no suena. Se aplica al momento.
+    static let subtitlesOnlyKey = "subtitlesOnly"
 
     /// "Detectar idioma" necesita `SpeechAnalyzerEngine` (varios reconocedores a la vez).
     static var isAutoDetectAvailable: Bool {
