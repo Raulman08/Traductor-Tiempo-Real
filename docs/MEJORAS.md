@@ -2563,3 +2563,17 @@ música en otra app, sigue sonando (el reconocedor la oirá).
 ("thanks for asking"). Se puede añadir la expresión al Glosario (menú lateral), que ya se pasa al
 reconocedor como pista (`AnalysisContext.contextualStrings`). La primera palabra perdida a veces:
 pendiente de la consola de un caso concreto.
+
+## Estado al cierre del 23/10/2026
+
+**La rama `speechanalyzer` pasa a `main`** (avance directo, `main` no tenía nada propio). Copia de
+`main` de antes: rama `backup/antes-speechanalyzer-2026-10-23`. Funciona en el iPhone: motor
+`SpeechAnalyzer`, Detectar idioma, no hablar encima, Live Activity, Centro de Control sin abrir la
+app. Retraso medio 1,2 s, peor 2,8 s (frase propia en español: probablemente la espera de 1 s de
+"no hablar encima" + los 0,6 s de Detectar idioma; pendiente de una captura de "Detalles
+técnicos" para confirmarlo y, si es eso, bajar la espera a 0,6 s solo para lo propio).
+
+**Siguiente propuesto:** modo subtítulos (solo texto, sin voz); pruebas automáticas; medir la
+batería con el motor nuevo. Pendientes de la consola de la app (esquema **TranslatorApp**):
+"okay perfect" en Detectar idioma, 1ª frase lenta, voz más lenta con el iPhone bloqueado,
+primera palabra perdida a veces.

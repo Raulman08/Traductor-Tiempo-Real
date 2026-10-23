@@ -11,6 +11,11 @@ Repo: [github.com/Raulman08/Traductor-Tiempo-Real](https://github.com/Raulman08/
 
 ## Estado
 
+**23/10/2026:** en iOS 26 reconoce con `SpeechAnalyzer` (el motor del Traducir de Apple), con
+"Detectar idioma" (inglés y español sin pulsar nada), Live Activity en la pantalla de bloqueo y
+botón en el Centro de Control que empieza sin abrir la app. Detalle en
+[PROJECT_STATUS.md](PROJECT_STATUS.md) §0. Lo de abajo es la base (Fase 1).
+
 **Fase 1 (Opción B) — hecho y probado en dispositivo real.** Captura de audio → reconocimiento
 de voz en inglés (`SFSpeechRecognizer`) → traducción al español (framework Translation) →
 síntesis de voz (`AVSpeechSynthesizer`) → reproducción por los auriculares, con latencia real

@@ -1,10 +1,30 @@
 # Estado del proyecto — Traductor en tiempo real
 
-Última actualización: ronda 6 (22/10/2026). **El seguimiento detallado, paso a paso, está en
-[docs/MEJORAS.md](docs/MEJORAS.md)** (al final, "Estado al cierre del 22/10/2026"). Ver `git log`
+Última actualización: 23/10/2026. **El seguimiento detallado, paso a paso, está en
+[docs/MEJORAS.md](docs/MEJORAS.md)** (al final, "Estado al cierre del 23/10/2026"). Ver `git log`
 para el detalle commit a commit.
 
-## 0. Estado actual (22/10/2026) — todo probado en dispositivo real
+## 0. Novedades del 23/10/2026 — rama `speechanalyzer` pasada a `main`, probado en el iPhone
+
+- **Motor nuevo `SpeechAnalyzerEngine`** (iOS 26, la API del Traducir de Apple): reconocimiento
+  continuo, más rápido. Retraso medio ~1,2 s (peor caso ~2,8 s en frases propias en español).
+  Volver al motor antiguo: `EngineConfiguration.preferSpeechAnalyzer = false` (una línea), o la
+  rama `backup/antes-speechanalyzer-2026-10-23`.
+- **Detectar idioma** (menú lateral): reconoce inglés y español a la vez, sin pulsar Responder;
+  lo dicho en español suena en inglés por el altavoz. Falla con algún préstamo ("okay perfect" →
+  "okey perfecto").
+- **No hablar encima:** sin auriculares (y con lo propio en Detectar idioma), la voz de la
+  traducción espera a 1 s de silencio; el texto sale igual de rápido.
+- **Pantalla de bloqueo y Dynamic Island** (Live Activity): estado, tiempo, última frase y
+  Pausa/Reanudar/Detener sin desbloquear.
+- **Centro de Control / pantalla de bloqueo:** botón "Traducir" que **empieza sin abrir la app**
+  (`AudioRecordingIntent`; en iOS 26 traduce sin pantalla).
+- "Detalles técnicos" mide los dos idiomas y la espera a que se deje de hablar.
+
+Pendiente: "okay perfect" en Detectar idioma, primera frase lenta (~2,6 s), voz más lenta con
+el iPhone bloqueado, primera palabra perdida a veces (todo pendiente de la consola de la app).
+
+## 0b. Estado al 22/10/2026 — todo probado en dispositivo real
 
 Además de lo de la Fase 1 (sección 1, más abajo, que queda como historia):
 
