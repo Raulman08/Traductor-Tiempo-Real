@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import Observation
+import UIKit
 
 /// Orchestrates one translation session: owns the active `TranslationEngine`, the audio engine
 /// (capture + playback, `AudioEngineManager`), and the latency breakdown shown in `ContentView`.
@@ -93,6 +94,7 @@ final class SessionViewModel {
     /// Voz de traducciones retenida mientras alguien sigue hablando (ver `playOrHold`).
     private var heldAudio: [HeldAudio] = []
     private var holdTask: Task<Void, Never>?
+    private var heldSince: ContinuousClock.Instant?
 
     private struct HeldAudio {
         let buffer: AVAudioPCMBuffer
@@ -497,6 +499,9 @@ final class SessionViewModel {
     /// suena sin esperar (el micro sigue escuchando).
     private func playOrHold(_ item: HeldAudio) {
         if heldAudio.isEmpty && !shouldHoldVoice(outgoing: item.outgoing) {
+            if item.phraseEndedAt != nil {
+                latency.record(.voiceHold, duration: .zero)
+            }
             play(item)
             return
         }
@@ -504,6 +509,7 @@ final class SessionViewModel {
         guard holdTask == nil else { return }
         print("[Traductor] Voz retenida: alguien sigue hablando")
         let heldAt = ContinuousClock.now
+        heldSince = heldAt
         holdTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -533,6 +539,10 @@ final class SessionViewModel {
         holdTask = nil
         let items = heldAudio
         heldAudio = []
+        if let heldSince {
+            latency.record(.voiceHold, duration: heldSince.duration(to: .now))
+        }
+        heldSince = nil
         guard state == .listening else { return }
         for item in items {
             play(item)
@@ -543,6 +553,7 @@ final class SessionViewModel {
         holdTask?.cancel()
         holdTask = nil
         heldAudio = []
+        heldSince = nil
     }
 
     private func play(_ item: HeldAudio) {
@@ -574,8 +585,24 @@ final class SessionViewModel {
                 guard let self, self.state == .listening else { return }
                 self.latency.record(.audioOutput, duration: readyAt.duration(to: startedAt))
                 self.latency.recordPerceivedDelay(phraseEndedAt.duration(to: startedAt))
+                self.logPhraseTiming(total: phraseEndedAt.duration(to: startedAt))
             }
         }
+    }
+
+    /// Una línea por frase en la consola con el desglose, y si la pantalla estaba bloqueada (la
+    /// voz tardaba más con el iPhone bloqueado, 23/10/2026).
+    private func logPhraseTiming(total: Duration) {
+        let screen = UIApplication.shared.applicationState == .active ? "app delante" : "app en segundo plano/bloqueado"
+        let parts = PipelineStage.allCases.compactMap { stage -> String? in
+            guard stage != .capture, let duration = latency.lastDurations[stage] else { return nil }
+            return "\(stage.label) \(Self.milliseconds(duration))"
+        }
+        print("[Traductor] Tiempos (\(screen)): total \(Self.milliseconds(total)) · \(parts.joined(separator: " · "))")
+    }
+
+    private static func milliseconds(_ duration: Duration) -> String {
+        "\(Int((Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18) * 1000)) ms"
     }
 
     private func playOutgoing(_ buffer: AVAudioPCMBuffer, phraseEndedAt: ContinuousClock.Instant?) {

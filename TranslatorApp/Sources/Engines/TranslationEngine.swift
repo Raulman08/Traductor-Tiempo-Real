@@ -82,6 +82,9 @@ enum PipelineStage: String, CaseIterable, Hashable {
     case speechRecognition
     case translation
     case speechSynthesis
+    /// La voz retenida mientras alguien seguía hablando (`SessionViewModel.playOrHold`; 0 si
+    /// sonó sin esperar). La pone `SessionViewModel`, no el motor.
+    case voiceHold
     /// Desde que el primer buffer sintetizado está listo hasta que empieza a sonar de verdad:
     /// espera detrás de frases anteriores en cola + latencia de salida (incluido el Bluetooth).
     case audioOutput
@@ -94,6 +97,7 @@ extension PipelineStage {
         case .speechRecognition: "Pausa hasta cerrar frase"
         case .translation: "Traducción"
         case .speechSynthesis: "Síntesis de voz"
+        case .voiceHold: "Espera a que se deje de hablar"
         case .audioOutput: "Cola + salida de audio"
         }
     }
