@@ -185,7 +185,8 @@ nonisolated final class VoiceActivityGate: @unchecked Sendable {
         return 20 * log10(max(rms, 1e-7))
     }
 
-    private static func copy(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+    /// Copia independiente del búfer (también la usa `OnDeviceEngine` para su audio reciente).
+    static func copy(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
         guard let copy = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameLength) else {
             return nil
         }

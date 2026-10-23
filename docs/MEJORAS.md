@@ -2106,3 +2106,29 @@ historiales muy cortos (1-2 palabras) se exige coincidencia exacta.
 **Probarlo:** `git pull` y Run. Frase en inglés → esperar a que suene → otra frase, varias veces
 y con pausas de distinta duración: ninguna debe repetirse ni perderse. Si pasa, pasar las líneas
 `[Traductor] Reconocimiento` de la consola ("empezó de cero" / "vuelve el texto completo").
+
+### Se descarta el reconocimiento continuo: un reconocimiento por frase + audio reciente (23/10/2026)
+
+**Síntoma (usuario), tras los arreglos anteriores:** a veces repite frases juntas y no oye la
+primera palabra.
+
+**Decisión:** el reconocimiento continuo depende de cómo el reconocedor rehace el texto tras cada
+pausa (a veces empieza de cero, a veces vuelve a dar todo, a veces rehace palabras), sin avisar y
+sin documentar. Cada parche arreglaba un caso y abría otro. **Se vuelve a un reconocimiento nuevo
+por frase** (lo que funcionaba), manteniendo lo bueno de los arreglos de ayer: nunca dos
+reconocimientos a la vez (cancelación inmediata), puerta de voz a 4 s, la renovación de los 50 s
+espera a que no se hable, y lo que llega de un reconocimiento cerrado se ignora.
+
+**La causa real de perder la primera palabra:** si la persona empezaba la frase siguiente justo
+al cerrarse la anterior, ese audio iba al reconocimiento que se cancelaba (el reconocedor tarda
+unas décimas en sacar texto, así que la frase aún no se veía "empezada"). **Arreglo:** el motor
+guarda el último 1,5 s de audio (`AudioState.recent`, copias, con lock compartido con `submit`) y
+al abrir el reconocimiento de la frase siguiente le pasa primero lo que sonó **desde la última
+palabra reconocida** (la pausa y el principio de lo nuevo). Consola: `[Traductor]
+Reconocimiento: se le pasan N búferes de audio reciente`. Tras reanudar por la puerta de voz no se
+hace (la puerta ya pasa su propia pre-escucha).
+
+**Probarlo:** `git pull` y Run (no hay archivos nuevos).
+1. Frases seguidas con pausas cortas y largas: ninguna se repite y no se pierde la primera
+   palabra (probar a empezar la siguiente justo al acabar la anterior).
+2. Responder, pausa y silencio de más de 4 s siguen funcionando.
