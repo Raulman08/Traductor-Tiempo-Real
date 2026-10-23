@@ -2221,3 +2221,14 @@ siguiente. Al suspender o terminar ("Responder", silencio largo) se sigue finali
 **Si sigue pasando:** pasar las líneas `[Traductor] SpeechAnalyzer:` de ese momento (se verá si el
 "okay" llegó como provisional y desapareció en el definitivo). Siguiente palanca: quitar
 `.fastResults` (más preciso con palabras cortas, a cambio de algo de retraso).
+
+### 3ª prueba (23/10/2026): "I went to the store… and bought some milk" → solo traduce la 1ª parte
+
+**Causa (confirmada: era sin auriculares):** no es del motor. Tras la pausa, "I went to the store"
+se cierra y empieza a sonar "Fui a la tienda" **por el altavoz**; mientras suena, la protección
+contra eco (`AudioEngineManager.isEchoGuardActive`) ignora el micro a propósito, y "and bought
+some milk" se tira entero. Con auriculares no pasa (el micro no se ignora nunca).
+
+**Pendiente (decidido aparcarlo, 23/10/2026).** Arreglo propuesto: en modo altavoz, no empezar a
+decir la traducción mientras la persona siga hablando — el texto sale igual de rápido, pero la
+voz espera ~1 s sin voz (la puerta de voz ya mide el volumen). Con auriculares, sin cambios.
