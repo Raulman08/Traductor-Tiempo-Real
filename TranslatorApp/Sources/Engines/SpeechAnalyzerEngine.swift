@@ -98,6 +98,8 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     }
 
     private var lanes: [Lane]
+    /// El último `liveLanguage` mandado (solo se avisa al cambiar).
+    private var reportedLiveDirection: TranslationDirection?
     private var anyVolatile: Bool { lanes.contains { !$0.volatileText.isEmpty } }
     private var segmentStart: ContinuousClock.Instant?
     /// Última vez que llegó texto: la mejor aproximación a "cuándo terminó de hablar la persona"
@@ -387,7 +389,12 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             lanes[index].volatileText = hasWords ? trimmed : ""
             lanes[index].volatileConfidence = hasWords ? confidence : Confidence()
         }
-        let live = lanes[bestLane()].live
+        let best = bestLane()
+        let live = lanes[best].live
+        if lanes.count > 1, hasWords, reportedLiveDirection != lanes[best].direction {
+            reportedLiveDirection = lanes[best].direction
+            continuation.yield(.liveLanguage(lanes[best].direction))
+        }
         continuation.yield(.partialTranscript(live))
 
         if commitWhenFinal, !anyVolatile {

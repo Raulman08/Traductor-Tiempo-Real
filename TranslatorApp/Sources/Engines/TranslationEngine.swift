@@ -51,6 +51,9 @@ extension TranslationEngine {
 /// A single event surfaced by a `TranslationEngine` while processing one session.
 enum TranslationEngineEvent {
     case partialTranscript(String)
+    /// En qué idioma va la frase en vivo (con "Detectar idioma": a qué lado del chat se pinta).
+    /// Solo llega cuando cambia.
+    case liveLanguage(TranslationDirection)
     case finalTranscript(String)
     /// `source`: la frase en inglés que se tradujo. Va emparejada aquí, no reconstruida luego a
     /// partir del transcript en vivo — para cuando llega la traducción, el reconocimiento ya

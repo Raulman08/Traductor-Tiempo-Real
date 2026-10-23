@@ -25,7 +25,7 @@ struct ContentView: View {
     @State private var isHoldingReply = false
     /// Menú lateral a pantalla completa (se abre con ⋯ o deslizando desde el borde derecho).
     @State private var isMenuOpen = false
-    /// "Detectar idioma": se aplica al pulsar Iniciar (ver `SessionViewModel.autoDetectSession`).
+    /// "Detectar idioma": se aplica al pulsar Iniciar (ver `SessionViewModel.isAutoDetectSession`).
     @AppStorage(EngineConfiguration.autoDetectLanguageKey) private var autoDetectLanguage = false
     /// Desplazamiento del dedo mientras se arrastra el menú (abriéndolo desde el borde o
     /// cerrándolo); 0 cuando no se arrastra.
@@ -508,7 +508,10 @@ struct ContentView: View {
                 .contentTransition(.opacity)
                 .animation(.spring(response: 0.3, dampingFraction: 1.0), value: micLabel)
 
-            replyButton
+            // Con "Detectar idioma" se responde hablando sin más: el botón sobra.
+            if !isAutoDetectOn {
+                replyButton
+            }
 
             latencyDisclosure
         }
@@ -551,6 +554,14 @@ struct ContentView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Responder en inglés")
         .accessibilityHint("Mantén pulsado, habla en español y suelta: sonará en inglés por el altavoz.")
+    }
+
+    /// En conversación manda cómo empezó (el ajuste solo se aplica al pulsar Iniciar); sin
+    /// conversación, el ajuste del menú.
+    private var isAutoDetectOn: Bool {
+        viewModel.isInSession
+            ? viewModel.isAutoDetectSession
+            : autoDetectLanguage && EngineConfiguration.isAutoDetectAvailable
     }
 
     private var replyButtonLabel: String {
@@ -905,12 +916,16 @@ private struct ChatView: View {
         return text
     }
 
+    /// A la izquierda (la otra persona) o, con "Detectar idioma" y hablando en español, a la
+    /// derecha (el usuario), igual que quedará su frase traducida.
     private func liveMessageView(_ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let isMine = viewModel.liveDirection == .spanishToEnglish
+        return VStack(alignment: isMine ? .trailing : .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(text)
                     .font(.system(size: 17))
                     .foregroundStyle(palette.inInk)
+                    .multilineTextAlignment(isMine ? .trailing : .leading)
                 if !viewModel.isTranslating {
                     BlinkingCaret(color: Palette.accent)
                 }
@@ -919,7 +934,8 @@ private struct ChatView: View {
                 TypingDots(color: Palette.accent)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(isMine ? .leading : .trailing, 32)
+        .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
     }
 
     /// Lo que el usuario va diciendo mientras mantiene "Responder" (a la derecha, como sus

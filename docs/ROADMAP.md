@@ -10,3 +10,21 @@
 | **4 — Beta con terceros** | TestFlight (cuenta de desarrollador), texto de consentimiento para el interlocutor, política de privacidad | Pendiente |
 
 Este archivo se actualiza al cerrar cada fase, no solo al final del proyecto.
+
+## Más idiomas (cuando la app esté terminada) — decidido 23/10/2026
+
+El usuario quiere añadir más idiomas una vez terminada la app. **Tenerlo en cuenta en todo lo que
+se toque desde ya:** no meter más supuestos "inglés ⇄ español" en código nuevo.
+
+Dónde está hoy el par fijo (lo que habrá que generalizar):
+- `TranslationDirection` (enum de dos casos `englishToSpanish`/`spanishToEnglish`): idioma del
+  reconocedor, par del framework Translation, voz. → Pasará a un par `(origen, destino)` de un
+  tipo `Language`; el usuario elige su idioma y el de la otra persona.
+- `TranslationBridge` / `TranslationSessionHost`: una sesión de traducción por sentido.
+- Textos de la interfaz que nombran los idiomas ("Habla en español…", "Responder en inglés").
+- Repaso / aprender inglés (`StudyStore`, `StudyPractice`): pensado para inglés.
+- Dos iPhones: cada iPhone manda su sentido (`PeerMessage.speakerDirection`).
+
+Lo que ya está preparado: `SpeechAnalyzerEngine` admite N reconocedores (`directions`, un `Lane`
+por idioma); "Detectar idioma" es elegir el más seguro entre ellos, así que con más idiomas basta
+con añadir lanes (con 3 o más, más CPU: limitar a los idiomas de la conversación).

@@ -34,6 +34,9 @@ final class SessionViewModel {
     private(set) var isVoiceDetected = false
     /// Lo que el usuario va diciendo en español mientras mantiene pulsado.
     private(set) var replyTranscript = ""
+    /// Idioma de la frase en vivo: con "Detectar idioma", lo que dice el usuario en español se
+    /// pinta a la derecha mientras lo dice.
+    private(set) var liveDirection: TranslationDirection = .englishToSpanish
 
     // Motor y audio (captura + reproducción) se crean de cero en cada `startSession()` (no se reutilizan
     // entre sesiones): tanto `SFSpeechRecognizer` como `AVAudioEngine` se han mostrado poco
@@ -73,7 +76,7 @@ final class SessionViewModel {
     private var routeChangeObserver: NSObjectProtocol?
     /// "Detectar idioma" (menú lateral), fijado al pulsar Iniciar: el motor reconoce inglés y
     /// español a la vez y el usuario responde sin pulsar nada.
-    private var autoDetectSession = false
+    private(set) var isAutoDetectSession = false
     /// Con "Detectar idioma", lo que el usuario dice en español suena en inglés por el altavoz
     /// (para la otra persona), con el micro en silencio mientras tanto (si no, se volvería a
     /// reconocer). Cuándo debería acabar de sonar, calculado como en la respuesta.
@@ -213,7 +216,8 @@ final class SessionViewModel {
         exchanges = []
         pendingUncertainWords = [:]
         latency.reset()
-        autoDetectSession = EngineConfiguration.isAutoDetectAvailable
+        liveDirection = .englishToSpanish
+        isAutoDetectSession = EngineConfiguration.isAutoDetectAvailable
             && UserDefaults.standard.bool(forKey: EngineConfiguration.autoDetectLanguageKey)
         inputRouter.setMode(.main)
         beginPipeline()
@@ -225,7 +229,7 @@ final class SessionViewModel {
     /// sesión, tras una interrupción de audio o un cambio de ruta) — la diferencia la pone el
     /// caller, no este método.
     private func beginPipeline() {
-        let engine = (autoDetectSession ? EngineConfiguration.makeAutoDetectEngine() : nil) ?? makeEngine()
+        let engine = (isAutoDetectSession ? EngineConfiguration.makeAutoDetectEngine() : nil) ?? makeEngine()
         self.engine = engine
         let audio = AudioEngineManager()
         self.audio = audio
@@ -380,8 +384,17 @@ final class SessionViewModel {
             if transcript != text {
                 transcript = text
             }
+        case .liveLanguage(let direction):
+            liveDirection = direction
         case .translatedText(let source, let target, let direction):
             translation = target
+            // La frase en vivo ya está traducida en el chat: fuera (si el reconocedor no va ya
+            // por la siguiente). Antes solo se escondía si coincidía con la última frase de la
+            // otra persona, y con "Detectar idioma" lo dicho en español se quedaba a la
+            // izquierda hasta la frase siguiente (bug 23/10/2026).
+            if transcript == source {
+                transcript = ""
+            }
             // Normalmente es la otra persona en inglés; con "Detectar idioma", lo dicho en
             // español es del usuario.
             appendExchange(ConversationExchange(
@@ -647,6 +660,8 @@ final class SessionViewModel {
             replyAudioEndsAt = max(replyAudioEndsAt ?? now, now) + .seconds(seconds)
         case .uncertainWords(let source, let words):
             markUncertain(words, in: source, speaker: .me)
+        case .liveLanguage:
+            break
         case .stageLatency(let stage, _):
             // Las latencias del desplegable son de la otra persona (lo que oye el usuario); aquí
             // solo interesa saber que una frase de la respuesta se ha mandado a traducir.

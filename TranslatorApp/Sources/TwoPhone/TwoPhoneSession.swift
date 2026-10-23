@@ -294,7 +294,7 @@ final class TwoPhoneSession {
         case .failure(let error):
             lastError = error.message
             isTranslating = false
-        case .synthesizedAudio, .uncertainWords:
+        case .synthesizedAudio, .uncertainWords, .liveLanguage:
             break
         }
     }

@@ -2283,3 +2283,23 @@ Iniciar). Necesita `SpeechAnalyzerEngine` (iOS 26).
 4. Alternar varias veces; probar frases cortas ("Okay", "Vale", "Thank you", "Gracias").
 5. Con auriculares: el inglés tiene que sonar por el altavoz y el español por los auriculares.
 6. Desactivarlo → Iniciar: funciona como antes.
+
+### 1ª prueba de "Detectar idioma" (23/10/2026)
+
+**Funciona:** al principio le cuesta un poco, luego detecta bien. Ajustes pedidos:
+- **Lo dicho en español se quedaba a la izquierda** (como frase en vivo de la otra persona) hasta
+  decir otra cosa, aunque la traducción salía bien a la derecha. Causa: la frase en vivo solo se
+  escondía si coincidía con la última frase **de la otra persona**, y siempre se pintaba a la
+  izquierda. Arreglo: al llegar una traducción, si la frase en vivo es esa misma, se borra
+  (`SessionViewModel`); y la frase en vivo se pinta del lado de su idioma (evento nuevo
+  `liveLanguage`, que el motor manda al cambiar el idioma ganador).
+- **Sin botón "Mantén para responder" con "Detectar idioma" activado** (sobra). En conversación
+  manda cómo empezó; sin conversación, el ajuste del menú.
+- **Más idiomas en el futuro:** apuntado en `docs/ROADMAP.md` (dónde está hoy el par fijo).
+
+**Pendiente de mirar:** que "al principio le cuesta". Si se quiere afinar, pasar las líneas
+`[Traductor] Detectar idioma:` de las primeras frases (con qué confianza elige cada lado).
+
+**Probarlo:** `git pull` (rama `speechanalyzer`) y Run. Con "Detectar idioma" activado: no hay
+botón de responder; al hablar en español, la frase en vivo sale a la derecha y desaparece al
+traducirse. Desactivado: vuelve el botón.
