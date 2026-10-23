@@ -497,9 +497,9 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         let recognizer = NLLanguageRecognizer()
         recognizer.languageConstraints = directions.map(\.spokenLanguage)
         recognizer.processString(text)
-        guard let (language, probability) = recognizer.languageHypotheses(withMaximum: 1).first,
-              probability > 0.8 else { return nil }
-        return directions.first { $0.spokenLanguage == language }
+        guard let top = recognizer.languageHypotheses(withMaximum: 1).max(by: { $0.value < $1.value }),
+              top.value > 0.8 else { return nil }
+        return directions.first { $0.spokenLanguage == top.key }
     }
 
     /// Probabilidad (0-1) de que `text` esté en el idioma que reconoce `direction`, eligiendo solo
