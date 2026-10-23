@@ -2549,3 +2549,17 @@ iba bien.
 - **Por qué falla en segundo plano:** pendiente. El mensaje de error ahora dice el paso ("el
   audio" o "el reconocimiento de voz"), si la app estaba en segundo plano, y el error completo
   entre corchetes.
+
+### 4ª prueba (23/10/2026): "No se pudo arrancar el audio (app en segundo plano): Session activation failed", código 560557684
+
+**Causa:** 560557684 = `'!int'` = `AVAudioSession.ErrorCode.cannotInterruptOthers`. La sesión de
+audio no era compartida (corta la música de otras apps), y iOS no deja activar una así con la
+app en segundo plano. **Arreglo:** si `setActive(true)` falla con ese código, se reintenta con
+`.mixWithOthers` (`AudioSessionConfigurator.mixesWithOthers`, hasta Detener/Pausa). Consola:
+`Sesión de audio: en segundo plano no puede cortar otras apps → se comparte`. Efecto: si suena
+música en otra app, sigue sonando (el reconocedor la oirá).
+
+**"Thanks for ask" → "Thanks for us":** el reconocedor prefiere frases correctas en inglés
+("thanks for asking"). Se puede añadir la expresión al Glosario (menú lateral), que ya se pasa al
+reconocedor como pista (`AnalysisContext.contextualStrings`). La primera palabra perdida a veces:
+pendiente de la consola de un caso concreto.

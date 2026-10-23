@@ -28,10 +28,19 @@ nonisolated enum AudioSessionConfigurator {
     /// no basta para sacar el audio por el altavoz).
     private nonisolated(unsafe) static var isBluetoothOffForSpeaker = false
     private static let speakerOnlyOptions: AVAudioSession.CategoryOptions = [.defaultToSpeaker]
+    /// Sesión compartida con otras apps (`.mixWithOthers`). Solo tras arrancar en segundo plano
+    /// (Centro de Control, Live Activity): iOS no deja activar ahí una sesión que corta el audio
+    /// de otras apps (`cannotInterruptOthers`, '!int', 560557684; 23/10/2026). Hasta parar.
+    private nonisolated(unsafe) static var mixesWithOthers = false
 
     /// Las opciones que tocan ahora: las normales, o sin Bluetooth durante el plan B.
     private static var desiredOptions: AVAudioSession.CategoryOptions {
-        isBluetoothOffForSpeaker ? speakerOnlyOptions : categoryOptions
+        options(bluetoothOff: isBluetoothOffForSpeaker)
+    }
+
+    private static func options(bluetoothOff: Bool) -> AVAudioSession.CategoryOptions {
+        let base = bluetoothOff ? speakerOnlyOptions : categoryOptions
+        return mixesWithOthers ? base.union(.mixWithOthers) : base
     }
 
     /// Fuerza (o deja de forzar) el altavoz. Se recuerda: si la sesión se reactiva (llamada,
@@ -55,14 +64,14 @@ nonisolated enum AudioSessionConfigurator {
             // la salida), quitar el Bluetooth de la categoría mientras dure la respuesta.
             if !isOutputOnSpeaker(session) && !isBluetoothOffForSpeaker {
                 isBluetoothOffForSpeaker = true
-                try? session.setCategory(.playAndRecord, mode: .default, options: speakerOnlyOptions)
+                try? session.setCategory(.playAndRecord, mode: .default, options: options(bluetoothOff: true))
                 try? session.overrideOutputAudioPort(.speaker)
             }
             print("[Traductor] Altavoz forzado; salida: \(outputDescription(session))")
         } else {
             if isBluetoothOffForSpeaker {
                 isBluetoothOffForSpeaker = false
-                try? session.setCategory(.playAndRecord, mode: .default, options: categoryOptions)
+                try? session.setCategory(.playAndRecord, mode: .default, options: options(bluetoothOff: false))
             }
             if isSpeakerOverridden {
                 try? session.overrideOutputAudioPort(.none)
@@ -102,20 +111,34 @@ nonisolated enum AudioSessionConfigurator {
             forceSpeaker = false
             applySpeakerOverride(on: AVAudioSession.sharedInstance())
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            mixesWithOthers = false
         }
     }
 
     private static func activateNow() throws {
         let session = AVAudioSession.sharedInstance()
-        // Solo si cambia: volver a fijar la misma categoría puede deshacer el altavoz forzado
-        // (y provocar un cambio de ruta que recrea la sesión en bucle).
+        try applyCategory(on: session)
+        do {
+            try session.setActive(true)
+        } catch let error as NSError where error.code == AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue
+            && !mixesWithOthers {
+            // En segundo plano: se reintenta compartiendo el audio con otras apps.
+            print("[Traductor] Sesión de audio: en segundo plano no puede cortar otras apps → se comparte")
+            mixesWithOthers = true
+            try applyCategory(on: session)
+            try session.setActive(true)
+        }
+        try preferBuiltInMicrophone(on: session)
+        applySpeakerOverride(on: session)
+    }
+
+    /// Solo si cambia: volver a fijar la misma categoría puede deshacer el altavoz forzado (y
+    /// provocar un cambio de ruta que recrea la sesión en bucle).
+    private static func applyCategory(on session: AVAudioSession) throws {
         if session.category != .playAndRecord || session.mode != .default || session.categoryOptions != desiredOptions {
             try session.setCategory(.playAndRecord, mode: .default, options: desiredOptions)
             isSpeakerOverridden = false
         }
-        try session.setActive(true)
-        try preferBuiltInMicrophone(on: session)
-        applySpeakerOverride(on: session)
     }
 
     private static func preferBuiltInMicrophone(on session: AVAudioSession) throws {
