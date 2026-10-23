@@ -408,26 +408,11 @@ final class SessionViewModel {
         case .uncertainWords(let source, let words):
             markUncertain(words, in: source, speaker: .other)
         case .synthesizedAudio(let buffer, let phraseEndedAt, let direction):
-            guard let audio else { return }
             if direction == .spanishToEnglish {
-                playOutgoing(buffer)
+                playOutgoing(buffer, phraseEndedAt: phraseEndedAt)
                 return
             }
-            guard let phraseEndedAt else {
-                audio.enqueue(buffer)
-                return
-            }
-            // Primer buffer de una frase: se mide cuándo empieza a sonar de verdad.
-            let readyAt = ContinuousClock.now
-            audio.enqueue(buffer) { [weak self] startedAt in
-                Task { @MainActor in
-                    // Al parar, el reproductor también dispara los callbacks de lo que quedaba en
-                    // cola: eso no ha sonado, no es un retraso real.
-                    guard let self, self.state == .listening else { return }
-                    self.latency.record(.audioOutput, duration: readyAt.duration(to: startedAt))
-                    self.latency.recordPerceivedDelay(phraseEndedAt.duration(to: startedAt))
-                }
-            }
+            enqueueMeasured(buffer, phraseEndedAt: phraseEndedAt)
         case .stageLatency(let stage, let duration):
             latency.record(stage, duration: duration)
             // El reconocimiento termina justo antes de lanzar la traducción — es la señal más
@@ -465,7 +450,29 @@ final class SessionViewModel {
 
     // MARK: - Detectar idioma: lo dicho en español suena en inglés por el altavoz
 
-    private func playOutgoing(_ buffer: AVAudioPCMBuffer) {
+    /// Pone a sonar un trozo de traducción. En el primero de cada frase (`phraseEndedAt`) se mide
+    /// cuándo empieza a sonar de verdad, para "Detalles técnicos". Para los dos idiomas: antes
+    /// solo se medía lo de la otra persona, y lo dicho por el usuario (Responder, "Detectar
+    /// idioma") no salía en el panel (23/10/2026).
+    private func enqueueMeasured(_ buffer: AVAudioPCMBuffer, phraseEndedAt: ContinuousClock.Instant?) {
+        guard let audio else { return }
+        guard let phraseEndedAt else {
+            audio.enqueue(buffer)
+            return
+        }
+        let readyAt = ContinuousClock.now
+        audio.enqueue(buffer) { [weak self] startedAt in
+            Task { @MainActor in
+                // Al parar, el reproductor también dispara los callbacks de lo que quedaba en
+                // cola: eso no ha sonado, no es un retraso real.
+                guard let self, self.state == .listening else { return }
+                self.latency.record(.audioOutput, duration: readyAt.duration(to: startedAt))
+                self.latency.recordPerceivedDelay(phraseEndedAt.duration(to: startedAt))
+            }
+        }
+    }
+
+    private func playOutgoing(_ buffer: AVAudioPCMBuffer, phraseEndedAt: ContinuousClock.Instant?) {
         let now = ContinuousClock.now
         if outgoingAudioEndsAt == nil {
             print("[Traductor] Detectar idioma: inglés → altavoz, micro en silencio")
@@ -474,7 +481,7 @@ final class SessionViewModel {
         }
         let seconds = Double(buffer.frameLength) / buffer.format.sampleRate
         outgoingAudioEndsAt = max(outgoingAudioEndsAt ?? now, now) + .seconds(seconds)
-        audio?.enqueue(buffer)
+        enqueueMeasured(buffer, phraseEndedAt: phraseEndedAt)
         guard outgoingTask == nil else { return }
         // Como en `waitForReplyToFinish`: manda el final calculado; el reproductor solo puede
         // alargarlo como mucho 1,5 s (sus avisos se pueden perder al cambiar de salida).
@@ -652,8 +659,8 @@ final class SessionViewModel {
             replyPendingTranslations = max(0, replyPendingTranslations - 1)
             replyTranscript = ""
             lastError = nil
-        case .synthesizedAudio(let buffer, _, _):
-            audio?.enqueue(buffer)
+        case .synthesizedAudio(let buffer, let phraseEndedAt, _):
+            enqueueMeasured(buffer, phraseEndedAt: phraseEndedAt)
             let now = ContinuousClock.now
             lastReplyAudioAt = now
             let seconds = Double(buffer.frameLength) / buffer.format.sampleRate
@@ -662,9 +669,10 @@ final class SessionViewModel {
             markUncertain(words, in: source, speaker: .me)
         case .liveLanguage:
             break
-        case .stageLatency(let stage, _):
-            // Las latencias del desplegable son de la otra persona (lo que oye el usuario); aquí
-            // solo interesa saber que una frase de la respuesta se ha mandado a traducir.
+        case .stageLatency(let stage, let duration):
+            // También al panel (antes solo las de la otra persona). Además, "speechRecognition"
+            // dice que una frase de la respuesta se ha mandado a traducir.
+            latency.record(stage, duration: duration)
             if stage == .speechRecognition {
                 replyPendingTranslations += 1
             }

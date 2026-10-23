@@ -2343,3 +2343,14 @@ Sin la consola, dos causas posibles; se cubren las dos:
 
 **Si sigue fallando:** pasar las líneas `[Traductor] Detectar idioma:` y `SpeechAnalyzer en-US/es-ES`
 de esa frase — sin ellas ya no se puede afinar más a ciegas.
+
+### 4ª prueba de "Detectar idioma" (23/10/2026): bien; "Detalles técnicos" solo medía el inglés
+
+**Confirmado:** "Thanks for ask" ya sale en inglés y va bien.
+
+**"Detalles técnicos" solo con lo de la otra persona:** lo dicho por el usuario (en español, con
+"Detectar idioma" o con Responder) suena por otro camino (`playOutgoing`, `handleReply`), que no
+medía ni el retraso percibido ni la salida de audio; y las etapas de Responder se ignoraban a
+propósito. **Arreglo:** `enqueueMeasured` (un solo sitio que pone a sonar y mide el primer trozo
+de cada frase) para los tres caminos, y las etapas de Responder también van al panel. El panel
+mezcla los dos sentidos (el retraso medio es de todas las frases).
