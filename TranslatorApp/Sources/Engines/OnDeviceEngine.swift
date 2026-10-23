@@ -394,7 +394,7 @@ final class OnDeviceEngine: TranslationEngine {
                 let translateStart = ContinuousClock.now
                 let translated = try await TranslationBridge.bridge(for: direction).translate(text)
                 continuation.yield(.stageLatency(.translation, translateStart.duration(to: .now)))
-                continuation.yield(.translatedText(source: text, target: translated))
+                continuation.yield(.translatedText(source: text, target: translated, direction: direction))
                 if speaksTranslation {
                     synthesize(translated, phraseEndedAt: phraseEndedAt)
                 }
@@ -430,6 +430,7 @@ final class OnDeviceEngine: TranslationEngine {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         let continuation = continuation
+        let direction = direction
         let synthesisStart = ContinuousClock.now
         var reportedFirstBuffer = false
         synthesizer.write(utterance) { buffer in
@@ -439,7 +440,7 @@ final class OnDeviceEngine: TranslationEngine {
                 reportedFirstBuffer = true
                 continuation.yield(.stageLatency(.speechSynthesis, synthesisStart.duration(to: .now)))
             }
-            continuation.yield(.synthesizedAudio(pcmBuffer, phraseEndedAt: isFirstBuffer ? phraseEndedAt : nil))
+            continuation.yield(.synthesizedAudio(pcmBuffer, phraseEndedAt: isFirstBuffer ? phraseEndedAt : nil, direction: direction))
         }
     }
 

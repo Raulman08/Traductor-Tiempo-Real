@@ -277,7 +277,7 @@ final class TwoPhoneSession {
             if transcript != text {
                 transcript = text
             }
-        case .translatedText(let source, let target):
+        case .translatedText(let source, let target, _):
             exchanges.append(ConversationExchange(
                 original: source,
                 translation: target,

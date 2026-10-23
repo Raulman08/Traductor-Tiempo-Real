@@ -2232,3 +2232,54 @@ some milk" se tira entero. Con auriculares no pasa (el micro no se ignora nunca)
 **Pendiente (decidido aparcarlo, 23/10/2026).** Arreglo propuesto: en modo altavoz, no empezar a
 decir la traducción mientras la persona siga hablando — el texto sale igual de rápido, pero la
 voz espera ~1 s sin voz (la puerta de voz ya mide el volumen). Con auriculares, sin cambios.
+
+---
+
+## Detectar idioma: responder hablando sin pulsar nada (rama `speechanalyzer`, 23/10/2026)
+
+Opción del **menú lateral**, "Detectar idioma" (desactivada por defecto; se aplica al pulsar
+Iniciar). Necesita `SpeechAnalyzerEngine` (iOS 26).
+
+### Cómo funciona
+
+- **Dos reconocedores a la vez, inglés y español, sobre el mismo audio** (un `SpeechAnalyzer` con
+  dos `SpeechTranscriber`). Con `SFSpeechRecognizer` era imposible: solo un reconocimiento activo.
+- **En cada frase gana el más seguro:** cada reconocedor da la confianza de sus palabras
+  (`.transcriptionConfidence`); se compara la media (ponderada por letras) de lo que ha oído cada
+  uno, y se traduce en ese sentido. Empate o sin datos → inglés.
+- Si gana **inglés** (la otra persona): se traduce al español y suena como siempre.
+- Si gana **español** (el usuario): se traduce al inglés y suena **por el altavoz** aunque haya
+  auriculares, con el **micro en silencio** mientras suena (si no, se volvería a reconocer) — lo
+  mismo que "Responder", pero sin botón (`SessionViewModel.playOutgoing/finishOutgoing`).
+- En el chat, cada frase sale en su lado (lo dicho en español, como propio).
+- "Responder" sigue funcionando igual.
+
+### Cambios
+
+- `SpeechAnalyzerEngine`: de un reconocedor a varios (`directions`, un `Lane` por idioma con su
+  texto definitivo, provisional y confianza). Con uno solo funciona igual que antes.
+- `TranslationEngineEvent.translatedText` y `.synthesizedAudio` llevan el sentido (`direction`).
+- `EngineConfiguration.makeAutoDetectEngine()`, `autoDetectLanguageKey`, `isAutoDetectAvailable`.
+- Consola: `[Traductor] SpeechAnalyzer en-US/es-ES: … conf 0.87 "…"` (cada resultado con su
+  confianza) y `[Traductor] Detectar idioma: en-US 0.91 "…" | es-ES 0.42 "…" → englishToSpanish`
+  (la decisión de cada frase).
+
+### Riesgos
+
+- **Compilación:** `run.transcriptionConfidence` (nombre del atributo de confianza) no se ha
+  podido comprobar. Si falla, pasar el error.
+- **Si los dos reconocedores no pueden ir en el mismo analizador**, saldrá un error al iniciar.
+- **Precisión de la decisión:** con frases muy cortas ("OK", "Sí") puede equivocarse. Las líneas
+  `Detectar idioma:` dicen por qué eligió cada frase.
+- **Batería:** dos reconocedores = más CPU mientras se habla (en los silencios largos, nada).
+- Sin auriculares sigue el problema del eco: lo que se diga mientras suena una traducción se pierde.
+
+### Cómo probarlo
+
+`git pull` en la rama `speechanalyzer` y Run (no hay archivos nuevos).
+1. Menú lateral → **Detectar idioma** (sale "ON") → Iniciar.
+2. Frase en inglés (o un vídeo) → se traduce al español como siempre.
+3. Frase **en español**, sin pulsar nada → suena en inglés por el altavoz y sale a la derecha.
+4. Alternar varias veces; probar frases cortas ("Okay", "Vale", "Thank you", "Gracias").
+5. Con auriculares: el inglés tiene que sonar por el altavoz y el español por los auriculares.
+6. Desactivarlo → Iniciar: funciona como antes.

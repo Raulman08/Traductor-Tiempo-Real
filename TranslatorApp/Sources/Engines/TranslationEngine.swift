@@ -55,11 +55,14 @@ enum TranslationEngineEvent {
     /// `source`: la frase en inglés que se tradujo. Va emparejada aquí, no reconstruida luego a
     /// partir del transcript en vivo — para cuando llega la traducción, el reconocimiento ya
     /// puede ir por la frase siguiente.
-    case translatedText(source: String, target: String)
+    /// `direction`: en qué sentido se tradujo (con "Detectar idioma" cambia de una frase a otra).
+    case translatedText(source: String, target: String, direction: TranslationDirection)
     /// `phraseEndedAt`: cuándo terminó de hablar la persona (última palabra reconocida de la
     /// frase). Solo viene en el PRIMER buffer de cada frase traducida, `nil` en el resto: con él
     /// se mide el retraso percibido (fin de frase → empieza a sonar la traducción).
-    case synthesizedAudio(AVAudioPCMBuffer, phraseEndedAt: ContinuousClock.Instant?)
+    /// `direction`: el de la frase a la que pertenece (el inglés de "Detectar idioma" va por el
+    /// altavoz, para la otra persona).
+    case synthesizedAudio(AVAudioPCMBuffer, phraseEndedAt: ContinuousClock.Instant?, direction: TranslationDirection)
     /// Palabras de la frase `source` que el reconocedor no tenía claras (confianza baja). Puede
     /// llegar antes o después de su `translatedText`: el reconocedor solo da la confianza en el
     /// resultado definitivo, que llega unas décimas después de cerrar la frase. Ver

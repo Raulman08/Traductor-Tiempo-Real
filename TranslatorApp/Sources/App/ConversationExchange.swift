@@ -3,7 +3,7 @@ import Foundation
 /// Una frase dicha en inglés emparejada con su traducción al español — la unidad mínima tanto
 /// del historial en vivo (`SessionViewModel.exchanges`) como de una conversación guardada
 /// (`SavedConversation.exchanges`). El emparejamiento se hace en el propio evento del motor
-/// (`TranslationEngineEvent.translatedText(source:target:)`), no reconstruyéndolo a partir del
+/// (`TranslationEngineEvent.translatedText(source:target:direction:)`), no reconstruyéndolo a partir del
 /// transcript en vivo — ese ya ha pasado a la frase siguiente cuando llega la traducción.
 ///
 /// Siempre hay un texto en inglés y otro en español; `direction` dice cuál de los dos es el

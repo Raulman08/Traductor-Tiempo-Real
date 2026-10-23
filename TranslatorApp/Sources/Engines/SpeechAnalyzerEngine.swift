@@ -14,6 +14,10 @@ import Speech
 ///   traduce lo definitivo. Con `SFSpeechRecognizer` había que adivinar qué parte del texto era
 ///   nueva, y el reconocimiento continuo con él falló (frases repetidas o sordo, 23/10/2026).
 /// - La puerta de voz ya no reinicia nada: en los silencios simplemente no se le pasa audio.
+/// - **Detectar idioma** (23/10/2026): admite varios reconocedores sobre el mismo audio. Con
+///   inglés y español a la vez, en cada frase gana el que está más seguro de lo que ha oído
+///   (confianza media de sus palabras), y se traduce en ese sentido. Con `SFSpeechRecognizer` era
+///   imposible: solo permite un reconocimiento activo a la vez.
 ///
 /// Lo aprendido del 1er intento (21/10/2026: lento y la app se bloqueaba):
 /// - Todo lo pesado (crear el transcriptor, descargar/cargar el modelo, `prepareToAnalyze`) va
@@ -30,14 +34,17 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     /// `makeAnalyzer`, fuera del main actor).
     private nonisolated let continuation: AsyncStream<TranslationEngineEvent>.Continuation
 
-    nonisolated let direction: TranslationDirection
+    /// Sentidos que se reconocen a la vez: uno normalmente; inglés y español con "Detectar idioma".
+    nonisolated let directions: [TranslationDirection]
+    /// El principal (el único sin "Detectar idioma"); también desempata.
+    nonisolated var direction: TranslationDirection { directions[0] }
     nonisolated let speaksTranslation: Bool
-    private nonisolated let voice: AVSpeechSynthesisVoice?
+    private nonisolated let voices: [TranslationDirection: AVSpeechSynthesisVoice]
     /// Ver el mismo campo en `OnDeviceEngine`.
     private nonisolated(unsafe) let synthesizer = AVSpeechSynthesizer()
 
     private var analyzer: SpeechAnalyzer?
-    private var resultsTask: Task<Void, Never>?
+    private var resultsTasks: [Task<Void, Never>] = []
     private var segmentTask: Task<Void, Never>?
 
     /// Escritos en `start()` (main actor) antes de empezar a pasar audio (`FeedState.isReady`), y leídos
@@ -62,10 +69,36 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     }
     private nonisolated let feed = OSAllocatedUnfairLock(initialState: FeedState())
 
-    /// Texto definitivo de la frase en curso, aún sin mandar a traducir.
-    private var finalizedText = ""
-    /// Lo que el reconocedor está oyendo ahora mismo y todavía puede cambiar.
-    private var volatileText = ""
+    /// Lo que lleva oído cada reconocedor (uno por sentido) en la frase en curso.
+    private struct Lane {
+        let direction: TranslationDirection
+        /// Texto definitivo de la frase en curso, aún sin mandar a traducir.
+        var finalizedText = ""
+        /// Lo que el reconocedor está oyendo ahora mismo y todavía puede cambiar.
+        var volatileText = ""
+        /// Confianza del reconocedor (suma ponderada por letras, y su peso), de lo definitivo y
+        /// de lo provisional. Solo con varios sentidos.
+        var finalConfidence = Confidence()
+        var volatileConfidence = Confidence()
+
+        var live: String {
+            [finalizedText, volatileText].filter { !$0.isEmpty }.joined(separator: " ")
+        }
+
+        /// Media de 0 a 1, o `nil` si el reconocedor no la ha dado.
+        var confidence: Double? {
+            let weight = finalConfidence.weight + volatileConfidence.weight
+            return weight > 0 ? (finalConfidence.sum + volatileConfidence.sum) / weight : nil
+        }
+    }
+
+    nonisolated struct Confidence: Sendable {
+        var sum = 0.0
+        var weight = 0.0
+    }
+
+    private var lanes: [Lane]
+    private var anyVolatile: Bool { lanes.contains { !$0.volatileText.isEmpty } }
     private var segmentStart: ContinuousClock.Instant?
     /// Última vez que llegó texto: la mejor aproximación a "cuándo terminó de hablar la persona"
     /// (igual que `lastUpdateTime` en `OnDeviceEngine`).
@@ -78,10 +111,21 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     private var isFinishing = false
     private var isSuspended = false
 
-    init(direction: TranslationDirection = .englishToSpanish, speaksTranslation: Bool = true) {
-        self.direction = direction
+    convenience init(direction: TranslationDirection = .englishToSpanish, speaksTranslation: Bool = true) {
+        self.init(directions: [direction], speaksTranslation: speaksTranslation)
+    }
+
+    /// Varios sentidos = detectar el idioma; el primero es el principal (desempata).
+    init(directions: [TranslationDirection], speaksTranslation: Bool = true) {
+        precondition(!directions.isEmpty)
+        self.directions = directions
         self.speaksTranslation = speaksTranslation
-        voice = OnDeviceEngine.cachedVoice(for: direction)
+        var voices: [TranslationDirection: AVSpeechSynthesisVoice] = [:]
+        for direction in directions {
+            voices[direction] = OnDeviceEngine.cachedVoice(for: direction)
+        }
+        self.voices = voices
+        lanes = directions.map { Lane(direction: $0) }
         (events, continuation) = AsyncStream.makeStream()
     }
 
@@ -91,8 +135,10 @@ final class SpeechAnalyzerEngine: TranslationEngine {
 
     func start() async throws {
         let startedAt = ContinuousClock.now
-        let (analyzer, transcriber, format) = try await Self.makeAnalyzer(
-            locale: direction.recognitionLocale,
+        let withConfidence = directions.count > 1
+        let (analyzer, transcribers, format) = try await Self.makeAnalyzer(
+            locales: directions.map(\.recognitionLocale),
+            withConfidence: withConfidence,
             continuation: continuation
         )
         self.analyzer = analyzer
@@ -114,17 +160,30 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         // Los resultados no son acumulativos como en `SFSpeechRecognizer`: llega un trozo
         // definitivo, y luego resultados provisionales del siguiente que se van sustituyendo
         // hasta que también se vuelve definitivo.
-        resultsTask = Task { [weak self] in
-            do {
-                for try await result in transcriber.results {
-                    let text = String(result.text.characters)
-                    // Diagnóstico (23/10/2026): qué entrega el analizador exactamente.
-                    print("[Traductor] SpeechAnalyzer: \(result.isFinal ? "DEFINITIVO" : "provisional") [\(String(format: "%.2f", result.range.start.seconds))s +\(String(format: "%.2f", result.range.duration.seconds))s] \"\(text)\"")
-                    self?.handle(text: text, isFinal: result.isFinal, endsAt: result.range.end)
+        for (lane, transcriber) in transcribers.enumerated() {
+            let label = directions[lane].recognitionLocale.identifier
+            resultsTasks.append(Task { [weak self] in
+                do {
+                    for try await result in transcriber.results {
+                        let text = String(result.text.characters)
+                        var confidence = Confidence()
+                        if withConfidence {
+                            for run in result.text.runs {
+                                guard let value = run.transcriptionConfidence else { continue }
+                                let letters = Double(result.text[run.range].characters.count)
+                                confidence.sum += Double(value) * letters
+                                confidence.weight += letters
+                            }
+                        }
+                        // Diagnóstico (23/10/2026): qué entrega el analizador exactamente.
+                        let shownConfidence = confidence.weight > 0 ? String(format: " conf %.2f", confidence.sum / confidence.weight) : ""
+                        print("[Traductor] SpeechAnalyzer \(label): \(result.isFinal ? "DEFINITIVO" : "provisional") [\(String(format: "%.2f", result.range.start.seconds))s +\(String(format: "%.2f", result.range.duration.seconds))s]\(shownConfidence) \"\(text)\"")
+                        self?.handle(lane: lane, text: text, isFinal: result.isFinal, endsAt: result.range.end, confidence: confidence)
+                    }
+                } catch {
+                    self?.continuation.yield(.failure(.recognitionFailed(error.localizedDescription)))
                 }
-            } catch {
-                self?.continuation.yield(.failure(.recognitionFailed(error.localizedDescription)))
-            }
+            })
         }
 
         let (inputSequence, builder) = AsyncStream<AnalyzerInput>.makeStream()
@@ -132,7 +191,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         // Último: a partir de aquí `submit(_:)` empieza a pasar audio.
         inputBuilder = builder
         feed.withLockUnchecked { $0.isReady = true }
-        print("[Traductor] SpeechAnalyzer (\(direction.rawValue)): listo en \(startedAt.duration(to: .now))")
+        print("[Traductor] SpeechAnalyzer (\(directions.map(\.rawValue).joined(separator: " + "))): listo en \(startedAt.duration(to: .now))")
     }
 
     /// Fuera del hilo principal (`@concurrent`): crear el transcriptor, descargar el modelo la
@@ -140,43 +199,50 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     /// app. Cada paso deja su tiempo en la consola, para saber cuál tarda si vuelve a pasar.
     @concurrent
     nonisolated private static func makeAnalyzer(
-        locale: Locale,
+        locales: [Locale],
+        withConfidence: Bool,
         continuation: AsyncStream<TranslationEngineEvent>.Continuation
-    ) async throws -> sending (SpeechAnalyzer, SpeechTranscriber, AVAudioFormat?) {
+    ) async throws -> sending (SpeechAnalyzer, [SpeechTranscriber], AVAudioFormat?) {
         var stepStart = ContinuousClock.now
         func logStep(_ name: String) {
             print("[Traductor] SpeechAnalyzer: \(name) en \(stepStart.duration(to: .now))")
             stepStart = .now
         }
-        guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
-            throw TranslationEngineError.recognitionFailed(
-                "El reconocimiento de voz en \(locale.identifier) no está disponible en este dispositivo."
-            )
+        var transcribers: [SpeechTranscriber] = []
+        for locale in locales {
+            guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
+                throw TranslationEngineError.recognitionFailed(
+                    "El reconocimiento de voz en \(locale.identifier) no está disponible en este dispositivo."
+                )
+            }
+            transcribers.append(SpeechTranscriber(
+                locale: supported,
+                transcriptionOptions: [],
+                reportingOptions: [.volatileResults, .fastResults],
+                // La confianza de cada palabra decide el idioma con "Detectar idioma".
+                attributeOptions: withConfidence ? [.transcriptionConfidence] : []
+            ))
         }
-        let transcriber = SpeechTranscriber(
-            locale: supported,
-            transcriptionOptions: [],
-            reportingOptions: [.volatileResults, .fastResults],
-            attributeOptions: []
-        )
-        logStep("transcriptor creado")
-        // El modelo del idioma se descarga una vez; las siguientes sesiones ya lo tienen.
-        if let installation = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+        logStep("transcriptores creados (\(transcribers.count))")
+        // El modelo de cada idioma se descarga una vez; las siguientes sesiones ya lo tienen.
+        if let installation = try await AssetInventory.assetInstallationRequest(supporting: transcribers) {
             continuation.yield(.failure(.recognitionFailed("Descargando el modelo de voz (solo la primera vez)…")))
             try await installation.downloadAndInstall()
             logStep("modelo descargado")
         }
-        let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])
-        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: transcribers)
+        let analyzer = SpeechAnalyzer(modules: transcribers)
         try await analyzer.prepareToAnalyze(in: format)
         logStep("modelo cargado")
-        return (analyzer, transcriber, format)
+        return (analyzer, transcribers, format)
     }
 
     nonisolated private func warmUpSynthesizer() {
-        let utterance = AVSpeechUtterance(string: direction.synthesisWarmUpText)
-        utterance.voice = voice
-        synthesizer.write(utterance) { _ in }
+        for direction in directions {
+            let utterance = AVSpeechUtterance(string: direction.synthesisWarmUpText)
+            utterance.voice = voices[direction]
+            synthesizer.write(utterance) { _ in }
+        }
     }
 
     func stop() async {
@@ -187,8 +253,8 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         inputBuilder?.finish()
         inputBuilder = nil
         await analyzer?.cancelAndFinishNow()
-        resultsTask?.cancel()
-        resultsTask = nil
+        resultsTasks.forEach { $0.cancel() }
+        resultsTasks = []
         analyzer = nil
     }
 
@@ -214,7 +280,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         print("[Traductor] SpeechAnalyzer (\(direction.rawValue)): se suspende")
         isSuspended = true
         setFeeding(false)
-        guard !volatileText.isEmpty || !finalizedText.isEmpty else { return }
+        guard lanes.contains(where: { !$0.live.isEmpty }) else { return }
         forceFinal()
         scheduleBackupCommit()
     }
@@ -294,7 +360,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         return output
     }
 
-    private func handle(text: String, isFinal: Bool, endsAt: CMTime) {
+    private func handle(lane index: Int, text: String, isFinal: Bool, endsAt: CMTime, confidence: Confidence) {
         if Self.hasWords(text) {
             lastResultEnd = endsAt
         }
@@ -309,18 +375,22 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         }
         if isFinal {
             if hasWords {
-                finalizedText = finalizedText.isEmpty ? trimmed : finalizedText + " " + trimmed
-            } else if !finalizedText.isEmpty {
-                finalizedText += trimmed
+                lanes[index].finalizedText = lanes[index].finalizedText.isEmpty ? trimmed : lanes[index].finalizedText + " " + trimmed
+                lanes[index].finalConfidence.sum += confidence.sum
+                lanes[index].finalConfidence.weight += confidence.weight
+            } else if !lanes[index].finalizedText.isEmpty {
+                lanes[index].finalizedText += trimmed
             }
-            volatileText = ""
+            lanes[index].volatileText = ""
+            lanes[index].volatileConfidence = Confidence()
         } else {
-            volatileText = hasWords ? trimmed : ""
+            lanes[index].volatileText = hasWords ? trimmed : ""
+            lanes[index].volatileConfidence = hasWords ? confidence : Confidence()
         }
-        let live = [finalizedText, volatileText].filter { !$0.isEmpty }.joined(separator: " ")
+        let live = lanes[bestLane()].live
         continuation.yield(.partialTranscript(live))
 
-        if commitWhenFinal, volatileText.isEmpty {
+        if commitWhenFinal, !anyVolatile {
             commitSegment()
             return
         }
@@ -333,13 +403,29 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         segmentTask = Task { [weak self] in
             try? await Task.sleep(for: pause)
             guard !Task.isCancelled, let self else { return }
-            if self.volatileText.isEmpty {
+            if !self.anyVolatile {
                 self.commitSegment()
             } else {
                 self.forceFinal(throughLastResult: true)
                 self.scheduleBackupCommit()
             }
         }
+    }
+
+    /// El reconocedor que gana en la frase en curso: el más seguro de lo que ha oído, entre los
+    /// que han oído palabras. Empate o sin datos → el principal.
+    private func bestLane() -> Int {
+        guard lanes.count > 1 else { return 0 }
+        var best = 0
+        var bestScore = -1.0
+        for index in lanes.indices where Self.hasWords(lanes[index].live) {
+            let score = lanes[index].confidence ?? 0
+            if score > bestScore {
+                best = index
+                bestScore = score
+            }
+        }
+        return best
     }
 
     private static func hasWords(_ text: String) -> Bool {
@@ -368,9 +454,12 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         segmentTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1500))
             guard !Task.isCancelled, let self else { return }
-            if !self.volatileText.isEmpty {
-                self.finalizedText = [self.finalizedText, self.volatileText].filter { !$0.isEmpty }.joined(separator: " ")
-                self.volatileText = ""
+            for index in self.lanes.indices where !self.lanes[index].volatileText.isEmpty {
+                self.lanes[index].finalizedText = self.lanes[index].live
+                self.lanes[index].volatileText = ""
+                self.lanes[index].finalConfidence.sum += self.lanes[index].volatileConfidence.sum
+                self.lanes[index].finalConfidence.weight += self.lanes[index].volatileConfidence.weight
+                self.lanes[index].volatileConfidence = Confidence()
             }
             self.commitSegment()
         }
@@ -380,9 +469,17 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         segmentTask?.cancel()
         segmentTask = nil
         commitWhenFinal = false
+        let best = bestLane()
+        if lanes.count > 1 {
+            let candidates = lanes.map { lane in
+                "\(lane.direction.recognitionLocale.identifier) \(lane.confidence.map { String(format: "%.2f", $0) } ?? "-") \"\(lane.finalizedText)\""
+            }
+            print("[Traductor] Detectar idioma: \(candidates.joined(separator: " | ")) → \(lanes[best].direction.rawValue)")
+        }
+        let direction = lanes[best].direction
         // Sin signos sueltos al principio (". Hello" → "Hello").
-        let text = String(finalizedText.drop { $0.isPunctuation || $0.isWhitespace })
-        finalizedText = ""
+        let text = String(lanes[best].finalizedText.drop { $0.isPunctuation || $0.isWhitespace })
+        lanes = directions.map { Lane(direction: $0) }
         guard Self.hasWords(text) else { return }
         let now = ContinuousClock.now
         let phraseEndedAt = lastSpeechAt
@@ -400,9 +497,9 @@ final class SpeechAnalyzerEngine: TranslationEngine {
                 let translateStart = ContinuousClock.now
                 let translated = try await TranslationBridge.bridge(for: direction).translate(text)
                 continuation.yield(.stageLatency(.translation, translateStart.duration(to: .now)))
-                continuation.yield(.translatedText(source: text, target: translated))
+                continuation.yield(.translatedText(source: text, target: translated, direction: direction))
                 if speaksTranslation {
-                    synthesize(translated, phraseEndedAt: phraseEndedAt)
+                    synthesize(translated, direction: direction, phraseEndedAt: phraseEndedAt)
                 }
             } catch {
                 continuation.yield(.failure(.translationFailed(error.localizedDescription)))
@@ -411,10 +508,10 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     }
 
     /// Igual que en `OnDeviceEngine`: el cierre lo invoca el sintetizador desde su propio hilo.
-    nonisolated private func synthesize(_ text: String, phraseEndedAt: ContinuousClock.Instant) {
+    nonisolated private func synthesize(_ text: String, direction: TranslationDirection, phraseEndedAt: ContinuousClock.Instant) {
         guard !text.isEmpty else { return }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voice
+        utterance.voice = voices[direction]
         let continuation = continuation
         let synthesisStart = ContinuousClock.now
         var reportedFirstBuffer = false
@@ -425,7 +522,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
                 reportedFirstBuffer = true
                 continuation.yield(.stageLatency(.speechSynthesis, synthesisStart.duration(to: .now)))
             }
-            continuation.yield(.synthesizedAudio(pcmBuffer, phraseEndedAt: isFirstBuffer ? phraseEndedAt : nil))
+            continuation.yield(.synthesizedAudio(pcmBuffer, phraseEndedAt: isFirstBuffer ? phraseEndedAt : nil, direction: direction))
         }
     }
 }

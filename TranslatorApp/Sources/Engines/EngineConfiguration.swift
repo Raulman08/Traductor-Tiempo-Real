@@ -9,6 +9,27 @@ enum EngineConfiguration {
     /// el nuevo falla.
     static let preferSpeechAnalyzer = true
 
+    /// Clave de "Detectar idioma" (menú lateral): se lee al pulsar Iniciar.
+    static let autoDetectLanguageKey = "autoDetectLanguage"
+
+    /// "Detectar idioma" necesita `SpeechAnalyzerEngine` (varios reconocedores a la vez).
+    static var isAutoDetectAvailable: Bool {
+        if preferSpeechAnalyzer, #available(iOS 26.0, *) {
+            return true
+        }
+        return false
+    }
+
+    /// Inglés y español a la vez sobre el mismo audio: en cada frase gana el reconocedor más
+    /// seguro. `nil` si no está disponible.
+    @MainActor
+    static func makeAutoDetectEngine() -> (any TranslationEngine)? {
+        if preferSpeechAnalyzer, #available(iOS 26.0, *) {
+            return SpeechAnalyzerEngine(directions: [.englishToSpanish, .spanishToEnglish])
+        }
+        return nil
+    }
+
     /// El motor de la sesión normal: escucha a la otra persona en inglés y traduce al español.
     @MainActor
     static func makeCurrentEngine() -> any TranslationEngine {

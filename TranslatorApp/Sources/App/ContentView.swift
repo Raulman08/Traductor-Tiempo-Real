@@ -25,6 +25,8 @@ struct ContentView: View {
     @State private var isHoldingReply = false
     /// Menú lateral a pantalla completa (se abre con ⋯ o deslizando desde el borde derecho).
     @State private var isMenuOpen = false
+    /// "Detectar idioma": se aplica al pulsar Iniciar (ver `SessionViewModel.autoDetectSession`).
+    @AppStorage(EngineConfiguration.autoDetectLanguageKey) private var autoDetectLanguage = false
     /// Desplazamiento del dedo mientras se arrastra el menú (abriéndolo desde el borde o
     /// cerrándolo); 0 cuando no se arrastra.
     @State private var menuDrag: CGFloat = 0
@@ -319,6 +321,22 @@ struct ContentView: View {
                     subtitle: "Conversación con otro iPhone cercano"
                 ) {
                     openFromMenu { openTwoPhone() }
+                }
+                if EngineConfiguration.isAutoDetectAvailable {
+                    // Interruptor: no cierra el menú, solo cambia el texto.
+                    menuRow(
+                        icon: "globe",
+                        title: "Detectar idioma",
+                        subtitle: autoDetectLanguage
+                            ? "Activado: habla en español sin pulsar nada"
+                            : "Desactivado: para responder, mantén Responder",
+                        badge: autoDetectLanguage ? "ON" : nil
+                    ) {
+                        autoDetectLanguage.toggle()
+                        if viewModel.isInSession {
+                            viewModel.reportSettingAppliesNextSession()
+                        }
+                    }
                 }
                 menuRow(
                     icon: "character.book.closed",
