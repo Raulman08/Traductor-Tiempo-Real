@@ -2044,3 +2044,25 @@ pedirá al traducir la primera frase. **Si vuelve a salir:** pasar las líneas `
    pierde el principio.
 5. Responder y la pausa siguen funcionando.
 6. Abrir la app varias veces: sin aviso de idiomas.
+
+---
+
+## Bug: tras la primera frase ya no escucha más (23/10/2026)
+
+**Síntoma (usuario):** con el reconocimiento continuo, traduce la primera frase y después nada.
+
+**Causa:** el reconocimiento continuo da por hecho que el reconocedor devuelve **todo** lo dicho
+desde que empezó, y traduce solo lo que va después de las palabras ya traducidas
+(`committedWordCount`). Pero tras una pausa el reconocedor del iPhone a veces **empieza de cero**
+(devuelve solo lo nuevo). Con menos palabras que las ya traducidas, `pendingPart` no veía nada
+nuevo → sordo hasta decir una frase más larga que todo lo anterior, o hasta la renovación de 50 s.
+
+**Arreglo (`OnDeviceEngine`):** se guardan las palabras ya traducidas (`committedWords`) y en cada
+resultado se comparan con el principio del texto (`transcriptionWasReset`). Si no coinciden (menos
+de la mitad en su sitio, o hay menos palabras y alguna cambia), es un texto nuevo: se vuelve a
+contar desde cero. Consola: `[Traductor] Reconocimiento (…): el reconocedor empezó de cero tras
+una pausa`.
+
+**Probarlo:** `git pull` y Run (no hay archivos nuevos). Decir varias frases con pausas de 1-3 s:
+todas deben traducirse, sin repetir ninguna ya traducida. Si se repite una frase o vuelve a
+quedarse sordo, pasar la consola (las líneas `[Traductor]`).

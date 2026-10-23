@@ -40,6 +40,9 @@ final class OnDeviceEngine: TranslationEngine {
     /// desde que empezó; esto cuenta cuántas palabras de eso ya se han mandado a traducir, y la
     /// frase en curso es lo que viene después.
     private var committedWordCount = 0
+    /// Las palabras ya traducidas, normalizadas: para notar cuándo el reconocedor ha empezado de
+    /// cero (ver `transcriptionWasReset(_:)`).
+    private var committedWords: [String] = []
     /// Palabras del último resultado (para saber hasta dónde se ha traducido al cerrar una frase).
     private var latestWords: [WordConfidence] = []
     /// Por debajo de esto una palabra se marca como dudosa. Las confianzas del reconocedor van de
@@ -194,6 +197,7 @@ final class OnDeviceEngine: TranslationEngine {
         let phrase = phraseNumber
 
         committedWordCount = 0
+        committedWords = []
         latestWords = []
 
         recognitionTask = recognizer?.recognitionTask(with: newRequest) { [weak self] result, error in
@@ -236,6 +240,24 @@ final class OnDeviceEngine: TranslationEngine {
         return String(rest).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Bug real (23/10/2026, tras el reconocimiento continuo): tras una pausa, el reconocedor del
+    /// iPhone a veces BORRA lo anterior y devuelve solo lo nuevo, sin avisar. Con menos palabras
+    /// que las ya traducidas, `pendingPart` no veía nada nuevo y la app se quedaba sorda tras la
+    /// primera frase. Se nota porque el principio ya no coincide con lo traducido: si menos de la
+    /// mitad de las palabras coinciden en su sitio, es un texto nuevo. Si coinciden (el
+    /// reconocedor solo ha rehecho alguna palabra), no.
+    private func transcriptionWasReset(_ words: [WordConfidence]) -> Bool {
+        guard committedWordCount > 0, !words.isEmpty else { return false }
+        let overlap = min(words.count, committedWords.count)
+        guard overlap > 0 else { return false }
+        let matches = (0..<overlap).filter { Self.normalized(words[$0].word) == committedWords[$0] }.count
+        return matches * 2 < overlap || (words.count < committedWordCount && matches < overlap)
+    }
+
+    private static func normalized(_ word: String) -> String {
+        word.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+
     private static func uncertain(_ words: [WordConfidence]) -> [String] {
         words.filter { $0.confidence > 0 && $0.confidence < uncertaintyThreshold }.map(\.word)
     }
@@ -244,6 +266,11 @@ final class OnDeviceEngine: TranslationEngine {
         // Resultado de un reconocimiento ya cerrado: se ignora (su frase ya se tradujo).
         guard phrase == phraseNumber else { return }
         if let text {
+            if transcriptionWasReset(words) {
+                print("[Traductor] Reconocimiento (\(direction.rawValue)): el reconocedor empezó de cero tras una pausa")
+                committedWordCount = 0
+                committedWords = []
+            }
             latestWords = words
             let pending = Self.pendingPart(of: text, words: words, after: committedWordCount)
             continuation.yield(isFinal ? .finalTranscript(pending) : .partialTranscript(pending))
@@ -376,6 +403,7 @@ final class OnDeviceEngine: TranslationEngine {
         let text = pendingText.trimmingCharacters(in: .whitespacesAndNewlines)
         pendingText = ""
         committedWordCount = latestWords.count
+        committedWords = latestWords.map { Self.normalized($0.word) }
         let now = ContinuousClock.now
         // Última palabra reconocida = cuando la persona terminó de hablar. Es el punto de partida
         // del retraso percibido, que se cierra cuando la traducción empieza a sonar.
