@@ -492,7 +492,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
 
     /// El sentido cuyo idioma es, con más de un 80 % de seguridad, el del texto escrito. `nil` si
     /// no está claro (frases muy cortas, palabras que existen en los dos idiomas…).
-    private static func writtenLanguage(of text: String, among directions: [TranslationDirection]) -> TranslationDirection? {
+    static func writtenLanguage(of text: String, among directions: [TranslationDirection]) -> TranslationDirection? {
         guard text.split(separator: " ").count >= 2 else { return nil }
         let recognizer = NLLanguageRecognizer()
         recognizer.languageConstraints = directions.map(\.spokenLanguage)

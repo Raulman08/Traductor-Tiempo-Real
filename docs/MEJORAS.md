@@ -2600,3 +2600,31 @@ barato del proceso. Si la batería lo pidiera, se haría mutable.
 **Cómo probarlo:** activar en el menú → hablar en inglés: sale el texto y no suena nada. Desactivar
 a mitad de conversación: la siguiente frase ya suena. Con "Detectar idioma", lo dicho en español
 tampoco suena; con Responder, sí.
+
+## Pruebas automáticas (23/10/2026)
+
+**Para qué:** que los fallos de lógica salgan en Xcode (Cmd+U) y no en el iPhone del usuario. No
+cubren lo que depende del hardware o de iOS (micrófono, sesión de audio en segundo plano, Live
+Activity): eso sigue siendo prueba en el iPhone.
+
+**Qué hay** (objetivo `TranslatorAppTests`, carpeta `TranslatorApp/Tests/`, Swift Testing):
+- **Puerta de voz:** silencio no es voz; un golpe suelto no abre; reiniciar olvida la voz (no
+  retener la traducción por el propio altavoz); el audio guardado + pre-escucha llega al
+  reconocedor al estar listo; Responder deja pasar todo; dos iPhones ignora la voz lejana.
+- **Órdenes (`AppCommands`):** la orden pendiente se atiende al registrarse; varias cuentan como
+  la última; `send` espera a que la orden termine (el bug del Centro de Control).
+- **Puente de traducción:** solo traduce la última vista enganchada (el bug de los 8 s).
+- **Frases:** sentido original/traducción, corrección a mano, **lectura de conversaciones
+  guardadas con versiones antiguas** (si fallara, se perdería todo el historial), guardar y leer.
+- **Detalles técnicos:** media y peor caso.
+- **Detectar idioma:** idioma del texto en frases claras; con una palabra no decide.
+
+**Cómo:** durante las pruebas la app arranca sin pantalla ni sesión (`TranslatorApp.isRunningTests`).
+`project.yml` define el esquema `TranslatorApp` con las pruebas; Xcode ya no crea solo el de
+TranslatorWidgets. `SpeechAnalyzerEngine.writtenLanguage` pasa de `private` a interno para probarlo.
+
+**Sin CI por ahora:** el repo es privado y en GitHub Actions los minutos de macOS cuentan x10
+(~200 min/mes gratis). Si se quiere, se puede añadir un flujo que solo se lance a mano.
+
+**Cómo ejecutarlas:** regenerar el proyecto (objetivo nuevo), destino un **simulador de iOS 26**
+(p. ej. iPhone 17) y **Cmd+U**. Con el iPhone como destino también funcionan.

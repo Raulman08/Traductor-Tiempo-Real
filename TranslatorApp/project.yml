@@ -23,6 +23,11 @@ targets:
     # La extensión de widgets va dentro de la app (XcodeGen la incrusta sola).
     dependencies:
       - target: TranslatorWidgets
+    # Esquema "TranslatorApp" con las pruebas (Cmd+U). Al haber esquemas definidos aquí, Xcode
+    # deja de crear solo el de TranslatorWidgets (con el que la consola no era la de la app).
+    scheme:
+      testTargets:
+        - TranslatorAppTests
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.traductor
@@ -51,6 +56,22 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         # Live Activity (pantalla de bloqueo y Dynamic Island).
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
+
+  # Pruebas automáticas (Swift Testing): la lógica que no necesita micrófono ni iPhone. Cmd+U,
+  # mejor con un simulador de iOS 26 como destino. Ver docs/MEJORAS.md, "Pruebas automáticas".
+  TranslatorAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Tests
+    dependencies:
+      - target: TranslatorApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.traductor.tests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
 
   # Live Activity de la conversación y botón del Centro de Control (docs/MEJORAS.md §8b). Comparte
   # con la app `Sources/Shared` (datos de la Live Activity e intents de sus botones).
