@@ -70,7 +70,11 @@ struct LanguageSetupView: View {
             do {
                 try await session.prepareTranslation()
             } catch {
+                // Cancelado o sin aviso: que no se quede "Descargando…" para siempre.
                 print("[Traductor] Descarga de la traducción (\(language.identifier)): \(error)")
+                if !(await language.isTranslationInstalled()) {
+                    translation = .failed("No se ha podido descargar desde aquí. Descárgala en Ajustes (abajo).")
+                }
             }
         }
         .task {
@@ -152,6 +156,7 @@ struct LanguageSetupView: View {
                 speech = .failed("Este iPhone no reconoce el \(language.name).")
                 return
             }
+            await ForeignLanguage.makeRoomForSpeechModels(keeping: [locale, Locale(identifier: "es-ES")])
             let transcriber = SpeechTranscriber(
                 locale: locale,
                 transcriptionOptions: [],

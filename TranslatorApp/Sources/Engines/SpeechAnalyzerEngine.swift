@@ -227,12 +227,14 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             stepStart = .now
         }
         var transcribers: [SpeechTranscriber] = []
+        var supportedLocales: [Locale] = []
         for locale in locales {
             guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
                 throw TranslationEngineError.recognitionFailed(
                     "El reconocimiento de voz en \(locale.identifier) no está disponible en este dispositivo."
                 )
             }
+            supportedLocales.append(supported)
             transcribers.append(SpeechTranscriber(
                 locale: supported,
                 transcriptionOptions: [],
@@ -243,7 +245,9 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             ))
         }
         logStep("transcriptores creados (\(transcribers.count))")
-        // El modelo de cada idioma se descarga una vez; las siguientes sesiones ya lo tienen.
+        // El modelo de cada idioma se descarga una vez; las siguientes sesiones ya lo tienen. Con
+        // el tope de 5 idiomas por app, primero se hace sitio (ver `ForeignLanguage`).
+        await ForeignLanguage.makeRoomForSpeechModels(keeping: supportedLocales + [Locale(identifier: "es-ES")])
         if let installation = try await AssetInventory.assetInstallationRequest(supporting: transcribers) {
             continuation.yield(.failure(.recognitionFailed("Descargando el modelo de voz (solo la primera vez)…")))
             try await installation.downloadAndInstall()

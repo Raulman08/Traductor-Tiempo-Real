@@ -147,6 +147,35 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
         return installed.contains { $0.identifier(.bcp47) == identifier }
     }
 
+    /// iOS deja a cada app como mucho 5 idiomas de reconocimiento reservados a la vez ("Too many
+    /// allocated locales, 5 maximum", 24/10/2026, al probar varios idiomas). Antes de descargar
+    /// uno nuevo se liberan los que no hacen falta, solo los justos: nunca los de `keeping` (el
+    /// español y el que se va a usar), y el inglés el último. Uno liberado se vuelve a descargar
+    /// si se elige otra vez.
+    @available(iOS 26.0, *)
+    static func makeRoomForSpeechModels(keeping: [Locale]) async {
+        // `await` también en lo que quizá no sea asíncrono: así compila en cualquier caso.
+        let reserved = await AssetInventory.reservedLocales
+        let maximum = await AssetInventory.maximumReservedLocales
+        let keep = Set(keeping.map { $0.identifier(.bcp47) })
+        let candidates = reserved
+            .filter { !keep.contains($0.identifier(.bcp47)) }
+            .sorted { isEnglish($0) ? false : isEnglish($1) }
+        var free = maximum - reserved.count
+        let needed = keeping.filter { locale in
+            !reserved.contains { $0.identifier(.bcp47) == locale.identifier(.bcp47) }
+        }.count
+        for locale in candidates where free < needed {
+            _ = await AssetInventory.release(reservedLocale: locale)
+            print("[Traductor] Reconocimiento de voz: liberado \(locale.identifier) (tope de \(maximum) idiomas)")
+            free += 1
+        }
+    }
+
+    private static func isEnglish(_ locale: Locale) -> Bool {
+        locale.language.languageCode?.identifier == "en"
+    }
+
     /// Todo listo para usarlo sin conexión.
     @MainActor
     func isReady() async -> Bool {

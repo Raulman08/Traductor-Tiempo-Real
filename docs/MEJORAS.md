@@ -2779,3 +2779,14 @@ aviso no saliera al abrir la app).
 **Cómo probarlo:** elegir un idioma sin descargar (p. ej. japonés) → se abre la pantalla: barra
 del reconocimiento y aviso del sistema para la traducción → aceptar → al terminar, las dos en
 verde → Listo. Si el aviso no sale, descargarlo en Ajustes y volver: se pone en verde solo.
+
+### 1ª prueba (24/10/2026, chino): "Too many allocated locales, 5 maximum"
+
+iOS deja a cada app **5 idiomas de reconocimiento reservados** (`AssetInventory`); tras probar
+varios, el chino no cabía. **Arreglo:** `ForeignLanguage.makeRoomForSpeechModels(keeping:)`
+libera, antes de descargar (en `LanguageSetupView` y en el motor), solo los justos de los que no
+hacen falta: nunca el español ni el que se va a usar, y el inglés el último. Consola:
+`Reconocimiento de voz: liberado <idioma>`. Uno liberado se vuelve a descargar si se elige.
+
+La traducción se quedaba en "Descargando…": si el aviso del sistema falla o se cancela, ahora dice
+que no se ha podido y remite a Ajustes (y sigue comprobando: si se descarga allí, se pone en verde).
