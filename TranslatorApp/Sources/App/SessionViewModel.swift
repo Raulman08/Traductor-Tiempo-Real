@@ -127,6 +127,16 @@ final class SessionViewModel {
 
     /// Un ajuste que solo se aplica al pulsar Iniciar ("Detectar idioma") cambiado a mitad de
     /// conversación: se avisa en vez de rehacer el motor en marcha.
+    /// Con el idioma sin descargar del todo, la primera frase tarda o falla (la traducción no se
+    /// descargaba sola: bug 24/10/2026, japonés). No impide empezar: avisa de dónde descargarlo.
+    private func warnIfLanguageNotDownloaded() {
+        let language = ForeignLanguage.current
+        Task {
+            guard !(await language.isReady()), state == .listening else { return }
+            lastError = "El \(language.name) no está descargado del todo. Para descargarlo, detén la conversación y toca \(language.shortName) → ES arriba (o \(ForeignLanguage.translationSettingsPath))."
+        }
+    }
+
     /// El idioma de la otra persona no se cambia a mitad de conversación: reconocedor, traducción
     /// y voz tienen que ir con el mismo.
     func reportLanguageChangeNeedsStop() {
@@ -269,6 +279,7 @@ final class SessionViewModel {
     }
 
     private func startSession() {
+        warnIfLanguageNotDownloaded()
         state = .listening
         transcript = ""
         translation = ""

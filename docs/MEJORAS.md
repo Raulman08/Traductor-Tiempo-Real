@@ -2752,3 +2752,30 @@ Regenerar no hace falta si ya se regeneró con "Más idiomas" (solo hay un archi
 nuevo: sí hace falta para que entre en las pruebas). Abrir Repaso: tiene que salir "Inglés" con
 las frases de siempre. Elegir chino, guardar una frase del chat → aparece la sección "Chino";
 repasarla diciéndola en chino.
+
+## Descargar idiomas desde la app (24/10/2026)
+
+**Problema (japonés):** al elegir un idioma sin descargar salía "Descargando…" sin progreso, y la
+traducción no se descargaba nunca: había que ir a Ajustes → Traducir a mano. Causa: la traducción
+solo se descarga con el aviso del sistema (`prepareTranslation()`), que necesita una pantalla
+visible, y la app solo traducía desde una vista oculta de 0×0 (y nunca lo pedía, para que el
+aviso no saliera al abrir la app).
+
+**Arreglo:**
+- **Selector de idioma:** marca "Sin descargar" en los que falta algo. Al elegir uno así, abre
+  **`LanguageSetupView`** en vez de cerrarse.
+- **`LanguageSetupView`** empieza sola las dos descargas:
+  - **Reconocimiento de voz** (iOS 26): `AssetInventory.assetInstallationRequest` con **barra de
+    progreso** (`request.progress`).
+  - **Traducción**: `.translationTask` + `prepareTranslation()` en esa pantalla, visible → sale el
+    aviso del sistema. Sin porcentaje (Apple no lo da): "Descargando…" y comprueba cada 2 s
+    (`LanguageAvailability`) hasta que está, también si se descarga desde Ajustes.
+  - Siempre dice dónde descargarlo a mano: **Ajustes → Apps → Traducir → Idiomas descargados**.
+  - "Listo" cuando está todo; si no, "Usar aunque no esté descargado".
+- **Al pulsar Iniciar** con el idioma sin descargar del todo: aviso con dónde descargarlo (no
+  impide empezar).
+- `ForeignLanguage.isTranslationInstalled()`, `isSpeechModelInstalled()`, `isReady()`.
+
+**Cómo probarlo:** elegir un idioma sin descargar (p. ej. japonés) → se abre la pantalla: barra
+del reconocimiento y aviso del sistema para la traducción → aceptar → al terminar, las dos en
+verde → Listo. Si el aviso no sale, descargarlo en Ajustes y volver: se pone en verde solo.

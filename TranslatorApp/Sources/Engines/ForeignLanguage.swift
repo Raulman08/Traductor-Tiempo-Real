@@ -128,6 +128,33 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
         return result.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
+    // MARK: Descargas
+
+    /// Dónde descargar la traducción a mano, si el aviso del sistema no sale o no termina.
+    static let translationSettingsPath = "Ajustes → Apps → Traducir → Idiomas descargados"
+
+    /// Si la traducción con el español ya está descargada en el iPhone.
+    func isTranslationInstalled() async -> Bool {
+        await LanguageAvailability().status(from: translationLanguage, to: Locale.Language(identifier: "es")) == .installed
+    }
+
+    /// Si el modelo de reconocimiento de voz ya está en el iPhone. Con el motor antiguo no hay
+    /// nada que descargar (la lista solo tiene los que funcionan sin conexión).
+    @MainActor
+    func isSpeechModelInstalled() async -> Bool {
+        guard EngineConfiguration.preferSpeechAnalyzer, #available(iOS 26.0, *) else { return true }
+        let installed = await SpeechTranscriber.installedLocales
+        return installed.contains { $0.identifier(.bcp47) == identifier }
+    }
+
+    /// Todo listo para usarlo sin conexión.
+    @MainActor
+    func isReady() async -> Bool {
+        let speech = await isSpeechModelInstalled()
+        let translation = await isTranslationInstalled()
+        return speech && translation
+    }
+
     /// Con el motor nuevo (iOS 26), los de `SpeechTranscriber`; si no, los de
     /// `SFSpeechRecognizer` que funcionan sin conexión (el motor antiguo lo exige).
     @MainActor
