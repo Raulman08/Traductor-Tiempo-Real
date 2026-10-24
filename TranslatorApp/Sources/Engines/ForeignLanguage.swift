@@ -72,6 +72,28 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
         languageCode == "zh" ? NLLanguage(rawValue: "zh-\(chineseScript)") : NLLanguage(rawValue: languageCode)
     }
 
+    /// Si separa las palabras con espacios. El chino, el japonés, el tailandés… no: para
+    /// partir en palabras hace falta `words(in:)`, y al unirlas no se pone espacio.
+    var usesSpaces: Bool {
+        !["zh", "ja", "th", "lo", "km", "my"].contains(languageCode)
+    }
+
+    /// Separador al volver a unir palabras.
+    var wordSeparator: String { usesSpaces ? " " : "" }
+
+    /// Las palabras del texto tal cual (con sus signos pegados, como al cortar por espacios), en
+    /// cualquier idioma: con espacios, por espacios; sin ellos, con el separador de palabras del
+    /// sistema (`NLTokenizer`).
+    func words(in text: String) -> [String] {
+        if usesSpaces {
+            return text.split(separator: " ").map(String.init)
+        }
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        tokenizer.setLanguage(nlLanguage)
+        return tokenizer.tokens(for: text.startIndex..<text.endIndex).map { String(text[$0]) }
+    }
+
     /// Frase corta en este idioma para precalentar la voz (la primera síntesis es la más lenta).
     var warmUpPhrase: String {
         [

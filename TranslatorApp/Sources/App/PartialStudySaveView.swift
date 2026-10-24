@@ -10,7 +10,8 @@ struct PartialStudySaveView: View {
     let store: StudyStore
     @Environment(\.dismiss) private var dismiss
 
-    /// Las palabras de la frase en inglés, tal cual (con sus signos).
+    /// Las palabras de la frase en su idioma, tal cual (con sus signos; en chino, partidas con el
+    /// separador de palabras del sistema).
     private let words: [String]
     /// Palabras elegidas (índices seguidos).
     @State private var selection: ClosedRange<Int>?
@@ -24,13 +25,13 @@ struct PartialStudySaveView: View {
     init(exchange: ConversationExchange, store: StudyStore) {
         self.exchange = exchange
         self.store = store
-        words = exchange.foreign.split(separator: " ").map(String.init)
+        words = exchange.language.words(in: exchange.foreign)
     }
 
     /// Lo elegido, sin los signos de los extremos ("forecast," → "forecast").
     private var selectedText: String {
         guard let selection else { return "" }
-        return words[selection].joined(separator: " ")
+        return words[selection].joined(separator: exchange.language.wordSeparator)
             .trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.whitespaces))
     }
 
@@ -61,7 +62,7 @@ struct PartialStudySaveView: View {
                             Text(selectedText)
                                 .font(.system(size: 18, weight: .semibold))
                             Spacer()
-                            PronounceButton(text: selectedText)
+                            PronounceButton(text: selectedText, language: exchange.language)
                         }
                         HStack {
                             TextField("Significado", text: $meaning, axis: .vertical)
@@ -148,7 +149,7 @@ struct PartialStudySaveView: View {
         }
         isTranslating = true
         defer { isTranslating = false }
-        if let translated = try? await TranslationBridge.translate(text, direction: .foreignToSpanish, language: .english),
+        if let translated = try? await TranslationBridge.translate(text, direction: .foreignToSpanish, language: exchange.language),
            text == selectedText {
             meaning = translated
         }
@@ -159,8 +160,9 @@ struct PartialStudySaveView: View {
         errorMessage = nil
         defer { isSaving = false }
         if let error = await StudyCardSaver.save(
-            english: selectedText,
+            selectedText,
             meaning: meaning,
+            language: exchange.language,
             context: exchange.foreign,
             store: store
         ) {

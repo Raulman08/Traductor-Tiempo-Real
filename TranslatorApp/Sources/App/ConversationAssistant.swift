@@ -52,45 +52,62 @@ enum ConversationAssistant {
         return try await session.respond(to: question).content
     }
 
-    /// Para el repaso (paso 12): vocabulario, expresiones y gramática de una frase en inglés,
-    /// explicados en español para alguien que está aprendiendo. Si es una palabra suelta (o dos
-    /// o tres), significado, ejemplo y cómo se pronuncia.
+    /// Para el repaso (paso 12): vocabulario, expresiones y gramática de una frase en el idioma
+    /// que se aprende, explicados en español. Si es una palabra suelta (o dos o tres),
+    /// significado, ejemplo y cómo se pronuncia.
     /// `context`: si es una parte de una frase, la frase completa, para explicar el sentido que
     /// tiene AHÍ (una palabra puede significar cosas distintas según la frase).
-    static func explain(english: String, spanish: String, context: String? = nil) async throws -> String {
+    static func explain(
+        _ text: String,
+        spanish: String,
+        language: ForeignLanguage,
+        context: String? = nil
+    ) async throws -> String {
+        let name = language.name
         let session = LanguageModelSession(
-            instructions: "Eres un profesor de inglés para hispanohablantes. Explicas en español, breve y práctico."
+            instructions: "Eres un profesor de \(name) para hispanohablantes. Explicas en español, breve y práctico."
         )
         let contextLine = context.map {
             "Aparece en esta frase: \"\($0)\". Explica sobre todo el sentido que tiene en ella.\n"
         } ?? ""
-        if english.split(separator: " ").count <= 3 {
-            return try await session.respond(to: contextLine + wordPrompt(english: english, spanish: spanish)).content
+        if language.words(in: text).count <= 3 {
+            return try await session.respond(to: contextLine + wordPrompt(text, spanish: spanish, language: language)).content
         }
         let prompt = contextLine + """
-            Frase en inglés: "\(english)"
+            Frase en \(name): "\(text)"
             Traducción: "\(spanish)"
 
             Explica en 2 a 4 puntos cortos, con guiones, el vocabulario, las expresiones o la \
-            gramática útiles de la frase en inglés. Si hay algún phrasal verb o expresión hecha, \
-            explícala. No repitas la traducción completa.
+            gramática útiles de la frase en \(name). Si hay alguna expresión hecha, explícala. \
+            No repitas la traducción completa.\(romanizationNote(for: language))
             """
         return try await session.respond(to: prompt).content
     }
 
     /// Palabras sueltas, sobre todo las que el usuario sabe escribir pero no pronunciar.
-    private static func wordPrompt(english: String, spanish: String) -> String {
+    private static func wordPrompt(_ text: String, spanish: String, language: ForeignLanguage) -> String {
         """
-        Palabra o expresión en inglés: "\(english)"
+        Palabra o expresión en \(language.name): "\(text)"
         Traducción aproximada: "\(spanish)"
 
         Responde con estos apartados cortos, con guiones:
         - Significado: los significados más comunes, en español.
-        - Ejemplo: una frase corta en inglés que la use, con su traducción.
+        - Ejemplo: una frase corta en \(language.name) que la use, con su traducción.
         - Pronunciación: cómo se pronuncia escrito de forma aproximada con letras del español, \
-        qué sílaba lleva el acento, y el error típico de un hispanohablante al decirla (letras \
-        mudas, vocales, etc.).
+        qué sílaba lleva el acento, y el error típico de un hispanohablante al decirla.\(romanizationNote(for: language))
         """
+    }
+
+    /// Para idiomas que no usan el alfabeto latino: la transcripción habitual (pinyin con tonos,
+    /// rōmaji…), que es lo que permite leerlo.
+    private static func romanizationNote(for language: ForeignLanguage) -> String {
+        switch language.languageCode {
+        case "zh": " Escribe también el pinyin con sus tonos."
+        case "ja": " Escribe también la lectura en rōmaji (y en kana si hay kanji)."
+        case "ko": " Escribe también la romanización."
+        case "ru", "uk", "ar", "he", "el", "hi", "th": " Escribe también la transcripción en alfabeto latino."
+        default: ""
+        }
     }
 
     private static func instructions(for conversation: SavedConversation) -> String {

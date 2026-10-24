@@ -1,12 +1,17 @@
 import Foundation
 import Observation
 
-/// Una frase guardada para aprender inglés (paso 12 de docs/MEJORAS.md): sale de una frase del
-/// chat o de una conversación guardada, sea de la otra persona o del propio usuario.
+/// Una frase guardada para aprender un idioma (paso 12 de docs/MEJORAS.md): sale de una frase
+/// del chat o de una conversación guardada, sea de la otra persona o del propio usuario, o se
+/// escribe a mano. Cada una en su idioma: el Repaso tiene una sección por idioma (23/10/2026).
 struct StudyCard: Identifiable, Codable, Hashable {
     let id: UUID
-    let english: String
+    /// En el idioma que se aprende. Hasta el 23/10/2026 era siempre inglés y se llamaba
+    /// `english`: en disco se sigue guardando con ese nombre.
+    let foreign: String
     let spanish: String
+    /// Identificador del idioma ("en-US", "zh-CN"…); las de antes no lo tienen: inglés.
+    private let languageID: String?
     let createdAt: Date
     /// Nivel de repetición espaciada (sistema Leitner): 0 = nueva o fallada; cada acierto sube
     /// uno, hasta `StudyStore.intervals.count - 1`.
@@ -20,10 +25,21 @@ struct StudyCard: Identifiable, Codable, Hashable {
     /// apareció: da el sentido que tiene ahí. Opcional: las tarjetas antiguas no lo tienen.
     var context: String?
 
-    init(english: String, spanish: String) {
+    var language: ForeignLanguage {
+        languageID.map(ForeignLanguage.init(identifier:)) ?? .english
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, spanish, createdAt, level, dueAt, timesReviewed, explanation, context
+        case foreign = "english"
+        case languageID = "language"
+    }
+
+    init(foreign: String, spanish: String, language: ForeignLanguage) {
         id = UUID()
-        self.english = english
+        self.foreign = foreign
         self.spanish = spanish
+        languageID = language.identifier
         createdAt = .now
         level = 0
         dueAt = .now
@@ -65,27 +81,62 @@ final class StudyStore {
         return cards.reduce(0) { $1.dueAt <= now ? $0 + 1 : $0 }
     }
 
-    var dueCards: [StudyCard] {
-        cards.filter { $0.dueAt <= .now }.sorted { $0.dueAt < $1.dueAt }
+    // MARK: Por idioma
+
+    /// Una sección del Repaso: las tarjetas de un idioma. Se agrupa por idioma sin región (el
+    /// inglés de EE. UU. y el británico van juntos); `language` es el de la más reciente.
+    struct LanguageSection: Identifiable {
+        let language: ForeignLanguage
+        let cards: [StudyCard]
+        var id: String { language.languageCode }
+
+        var dueCount: Int {
+            let now = Date.now
+            return cards.reduce(0) { $1.dueAt <= now ? $0 + 1 : $0 }
+        }
+
+        var dueCards: [StudyCard] {
+            cards.filter { $0.dueAt <= .now }.sorted { $0.dueAt < $1.dueAt }
+        }
+    }
+
+    /// Una sección por idioma con alguna tarjeta, por nombre. Se crea sola al guardar la primera.
+    var sections: [LanguageSection] {
+        Dictionary(grouping: cards) { $0.language.languageCode }
+            .values
+            .map { LanguageSection(language: $0[0].language, cards: $0) }
+            .sorted { $0.language.name.localizedStandardCompare($1.language.name) == .orderedAscending }
+    }
+
+    func section(for languageCode: String) -> LanguageSection? {
+        let matching = cards.filter { $0.language.languageCode == languageCode }
+        guard let first = matching.first else { return nil }
+        return LanguageSection(language: first.language, cards: matching)
     }
 
     func contains(_ exchange: ConversationExchange) -> Bool {
-        cards.contains { $0.english == exchange.foreign && $0.spanish == exchange.spanish }
+        cards.contains {
+            $0.foreign == exchange.foreign && $0.spanish == exchange.spanish
+                && $0.language.languageCode == exchange.language.languageCode
+        }
     }
 
-    /// Guarda la frase si no estaba ya (misma frase en inglés y en español).
+    /// Guarda la frase en la sección de su idioma si no estaba ya.
     func add(_ exchange: ConversationExchange) {
         guard !contains(exchange) else { return }
-        cards.insert(StudyCard(english: exchange.foreign, spanish: exchange.spanish), at: 0)
+        cards.insert(StudyCard(foreign: exchange.foreign, spanish: exchange.spanish, language: exchange.language), at: 0)
         persist()
     }
 
     /// Palabra o frase escrita a mano por el usuario (botón + del Repaso): para las que sabe
-    /// escribir pero no pronunciar. Devuelve su id, o `nil` si ya estaba.
+    /// escribir pero no pronunciar. Devuelve su id, o `nil` si ya estaba en ese idioma.
     @discardableResult
-    func addManual(english: String, spanish: String, context: String? = nil) -> UUID? {
-        guard !cards.contains(where: { $0.english.caseInsensitiveCompare(english) == .orderedSame }) else { return nil }
-        var card = StudyCard(english: english, spanish: spanish)
+    func addManual(foreign: String, spanish: String, language: ForeignLanguage, context: String? = nil) -> UUID? {
+        guard !cards.contains(where: {
+            $0.language.languageCode == language.languageCode
+                && $0.foreign.caseInsensitiveCompare(foreign) == .orderedSame
+        }) else { return nil }
+        var card = StudyCard(foreign: foreign, spanish: spanish, language: language)
         card.context = context
         cards.insert(card, at: 0)
         persist()

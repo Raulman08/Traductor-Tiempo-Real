@@ -2666,7 +2666,8 @@ quizá en el futuro: ver "Idiomas libres (futuro)" más abajo, con el prompt pre
 
 ### Qué NO cambia (de momento)
 
-- **Repaso ("Aprende inglés")** sigue siendo solo inglés: "Guardar para repasar" solo aparece en
+- *(Superado el 24/10/2026: el Repaso ya tiene una sección por idioma, ver "Repaso por idiomas".)*
+  **Repaso ("Aprende inglés")** sigue siendo solo inglés: "Guardar para repasar" solo aparece en
   frases en inglés, y el repaso usa siempre reconocedor y voz en inglés. Generalizarlo (practicar
   chino, etc.) necesita su reconocedor, su voz y otras instrucciones para Apple Intelligence.
 - La comparación de palabras del repaso hablado y "Guardar una parte" cortan por espacios (solo
@@ -2718,3 +2719,36 @@ Qué quiero:
 5. Mantener: cambiar de idioma solo con la conversación parada; pruebas al día (Cmd+U);
    docs/MEJORAS.md con qué se ha hecho, riesgos y cómo probarlo; commit y push a main.
 ```
+
+## Repaso por idiomas (24/10/2026)
+
+**Petición del usuario:** en Aprender, una sección por cada idioma: lo que se guarda en inglés va
+a "Inglés", lo de chino a "Chino", y así con cada idioma; la sección se crea sola.
+
+### Qué se ha hecho
+
+- **`StudyCard`**: el campo `english` pasa a `foreign` (en disco sigue "english") y guarda su
+  idioma (`language`; las de antes, inglés). **`StudyStore.sections`**: una por idioma (sin región:
+  inglés de EE. UU. y británico juntos), ordenadas por nombre; `addManual` con idioma.
+- **Pantalla Repaso**: lista de idiomas (frases y cuántas tocan hoy) → cada uno abre lo que antes
+  era toda la pantalla (Repasar N frases, lista, borrar, + para ese idioma). El + de la pantalla
+  general deja elegir el idioma (los del Repaso, el de la conversación y el inglés).
+- **Cada frase en su idioma**: "Guardar para repasar" y "Guardar una parte…" vuelven a salir en
+  cualquier idioma; el repaso hablado escucha con el reconocedor de ese idioma (en el iPhone si se
+  puede; si no, con internet antes que no poder practicar), "Escuchar" usa su voz, y la
+  traducción automática del significado, ese par.
+- **Chino, japonés…** (`ForeignLanguage.usesSpaces`, `words(in:)`): partir en palabras con el
+  separador del sistema, unir sin espacios, y comparar lo dicho **carácter a carácter** (el
+  reconocedor puede partir las palabras de otra forma). Contracciones y números en palabras, solo
+  en inglés.
+- **Explicación con IA**: "profesor de <idioma>"; en chino pide pinyin con tonos, en japonés
+  rōmaji/kana, y transcripción latina en coreano, ruso, árabe, griego, hindi, tailandés…
+- Pruebas (`Tests/StudyTests.swift`): leer las frases de antes (van a Inglés), guardar con
+  idioma, contracciones en inglés y comparación en chino.
+
+### Cómo probarlo
+
+Regenerar no hace falta si ya se regeneró con "Más idiomas" (solo hay un archivo de pruebas
+nuevo: sí hace falta para que entre en las pruebas). Abrir Repaso: tiene que salir "Inglés" con
+las frases de siempre. Elegir chino, guardar una frase del chat → aparece la sección "Chino";
+repasarla diciéndola en chino.

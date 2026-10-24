@@ -2,13 +2,13 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-/// Pantalla "Repaso" (paso 12 de docs/MEJORAS.md): las frases guardadas para aprender inglés,
-/// cuántas tocan hoy y el acceso al repaso hablado. Lista nativa, como las otras pantallas
-/// de utilidad (`SavedConversationsView`, `GlossaryView`).
+/// Pantalla "Repaso" (paso 12 de docs/MEJORAS.md): las frases guardadas para aprender idiomas,
+/// con **una sección por idioma** (Inglés, Chino…), que se crea sola al guardar la primera frase
+/// de ese idioma (petición del usuario, 23/10/2026). Dentro de cada una, cuántas tocan hoy, el
+/// repaso hablado y la lista. Lista nativa, como las otras pantallas de utilidad.
 struct StudyView: View {
     let store: StudyStore
     @Environment(\.dismiss) private var dismiss
-    @State private var isReviewing = false
     @State private var isAdding = false
 
     var body: some View {
@@ -19,38 +19,27 @@ struct StudyView: View {
                         "Sin frases para repasar",
                         systemImage: "graduationcap",
                         description: Text(
-                            "Mantén pulsada una frase del chat o de una conversación guardada y elige «Guardar para repasar», o añade a mano con + las palabras que sabes escribir pero no pronunciar."
+                            "Mantén pulsada una frase del chat o de una conversación guardada y elige «Guardar para repasar», o añade a mano con + las palabras que sabes escribir pero no pronunciar. Cada idioma tendrá su sección."
                         )
                     )
                 } else {
                     List {
                         Section {
-                            Button {
-                                isReviewing = true
-                            } label: {
-                                Label(reviewButtonTitle, systemImage: "play.fill")
-                                    .font(.system(size: 17, weight: .semibold))
-                            }
-                            .disabled(store.dueCount == 0)
-                        } footer: {
-                            Text("Di cada frase en inglés: el iPhone te escucha y te dice si está bien. A la primera, el siguiente repaso se aleja (1, 3, 7, 14 y 30 días); si necesitas reintentos o ayuda, vuelve mañana.")
-                        }
-
-                        Section("Todas (\(store.cards.count))") {
-                            ForEach(store.cards) { card in
-                                NavigationLink(value: card.id) {
-                                    row(for: card)
+                            ForEach(store.sections) { section in
+                                NavigationLink(value: section.language.languageCode) {
+                                    sectionRow(section)
                                 }
                             }
-                            .onDelete { offsets in
-                                let ids = offsets.map { store.cards[$0].id }
-                                ids.forEach { store.delete($0) }
-                            }
+                        } footer: {
+                            Text("Una sección por idioma: cada frase va a la de su idioma al guardarla.")
                         }
                     }
                 }
             }
             .navigationTitle("Repaso")
+            .navigationDestination(for: String.self) { languageCode in
+                StudyLanguageView(store: store, languageCode: languageCode)
+            }
             .navigationDestination(for: UUID.self) { id in
                 StudyCardDetailView(store: store, cardID: id)
             }
@@ -68,34 +57,26 @@ struct StudyView: View {
                 }
             }
             .sheet(isPresented: $isAdding) {
-                AddStudyCardView(store: store)
-            }
-            .fullScreenCover(isPresented: $isReviewing) {
-                // Se le pasan las que tocan AHORA: la sesión trabaja sobre esa lista aunque
-                // cambien las fechas al ir respondiendo.
-                StudyReviewView(store: store, cards: store.dueCards)
+                AddStudyCardView(store: store, language: nil)
             }
         }
     }
 
-    private var reviewButtonTitle: String {
-        switch store.dueCount {
-        case 0: "Nada que repasar hoy"
-        case 1: "Repasar 1 frase"
-        case let count: "Repasar \(count) frases"
-        }
-    }
-
-    private func row(for card: StudyCard) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(card.english)
-                .font(.system(size: 16, weight: .semibold))
-            Text(card.spanish)
-                .font(.system(size: 14))
-                .foregroundStyle(.secondary)
-            Text(Self.progressText(for: card))
-                .font(.system(size: 12))
-                .foregroundStyle(card.dueAt <= .now ? Color.orange : Color.secondary)
+    private func sectionRow(_ section: StudyStore.LanguageSection) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(section.language.name.prefix(1).uppercased() + section.language.name.dropFirst())
+                    .font(.system(size: 17, weight: .semibold))
+                Text("\(section.cards.count) \(section.cards.count == 1 ? "frase" : "frases")")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if section.dueCount > 0 {
+                Text("\(section.dueCount) hoy")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.orange)
+            }
         }
         .padding(.vertical, 2)
     }
@@ -106,6 +87,97 @@ struct StudyView: View {
             return "\(level) · para repasar hoy"
         }
         return "\(level) · próximo repaso: \(card.dueAt.formatted(.dateTime.day().month(.abbreviated)))"
+    }
+}
+
+// MARK: - Sección de un idioma
+
+/// Lo que antes era toda la pantalla de Repaso, para un idioma: repasar las que tocan hoy y la
+/// lista de sus frases.
+private struct StudyLanguageView: View {
+    let store: StudyStore
+    let languageCode: String
+    @State private var isReviewing = false
+    @State private var isAdding = false
+
+    private var section: StudyStore.LanguageSection? {
+        store.section(for: languageCode)
+    }
+
+    var body: some View {
+        Group {
+            if let section {
+                List {
+                    Section {
+                        Button {
+                            isReviewing = true
+                        } label: {
+                            Label(Self.reviewButtonTitle(section.dueCount), systemImage: "play.fill")
+                                .font(.system(size: 17, weight: .semibold))
+                        }
+                        .disabled(section.dueCount == 0)
+                    } footer: {
+                        Text("Di cada frase en \(section.language.name): el iPhone te escucha y te dice si está bien. A la primera, el siguiente repaso se aleja (1, 3, 7, 14 y 30 días); si necesitas reintentos o ayuda, vuelve mañana.")
+                    }
+
+                    Section("Todas (\(section.cards.count))") {
+                        ForEach(section.cards) { card in
+                            NavigationLink(value: card.id) {
+                                row(for: card)
+                            }
+                        }
+                        .onDelete { offsets in
+                            let ids = offsets.map { section.cards[$0].id }
+                            ids.forEach { store.delete($0) }
+                        }
+                    }
+                }
+                .navigationTitle(section.language.name.prefix(1).uppercased() + section.language.name.dropFirst())
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            isAdding = true
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .accessibilityLabel("Añadir palabra o frase en \(section.language.name)")
+                    }
+                }
+                .sheet(isPresented: $isAdding) {
+                    AddStudyCardView(store: store, language: section.language)
+                }
+                .fullScreenCover(isPresented: $isReviewing) {
+                    // Se le pasan las que tocan AHORA: la sesión trabaja sobre esa lista aunque
+                    // cambien las fechas al ir respondiendo.
+                    StudyReviewView(store: store, cards: section.dueCards)
+                }
+            } else {
+                // Se borró la última frase de este idioma.
+                ContentUnavailableView("Sin frases", systemImage: "graduationcap")
+            }
+        }
+    }
+
+    private static func reviewButtonTitle(_ dueCount: Int) -> String {
+        switch dueCount {
+        case 0: "Nada que repasar hoy"
+        case 1: "Repasar 1 frase"
+        case let count: "Repasar \(count) frases"
+        }
+    }
+
+    private func row(for card: StudyCard) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(card.foreign)
+                .font(.system(size: 16, weight: .semibold))
+            Text(card.spanish)
+                .font(.system(size: 14))
+                .foregroundStyle(.secondary)
+            Text(StudyView.progressText(for: card))
+                .font(.system(size: 12))
+                .foregroundStyle(card.dueAt <= .now ? Color.orange : Color.secondary)
+        }
+        .padding(.vertical, 2)
     }
 }
 
@@ -122,13 +194,13 @@ private struct StudyCardDetailView: View {
     var body: some View {
         if let card {
             List {
-                Section("Inglés") {
+                Section(card.language.name.prefix(1).uppercased() + card.language.name.dropFirst()) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(card.english)
+                        Text(card.foreign)
                             .font(.system(size: 20, weight: .semibold))
                             .textSelection(.enabled)
                         Spacer()
-                        PronounceButton(text: card.english)
+                        PronounceButton(text: card.foreign, language: card.language)
                     }
                 }
                 Section("Español") {
@@ -205,7 +277,7 @@ private struct StudyExplanationSection: View {
         errorMessage = nil
         defer { isExplaining = false }
         do {
-            let explanation = try await ConversationAssistant.explain(english: card.english, spanish: card.spanish)
+            let explanation = try await ConversationAssistant.explain(card.foreign, spanish: card.spanish, language: card.language)
             store.setExplanation(explanation, for: card.id)
         } catch {
             errorMessage = "No se pudo explicar: \(error.localizedDescription)"
@@ -215,7 +287,7 @@ private struct StudyExplanationSection: View {
 
 // MARK: - Repaso hablado
 
-/// Una frase cada vez: se ve en español y hay que DECIRLA en inglés (mantener pulsado el
+/// Una frase cada vez: se ve en español y hay que DECIRLA en su idioma (mantener pulsado el
 /// micrófono). El iPhone la escucha y la compara con la correcta: si está bien, a la siguiente;
 /// si no, marca qué palabras faltan y se puede reintentar hasta decirla bien, escucharla o pedir
 /// una pista. Petición del usuario (22/10/2026), sustituye a "La sabía / No la sabía".
@@ -270,7 +342,7 @@ private struct StudyReviewView: View {
     private func cardView(_ card: StudyCard) -> some View {
         VStack(spacing: 24) {
             VStack(spacing: 10) {
-                Text("Dilo en inglés")
+                Text("Dilo en \(card.language.name)")
                     .font(.system(size: 15))
                     .foregroundStyle(.secondary)
                 Text(card.spanish)
@@ -339,7 +411,7 @@ private struct StudyReviewView: View {
                         .multilineTextAlignment(.center)
                 }
                 if score.isCorrect {
-                    PronounceButton(text: card.english)
+                    PronounceButton(text: card.foreign, language: card.language)
                     // La frase de donde salió, solo al acertar (antes desvelaría la respuesta).
                     if let context = card.context {
                         Text("En la frase: «\(context)»")
@@ -350,7 +422,7 @@ private struct StudyReviewView: View {
                     explanation(for: card)
                 }
             } else if showHint {
-                Text(card.english)
+                Text(card.foreign)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.tint)
                     .multilineTextAlignment(.center)
@@ -391,7 +463,7 @@ private struct StudyReviewView: View {
             }
             result += piece
             if index < score.tokens.count - 1 {
-                result += AttributedString(" ")
+                result += AttributedString(score.separator)
             }
         }
         return result
@@ -418,7 +490,7 @@ private struct StudyReviewView: View {
                     .onChanged { _ in
                         guard !isHolding, !isChecking else { return }
                         isHolding = true
-                        startListening()
+                        startListening(card)
                     }
                     .onEnded { _ in
                         guard isHolding else { return }
@@ -427,7 +499,7 @@ private struct StudyReviewView: View {
                     }
             )
             .sensoryFeedback(.impact(weight: .medium), trigger: isHolding)
-            .accessibilityLabel("Decir la frase en inglés")
+            .accessibilityLabel("Decir la frase en \(card.language.name)")
             .accessibilityHint("Mantén pulsado mientras hablas y suelta para comprobar.")
 
             Text(isHolding ? "Suelta para comprobar" : (attempts == 0 ? "Mantén pulsado y dilo" : "Mantén pulsado para reintentar"))
@@ -440,7 +512,7 @@ private struct StudyReviewView: View {
         HStack(spacing: 24) {
             Button {
                 usedHelp = true
-                Pronunciation.shared.speak(card.english)
+                Pronunciation.shared.speak(card.foreign, language: card.language)
             } label: {
                 Label("Escuchar", systemImage: "speaker.wave.2")
             }
@@ -464,11 +536,11 @@ private struct StudyReviewView: View {
 
     // MARK: Lógica
 
-    private func startListening() {
+    private func startListening(_ card: StudyCard) {
         errorMessage = nil
         Task {
             do {
-                try await practice.start()
+                try await practice.start(language: card.language)
             } catch {
                 errorMessage = error.localizedDescription
                 isHolding = false
@@ -487,7 +559,7 @@ private struct StudyReviewView: View {
         }
         attempts += 1
         lastHeard = said
-        score = PracticeScoring.score(target: card.english, heard: heard.words, heardText: said)
+        score = PracticeScoring.score(target: card.foreign, heard: heard.words, heardText: said, language: card.language)
     }
 
     private func next(_ card: StudyCard) {
@@ -536,22 +608,23 @@ private struct StudyReviewView: View {
 
 // MARK: - Pronunciación
 
-/// Botones de altavoz: escuchar la frase en inglés a velocidad normal y despacio (🐢), con la
-/// mejor voz instalada.
+/// Botones de altavoz: escuchar la frase en su idioma a velocidad normal y despacio (🐢), con
+/// la mejor voz instalada.
 struct PronounceButton: View {
     let text: String
+    let language: ForeignLanguage
 
     var body: some View {
         HStack(spacing: 18) {
             Button {
-                Pronunciation.shared.speak(text)
+                Pronunciation.shared.speak(text, language: language)
             } label: {
                 Image(systemName: "speaker.wave.2.fill")
                     .font(.system(size: 18))
             }
             .accessibilityLabel("Escuchar pronunciación")
             Button {
-                Pronunciation.shared.speak(text, slow: true)
+                Pronunciation.shared.speak(text, language: language, slow: true)
             } label: {
                 Image(systemName: "tortoise.fill")
                     .font(.system(size: 18))
@@ -569,16 +642,14 @@ struct PronounceButton: View {
 final class Pronunciation {
     static let shared = Pronunciation()
     private let synthesizer = AVSpeechSynthesizer()
-    /// La misma voz inglesa que "Responder hablando", ya elegida al abrir la app (recorrer las
-    /// voces instaladas es lento).
-    // En inglés siempre: el Repaso es para aprender inglés, sea cual sea el idioma elegido.
-    private let voice = OnDeviceEngine.cachedVoice(identifier: ForeignLanguage.english.identifier)
 
+    /// Con la voz de ese idioma (la misma elección que la traducción en vivo, en caché: recorrer
+    /// las voces instaladas es lento).
     /// `slow`: a la mitad de velocidad, para oír bien cada sonido de una palabra difícil.
-    func speak(_ text: String, slow: Bool = false) {
+    func speak(_ text: String, language: ForeignLanguage, slow: Bool = false) {
         synthesizer.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voice
+        utterance.voice = OnDeviceEngine.cachedVoice(identifier: language.identifier)
         // Normal: un poco más lento de lo habitual, porque es para aprender.
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * (slow ? 0.5 : 0.9)
         synthesizer.speak(utterance)
@@ -593,16 +664,8 @@ struct StudySaveButton: View {
     /// Abre "Guardar una parte…" (elegir unas palabras de la frase en vez de la frase entera).
     var onSavePart: (() -> Void)?
 
+    /// Va a la sección del idioma de la frase (se crea sola si es la primera).
     var body: some View {
-        // El Repaso es para aprender inglés (se practica con el reconocedor y la voz en inglés):
-        // con otros idiomas no se ofrece, hasta que se generalice (docs/MEJORAS.md).
-        if exchange.language.isEnglish {
-            saveOptions
-        }
-    }
-
-    @ViewBuilder
-    private var saveOptions: some View {
         if studyStore.contains(exchange) {
             Label("Ya está en Repaso", systemImage: "checkmark")
         } else {
@@ -625,33 +688,62 @@ struct StudySaveButton: View {
 /// Añadir una palabra o frase escribiéndola: para las que el usuario sabe escribir pero no
 /// pronunciar. El significado se puede dejar vacío (se traduce solo) y, si hay Apple
 /// Intelligence, al guardar se genera la explicación con significado, ejemplo y pronunciación.
+/// Desde la sección de un idioma, va a ese; desde la pantalla general, se elige el idioma.
 private struct AddStudyCardView: View {
     let store: StudyStore
+    /// `nil`: se elige aquí (entre los del Repaso, el de la conversación y el inglés).
+    let fixedLanguage: ForeignLanguage?
     @Environment(\.dismiss) private var dismiss
-    @State private var english = ""
+    @State private var text = ""
     @State private var spanish = ""
+    @State private var chosenLanguage: ForeignLanguage
     @State private var isSaving = false
     @State private var errorMessage: String?
-    @FocusState private var focusedOnEnglish: Bool
+    @FocusState private var focusedOnText: Bool
 
-    private var trimmedEnglish: String {
-        english.trimmingCharacters(in: .whitespacesAndNewlines)
+    init(store: StudyStore, language: ForeignLanguage?) {
+        self.store = store
+        fixedLanguage = language
+        _chosenLanguage = State(initialValue: language ?? .current)
+    }
+
+    private var language: ForeignLanguage { fixedLanguage ?? chosenLanguage }
+
+    /// Para elegir: los idiomas que ya tienen sección, el de la conversación y el inglés, uno
+    /// por idioma.
+    private var languageOptions: [ForeignLanguage] {
+        var seen = Set<String>()
+        // El actual primero: es el que viene elegido, y no puede quedar fuera por repetido.
+        return ([chosenLanguage] + store.sections.map(\.language) + [.english]).filter {
+            seen.insert($0.languageCode).inserted
+        }
+    }
+
+    private var trimmedText: String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var body: some View {
         NavigationStack {
             Form {
+                if fixedLanguage == nil {
+                    Picker("Idioma", selection: $chosenLanguage) {
+                        ForEach(languageOptions) { option in
+                            Text(option.name.prefix(1).uppercased() + option.name.dropFirst()).tag(option)
+                        }
+                    }
+                }
                 Section {
-                    TextField("Palabra o frase en inglés", text: $english)
+                    TextField("Palabra o frase en \(language.name)", text: $text)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .focused($focusedOnEnglish)
-                    if !trimmedEnglish.isEmpty {
+                        .focused($focusedOnText)
+                    if !trimmedText.isEmpty {
                         HStack {
                             Text("Escuchar")
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            PronounceButton(text: trimmedEnglish)
+                            PronounceButton(text: trimmedText, language: language)
                         }
                     }
                 } footer: {
@@ -678,11 +770,11 @@ private struct AddStudyCardView: View {
                         ProgressView()
                     } else {
                         Button("Guardar") { Task { await save() } }
-                            .disabled(trimmedEnglish.isEmpty)
+                            .disabled(trimmedText.isEmpty)
                     }
                 }
             }
-            .onAppear { focusedOnEnglish = true }
+            .onAppear { focusedOnText = true }
         }
     }
 
@@ -690,7 +782,13 @@ private struct AddStudyCardView: View {
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
-        if let error = await StudyCardSaver.save(english: trimmedEnglish, meaning: spanish, context: nil, store: store) {
+        if let error = await StudyCardSaver.save(
+            trimmedText,
+            meaning: spanish,
+            language: language,
+            context: nil,
+            store: store
+        ) {
             errorMessage = error
         } else {
             dismiss()
@@ -701,22 +799,29 @@ private struct AddStudyCardView: View {
 // MARK: - Guardar con traducción y explicación
 
 /// Lo común a "Añadir palabra" y "Guardar una parte…": traducir si no hay significado, guardar
-/// la tarjeta y pedir la explicación a Apple Intelligence en segundo plano.
+/// la tarjeta en la sección de su idioma y pedir la explicación a Apple Intelligence en segundo
+/// plano.
 @MainActor
 enum StudyCardSaver {
     /// Devuelve un mensaje de error, o `nil` si se guardó.
-    static func save(english: String, meaning: String, context: String?, store: StudyStore) async -> String? {
-        let english = english.trimmingCharacters(in: .whitespacesAndNewlines)
+    static func save(
+        _ text: String,
+        meaning: String,
+        language: ForeignLanguage,
+        context: String?,
+        store: StudyStore
+    ) async -> String? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         var meaning = meaning.trimmingCharacters(in: .whitespacesAndNewlines)
         if meaning.isEmpty {
-            // Mismo traductor que la conversación en vivo (la vista que lo aloja sigue montada
-            // debajo de estas pantallas).
-            meaning = (try? await TranslationBridge.translate(english, direction: .foreignToSpanish, language: .english)) ?? ""
+            // Si es el idioma de la conversación, el mismo traductor que en vivo (la vista que lo
+            // aloja sigue montada debajo de estas pantallas); si no, una sesión propia (iOS 26).
+            meaning = (try? await TranslationBridge.translate(text, direction: .foreignToSpanish, language: language)) ?? ""
         }
         guard !meaning.isEmpty else {
             return "No se pudo traducir. Escribe tú el significado."
         }
-        guard let id = store.addManual(english: english, spanish: meaning, context: context) else {
+        guard let id = store.addManual(foreign: text, spanish: meaning, language: language, context: context) else {
             return "Eso ya está en tu Repaso."
         }
         if #available(iOS 26.0, *), ConversationAssistant.unavailableReason == nil {
@@ -724,8 +829,9 @@ enum StudyCardSaver {
             // en cuanto esté.
             Task {
                 if let explanation = try? await ConversationAssistant.explain(
-                    english: english,
+                    text,
                     spanish: meaning,
+                    language: language,
                     context: context
                 ) {
                     store.setExplanation(explanation, for: id)

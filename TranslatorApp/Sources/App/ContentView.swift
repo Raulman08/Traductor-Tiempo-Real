@@ -434,7 +434,7 @@ struct ContentView: View {
 
     private var studySubtitle: String {
         let due = studyStore.dueCount
-        if studyStore.cards.isEmpty { return "Aprende inglés con tus frases" }
+        if studyStore.cards.isEmpty { return "Aprende idiomas con tus frases" }
         return due == 0 ? "\(studyStore.cards.count) frases · nada para hoy" : "\(due) para repasar hoy"
     }
 

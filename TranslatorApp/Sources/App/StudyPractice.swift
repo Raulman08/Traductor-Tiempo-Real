@@ -2,7 +2,8 @@ import AVFoundation
 import Observation
 import Speech
 
-/// Escucha al usuario decir una frase en inglés durante el repaso (paso 12 de docs/MEJORAS.md):
+/// Escucha al usuario decir una frase en el idioma que aprende durante el repaso (paso 12 de
+/// docs/MEJORAS.md; cualquier idioma desde el 23/10/2026):
 /// mientras mantiene pulsado el micrófono se reconoce lo que dice, y al soltar se espera el
 /// resultado definitivo, que trae la confianza de cada palabra (para avisar de la
 /// pronunciación). Mismo reconocedor que la traducción en vivo, en el iPhone y sin coste.
@@ -29,18 +30,20 @@ final class SpeechPractice {
     /// Para que el temporizador de un intento anterior no corte la espera del actual.
     private var attempt = 0
 
-    func start() async throws {
+    func start(language: ForeignLanguage) async throws {
         guard !isListening else { return }
         heardText = ""
         heardWords = []
         gotFinalResult = false
         try await AudioSessionConfigurator.activate()
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")), recognizer.isAvailable else {
-            throw TranslationEngineError.recognitionFailed("El reconocimiento de voz en inglés no está disponible ahora mismo.")
+        guard let recognizer = SFSpeechRecognizer(locale: language.locale), recognizer.isAvailable else {
+            throw TranslationEngineError.recognitionFailed("El reconocimiento de voz en \(language.name) no está disponible ahora mismo.")
         }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.requiresOnDeviceRecognition = true
+        // En el iPhone si ese idioma se puede (el inglés sí); si no, mejor por internet que no
+        // poder practicar.
+        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
         self.request = request
 
         let audio = AudioEngineManager()
@@ -131,6 +134,8 @@ nonisolated enum PracticeScoring {
         /// mejorable.
         let unclear: Set<Int>
         let isCorrect: Bool
+        /// Para volver a unir las palabras al mostrarlas (sin espacio en chino o japonés).
+        var separator = " "
     }
 
     /// Por encima de esto la frase cuenta como bien dicha: con frases cortas hay que decirlas
@@ -138,21 +143,27 @@ nonisolated enum PracticeScoring {
     private static let requiredRatio = 0.9
     private static let unclearConfidence: Float = 0.5
 
-    static func score(target: String, heard: [SpeechPractice.HeardWord], heardText: String) -> Score {
-        let tokens = target.split(separator: " ").map(String.init)
-        // Cada palabra mostrada puede valer varias al comparar ("I'm" → "i am").
+    static func score(
+        target: String,
+        heard: [SpeechPractice.HeardWord],
+        heardText: String,
+        language: ForeignLanguage = .english
+    ) -> Score {
+        let tokens = language.words(in: target)
+        // Cada palabra mostrada puede valer varias al comparar ("I'm" → "i am"; en chino, cada
+        // carácter: el reconocedor puede partir las palabras de otra forma).
         var targetWords: [(word: String, token: Int)] = []
         for (index, token) in tokens.enumerated() {
-            for word in expand(token) {
+            for word in expand(token, language: language) {
                 targetWords.append((word, index))
             }
         }
         let heardSource = heard.isEmpty
-            ? heardText.split(separator: " ").map { SpeechPractice.HeardWord(word: String($0), confidence: 0) }
+            ? language.words(in: heardText).map { SpeechPractice.HeardWord(word: $0, confidence: 0) }
             : heard
         var heardWords: [(word: String, confidence: Float)] = []
         for item in heardSource {
-            for word in expand(item.word) {
+            for word in expand(item.word, language: language) {
                 heardWords.append((word, item.confidence))
             }
         }
@@ -176,7 +187,13 @@ nonisolated enum PracticeScoring {
             }
         }
         let ratio = targetWords.isEmpty ? 0 : Double(matchedWords.count) / Double(targetWords.count)
-        return Score(tokens: tokens, matched: matched, unclear: unclear.intersection(matched), isCorrect: ratio >= requiredRatio)
+        return Score(
+            tokens: tokens,
+            matched: matched,
+            unclear: unclear.intersection(matched),
+            isCorrect: ratio >= requiredRatio,
+            separator: language.wordSeparator
+        )
     }
 
     /// Pares (índice en `a`, índice en `b`) de la subsecuencia común más larga: las palabras
@@ -207,12 +224,21 @@ nonisolated enum PracticeScoring {
     }
 
     /// Minúsculas, sin signos, contracciones desplegadas y números del 0 al 12 en palabras, para
-    /// que "I'm" y "I am", o "2" y "two", cuenten igual.
-    private static func expand(_ raw: String) -> [String] {
+    /// que "I'm" y "I am", o "2" y "two", cuenten igual (esto último solo en inglés). Sin
+    /// espacios (chino, japonés…): carácter a carácter, sin signos.
+    private static func expand(_ raw: String, language: ForeignLanguage) -> [String] {
+        if !language.usesSpaces {
+            return raw.unicodeScalars
+                .filter { !CharacterSet.punctuationCharacters.union(.whitespaces).contains($0) }
+                .map { String($0).lowercased() }
+        }
         let cleaned = raw.lowercased()
             .replacingOccurrences(of: "’", with: "'")
             .trimmingCharacters(in: CharacterSet.punctuationCharacters.subtracting(CharacterSet(charactersIn: "'")))
         guard !cleaned.isEmpty else { return [] }
+        guard language.isEnglish else {
+            return [cleaned]
+        }
         if let expansion = contractions[cleaned] {
             return expansion.split(separator: " ").map(String.init)
         }
