@@ -28,3 +28,38 @@ Dónde está hoy el par fijo (lo que habrá que generalizar):
 Lo que ya está preparado: `SpeechAnalyzerEngine` admite N reconocedores (`directions`, un `Lane`
 por idioma); "Detectar idioma" es elegir el más seguro entre ellos, así que con más idiomas basta
 con añadir lanes (con 3 o más, más CPU: limitar a los idiomas de la conversación).
+
+> **Más idiomas: hecho el 23-24/10/2026** (el de la otra persona a elegir, Repaso por idiomas,
+> descarga desde la app). Ver docs/MEJORAS.md.
+
+## Traducir llamadas en tiempo real (idea del 25/10/2026, a futuro)
+
+**Qué quiere el usuario:** durante una llamada, oír a la otra persona traducida y que ella le oiga
+a él traducido, en tiempo real. En llamadas del iPhone y en Discord desde el Mac.
+
+### Llamadas del iPhone (teléfono, WhatsApp, FaceTime…): no se puede con una app propia
+
+iOS no deja a ninguna app de terceros oír el audio de una llamada ni meter audio en ella
+(privacidad): ni del teléfono ni de otra app. Solo una app de VoIP propia (CallKit) controla el
+audio de **sus** llamadas, no las de otras.
+
+**Alternativa que ya existe:** iOS 26 trae **Traducción en directo** de Apple en Teléfono,
+FaceTime y Mensajes (Ajustes → Apps → Teléfono → Traducción en directo), con Apple Intelligence:
+traduce en los dos sentidos durante la llamada, para un número limitado de idiomas.
+
+### Discord (o cualquier app de llamadas) en el Mac: sí se puede
+
+Sería **una app para macOS** (aparte, reaprovechando el motor de esta: `SpeechAnalyzer`,
+Translation y la voz existen en macOS 26):
+
+1. **Oír a la otra persona:** capturar el audio de Discord (taps de audio de Core Audio por
+   proceso, macOS 14.4+, o ScreenCaptureKit) → reconocer → traducir → texto en pantalla y/o voz
+   en los auriculares.
+2. **Que te oigan traducido:** un **micrófono virtual** (p. ej. BlackHole, gratis y de código
+   abierto, o un driver propio `AudioServerPlugIn`): la app escucha tu micrófono real, traduce, y
+   la voz traducida va al micrófono virtual, que se elige como micrófono en Discord.
+3. Retraso esperable ~1-2 s por frase, como en el iPhone; la otra persona oye una voz sintética.
+
+**Coste:** 0 € (todo en el Mac; BlackHole gratis). Firmar la app con la cuenta gratuita sirve
+para uso propio. **Esfuerzo:** proyecto nuevo grande (app de Mac + audio virtual); mejor cuando
+la app del iPhone esté terminada.

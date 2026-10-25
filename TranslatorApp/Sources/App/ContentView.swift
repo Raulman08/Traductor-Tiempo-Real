@@ -1116,24 +1116,33 @@ private struct PressableButtonStyle: ButtonStyle {
 /// sentido mientras esta vista exista, que es siempre que la app está en pantalla.
 private struct TranslationSessionHost: View {
     let direction: TranslationDirection
+    @Environment(\.scenePhase) private var scenePhase
+    /// Solo con el par descargado: sin él, `.translationTask` hacía salir el aviso de descarga del
+    /// sistema al abrir la app, una vez por sentido, y como esta vista es invisible se cerraba
+    /// solo (24/10/2026, chino sin descargar). La descarga se hace en `LanguageSetupView`; si se
+    /// descarga allí o en Ajustes, se comprueba cada 3 s mientras falte (y al volver a la app).
+    @State private var configuration: TranslationSession.Configuration?
 
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
-            .translationTask(source: direction.translationSource, target: direction.translationTarget) { session in
-                let availability = await LanguageAvailability().status(
-                    from: direction.translationSource,
-                    to: direction.translationTarget
-                )
-                print("[Traductor] Idiomas \(direction.rawValue): \(availability)")
-                // NUNCA se pide preparar los idiomas al abrir la app: `prepareTranslation()` (y
-                // también una traducción de prueba si falta algo) abre el aviso del sistema con los
-                // idiomas, y salía al abrir la app aunque estuvieran descargados (22/10/2026, dos
-                // intentos). Si de verdad faltara un idioma, el sistema lo pedirá al traducir la
-                // primera frase. El precalentamiento solo se hace con todo instalado.
-                if availability == .installed {
-                    _ = try? await session.translate(direction.translationWarmUpText)
+            .task {
+                while !Task.isCancelled, configuration == nil {
+                    await checkInstalled()
+                    if configuration == nil {
+                        try? await Task.sleep(for: .seconds(3))
+                    }
                 }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active, configuration == nil else { return }
+                Task { await checkInstalled() }
+            }
+            .translationTask(configuration) { session in
+                // NUNCA se pide preparar los idiomas aquí: `prepareTranslation()` (y también una
+                // traducción si falta algo) abre el aviso del sistema, y salía al abrir la app
+                // (22/10/2026 y 24/10/2026). Aquí solo se llega con todo descargado.
+                _ = try? await session.translate(direction.translationWarmUpText)
                 for await request in TranslationBridge.bridge(for: direction).attach() {
                     // Diagnóstico en la consola de Xcode (bug de "Traduciendo…" tras pausar).
                     print("[Traductor] Traduciendo (\(direction.rawValue)): \(request.text)")
@@ -1149,5 +1158,18 @@ private struct TranslationSessionHost: View {
                 // Otra vista (de otra pantalla) ha tomado el relevo, o esta ha desaparecido.
                 print("[Traductor] La sesión de traducción (\(direction.rawValue)) deja de traducir: la ha relevado otra")
             }
+    }
+
+    private func checkInstalled() async {
+        let availability = await LanguageAvailability().status(
+            from: direction.translationSource,
+            to: direction.translationTarget
+        )
+        guard availability == .installed else { return }
+        print("[Traductor] Idiomas \(direction.rawValue): descargados, traductor listo")
+        configuration = TranslationSession.Configuration(
+            source: direction.translationSource,
+            target: direction.translationTarget
+        )
     }
 }

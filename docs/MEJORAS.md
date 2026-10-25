@@ -2790,3 +2790,13 @@ hacen falta: nunca el español ni el que se va a usar, y el inglés el último. 
 
 La traducción se quedaba en "Descargando…": si el aviso del sistema falla o se cancela, ahora dice
 que no se ha podido y remite a Ajustes (y sigue comprobando: si se descarga allí, se pone en verde).
+
+### 2ª prueba (25/10/2026): al abrir la app sale dos veces un menú con los idiomas y se cierra solo
+
+Con ZH → ES y el chino sin descargar. **Causa:** las dos vistas ocultas de traducción (una por
+sentido) montaban `.translationTask` aunque el par no estuviera descargado, y el sistema sacaba su
+aviso de descarga, una vez por sentido; al ser invisibles, se cerraba solo. **Arreglo:**
+`TranslationSessionHost` solo monta la sesión con el par descargado (`LanguageAvailability`); si
+falta, lo comprueba cada 3 s y al volver a la app, y se engancha en cuanto está. La descarga se
+hace en `LanguageSetupView` o en Ajustes. En iOS 26, mientras tanto, traduce la sesión propia del
+puente si el par llega a estar (`translateDirectly`).
