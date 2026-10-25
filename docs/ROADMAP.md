@@ -32,7 +32,11 @@ con añadir lanes (con 3 o más, más CPU: limitar a los idiomas de la conversac
 > **Más idiomas: hecho el 23-24/10/2026** (el de la otra persona a elegir, Repaso por idiomas,
 > descarga desde la app). Ver docs/MEJORAS.md.
 
-## Traducir llamadas en tiempo real (idea del 25/10/2026, a futuro)
+## Traducir llamadas en tiempo real — app de Mac (SIGUIENTE PROYECTO, decidido 25/10/2026)
+
+> **Decisión del usuario (25/10/2026):** en cuanto la app del iPhone esté terminada, el siguiente
+> proyecto es la **app de Mac para traducir llamadas de Discord** (sección de abajo). Las llamadas
+> del iPhone no se pueden hacer con una app propia (ver abajo).
 
 **Qué quiere el usuario:** durante una llamada, oír a la otra persona traducida y que ella le oiga
 a él traducido, en tiempo real. En llamadas del iPhone y en Discord desde el Mac.
@@ -61,5 +65,7 @@ Translation y la voz existen en macOS 26):
 3. Retraso esperable ~1-2 s por frase, como en el iPhone; la otra persona oye una voz sintética.
 
 **Coste:** 0 € (todo en el Mac; BlackHole gratis). Firmar la app con la cuenta gratuita sirve
-para uso propio. **Esfuerzo:** proyecto nuevo grande (app de Mac + audio virtual); mejor cuando
-la app del iPhone esté terminada.
+para uso propio. **Esfuerzo:** proyecto nuevo grande (app de Mac + audio virtual). **Cuándo:** justo
+después de terminar la app del iPhone (decidido). Antes de empezar: decidir con el usuario si es
+repo aparte o un objetivo macOS en este mismo proyecto (compartiendo `Engines/`), y si la voz
+traducida se oye en sus auriculares además del texto.

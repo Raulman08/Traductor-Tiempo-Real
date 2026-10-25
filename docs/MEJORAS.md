@@ -2800,3 +2800,10 @@ aviso de descarga, una vez por sentido; al ser invisibles, se cerraba solo. **Ar
 falta, lo comprueba cada 3 s y al volver a la app, y se engancha en cuanto está. La descarga se
 hace en `LanguageSetupView` o en Ajustes. En iOS 26, mientras tanto, traduce la sesión propia del
 puente si el par llega a estar (`translateDirectly`).
+
+## Después de la app del iPhone: app de Mac (decidido 25/10/2026)
+
+En cuanto se dé por terminada la app del iPhone, el siguiente proyecto es la **app de Mac para
+traducir llamadas de Discord en tiempo real** (oír a la otra persona traducida y que te oiga
+traducido, con un micrófono virtual). Plan, coste y lo que no se puede (llamadas del iPhone) en
+docs/ROADMAP.md, "Traducir llamadas en tiempo real".
