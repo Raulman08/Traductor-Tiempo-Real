@@ -753,12 +753,16 @@ struct StudySaveButton: View {
 /// Desde la sección de un idioma, va a ese; desde la pantalla general, se elige el idioma.
 private struct AddStudyCardView: View {
     let store: StudyStore
-    /// `nil`: se elige aquí (entre los del Repaso, el de la conversación y el inglés).
+    /// `nil`: se elige aquí, entre todos los que soporta el iPhone.
     let fixedLanguage: ForeignLanguage?
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var spanish = ""
     @State private var chosenLanguage: ForeignLanguage
+    /// Todos los idiomas que soporta el iPhone (`ForeignLanguage.available()`, tarda: se carga al
+    /// abrir). Antes solo se ofrecían los que ya tenían frases, el de la conversación y el inglés,
+    /// y no se podía añadir la primera frase en italiano (26/10/2026).
+    @State private var allLanguages: [ForeignLanguage] = []
     @State private var isSaving = false
     @State private var errorMessage: String?
     @FocusState private var focusedOnText: Bool
@@ -771,14 +775,18 @@ private struct AddStudyCardView: View {
 
     private var language: ForeignLanguage { fixedLanguage ?? chosenLanguage }
 
-    /// Para elegir: los idiomas que ya tienen sección, el de la conversación y el inglés, uno
-    /// por idioma.
+    /// Para elegir, uno por idioma (sin región: "Italiano", no "Italiano (Italia)" y "Italiano
+    /// (Suiza)"): primero el elegido (no puede quedar fuera por repetido), luego los que ya tienen
+    /// sección y después el resto, por nombre.
     private var languageOptions: [ForeignLanguage] {
         var seen = Set<String>()
-        // El actual primero: es el que viene elegido, y no puede quedar fuera por repetido.
-        return ([chosenLanguage] + store.sections.map(\.language) + [.english]).filter {
+        let first = ([chosenLanguage] + store.sections.map(\.language) + [.english]).filter {
             seen.insert($0.languageCode).inserted
         }
+        let rest = allLanguages
+            .filter { seen.insert($0.languageCode).inserted }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return first + rest
     }
 
     private var trimmedText: String {
@@ -789,11 +797,13 @@ private struct AddStudyCardView: View {
         NavigationStack {
             Form {
                 if fixedLanguage == nil {
+                    // Lista larga: en su propia pantalla, no en un menú.
                     Picker("Idioma", selection: $chosenLanguage) {
                         ForEach(languageOptions) { option in
                             Text(option.name.prefix(1).uppercased() + option.name.dropFirst()).tag(option)
                         }
                     }
+                    .pickerStyle(.navigationLink)
                 }
                 Section {
                     TextField("Palabra o frase en \(language.name)", text: $text)
@@ -837,6 +847,11 @@ private struct AddStudyCardView: View {
                 }
             }
             .onAppear { focusedOnText = true }
+            .task {
+                if fixedLanguage == nil {
+                    allLanguages = await ForeignLanguage.available()
+                }
+            }
         }
     }
 

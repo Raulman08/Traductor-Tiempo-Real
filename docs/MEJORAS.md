@@ -2850,3 +2850,10 @@ ahí.
 ver la explicación ni la pronunciación antes de repasar). La lista tiene selección por `UUID` y el
 enlace también navegaba con el `UUID` de la frase: iOS lo tomaba como selección. **Arreglo:** se
 navega con un tipo propio (`StudyCardLink`), como Conversaciones con la conversación entera.
+
+**Cambio (26/10/2026):** en "Añadir palabra" desde la pantalla general del Repaso, el selector de
+idioma ofrece **todos los que soporta el iPhone** (`ForeignLanguage.available()`, uno por idioma,
+en su propia pantalla), no solo los que ya tenían frases: se puede añadir la primera en italiano y
+se crea su sección. Si la traducción de ese idioma no está descargada, el significado no se
+traduce solo (en iOS 26 se usa una sesión propia, que necesita el idioma descargado): hay que
+escribirlo, o descargar el idioma.
