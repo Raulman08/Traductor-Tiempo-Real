@@ -104,8 +104,15 @@ final class SessionViewModel {
         let outgoing: Bool
     }
 
-    /// Silencio que se espera antes de dejar sonar la voz retenida.
-    private static let holdSilence: Duration = .seconds(1)
+    /// Sin palabras nuevas durante esto, la persona ha dejado de hablar: suena la voz retenida.
+    private static let holdSilence: Duration = .milliseconds(600)
+    /// Margen tras el final de la frase: lo que llegue antes aún puede ser de esa misma frase.
+    private static let continuationMargin: Duration = .milliseconds(300)
+    /// Última vez que el reconocedor escribió algo nuevo (resultados provisionales): la señal de
+    /// "alguien sigue hablando" para no hablar encima. Antes era el volumen del micro (la puerta
+    /// de voz), y el ruido, la tele o el eco contaban como voz: la voz esperaba aunque nadie
+    /// hablara (peor caso 3,1 s, antes 0,9 s; 26/10/2026). El ruido no escribe palabras.
+    private var lastWordsAt: ContinuousClock.Instant?
     /// Como mucho se retiene esto: si alguien habla sin parar, la voz acaba sonando igual. Antes
     /// 8 s: con ruido de fondo, la tele o un vídeo casi nunca hay silencio, y casi todas las
     /// frases esperaban el máximo (media 6,4 s, peor 8,9 s; 26/10/2026). 2 s bastan para la
@@ -491,6 +498,11 @@ final class SessionViewModel {
             // se redibujaría el chat para nada.
             if transcript != text {
                 transcript = text
+                // Solo lo provisional: el definitivo de una frase ya cerrada llega después de
+                // cerrarla y no es que alguien siga hablando.
+                if case .partialTranscript = event, !text.isEmpty {
+                    lastWordsAt = .now
+                }
             }
         case .liveLanguage(let direction):
             liveDirection = direction
@@ -568,13 +580,15 @@ final class SessionViewModel {
 
     /// Sin auriculares, mientras suena una traducción el micro se ignora (protección contra eco),
     /// y lo que se dijera en ese rato se perdía entero ("I went to the store… and bought some
-    /// milk" → solo la 1ª parte, 23/10/2026). Ahora, si alguien ha hablado hace menos de
-    /// `holdSilence`, la voz se retiene hasta que haya silencio; el texto sale igual de rápido.
+    /// milk" → solo la 1ª parte, 23/10/2026). Ahora, si después de cerrar la frase el reconocedor
+    /// sigue escribiendo palabras (la persona continúa), la voz se retiene hasta `holdSilence` sin
+    /// palabras nuevas, como mucho `maxHold`; el texto sale igual de rápido. Si la persona se
+    /// calla al acabar la frase, no se espera nada.
     /// Lo mismo con lo que el usuario dice en español con "Detectar idioma": mientras suena, el
     /// micro está en silencio también con auriculares. Con auriculares, lo de la otra persona
     /// suena sin esperar (el micro sigue escuchando).
     private func playOrHold(_ item: HeldAudio) {
-        if heldAudio.isEmpty && !shouldHoldVoice(outgoing: item.outgoing) {
+        if heldAudio.isEmpty && !shouldHoldVoice(item) {
             if item.phraseEndedAt != nil {
                 latency.record(.voiceHold, duration: .zero)
             }
@@ -591,7 +605,7 @@ final class SessionViewModel {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard let self else { return }
                 let waited = heldAt.duration(to: .now)
-                let stillTalking = self.gate?.heardVoice(within: Self.holdSilence) ?? false
+                let stillTalking = self.lastWordsAt.map { $0.duration(to: .now) < Self.holdSilence } ?? false
                 if !stillTalking || waited > Self.maxHold {
                     print("[Traductor] Voz retenida: suena tras \(waited)")
                     self.releaseHeldAudio()
@@ -601,13 +615,16 @@ final class SessionViewModel {
         }
     }
 
-    private func shouldHoldVoice(outgoing: Bool) -> Bool {
-        guard let audio, let gate else { return false }
-        guard outgoing || audio.outputIsSpeaker else { return false }
-        // Si ya suena algo, el micro ya está ignorado: esperar solo dejaría un hueco. (Y con
-        // "Detectar idioma" y auriculares, la puerta oiría el propio altavoz como voz.)
+    private func shouldHoldVoice(_ item: HeldAudio) -> Bool {
+        guard let audio else { return false }
+        guard item.outgoing || audio.outputIsSpeaker else { return false }
+        // Si ya suena algo, el micro ya está ignorado: esperar solo dejaría un hueco.
         guard !audio.isPlaybackActive else { return false }
-        return gate.heardVoice(within: Self.holdSilence)
+        // Solo el primer trozo de cada frase decide (los siguientes ya van detrás).
+        guard let phraseEndedAt = item.phraseEndedAt, let lastWordsAt else { return false }
+        // Palabras nuevas después de cerrar esta frase, y recientes: la persona sigue hablando.
+        return lastWordsAt > phraseEndedAt + Self.continuationMargin
+            && lastWordsAt.duration(to: .now) < Self.holdSilence
     }
 
     private func releaseHeldAudio() {

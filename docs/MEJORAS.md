@@ -2901,3 +2901,13 @@ eso, mirar la fila que salga alta.
 la pronunciación a veces mal ("how" → "OY"). Guías con ejemplos (`are` → "estás" en esa frase;
 how → JAU, are → ar, you → iu…) y que use la traducción de la frase entera para elegir. Es un
 modelo pequeño en el iPhone: seguirá fallando alguna; el altavoz de cada palabra es lo fiable.
+
+### 2ª prueba (26/10/2026): el texto sale rápido, la voz tarda (peor 3,1 s; antes 0,9 s)
+
+Con `maxHold` a 2 s mejoró (8,9 → 3,1 s), pero seguía esperando sin motivo. **Causa de fondo:** la
+señal de "alguien sigue hablando" era el **volumen** del micro (puerta de voz): ruido, tele o eco
+contaban como voz. **Cambio:** la señal ahora es **el reconocedor escribiendo palabras nuevas
+después de cerrar la frase** (`lastWordsAt`, solo resultados provisionales, más de 0,3 s después
+de `phraseEndedAt`). Si la persona se calla al acabar, no se espera nada (como antes de "no hablar
+encima"); si continúa, se espera hasta 0,6 s sin palabras nuevas, como mucho 2 s. El ruido no
+escribe palabras. `VoiceActivityGate.heardVoice` queda sin uso aquí (sigue en las pruebas).
