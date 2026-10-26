@@ -2981,3 +2981,17 @@ decía "installed" se enganchaban y traducían: el sistema sacaba el aviso sobre
 descarga se hace en `LanguageSetupView`). El precalentamiento pasa a esa sesión
 (`TranslationBridge.prewarm()`, al iniciar), para que la 1ª frase no cargue el modelo. En iOS 18
 sigue la vista oculta (no hay otra forma de traducir allí).
+
+## Batería: pendiente de la conversación de 30 min (decidido 26/10/2026)
+
+Xcode marca "High" de media mientras se usa (CPU ~65 %, GPU ~24 %; 2 % con la app quieta). Es
+esperable en esta app (micro continuo + 2 reconocedores con "Detectar idioma" + traducción + voz,
+todo en el iPhone), y el medidor de Xcode exagera (Debug, depurador, consola). **Decisión del
+usuario:** no optimizar a ciegas; medir primero con una **conversación de ~30 min sin Xcode** y
+mirar Ajustes → Batería (referencia razonable: 10-15 % por hora de conversación).
+
+Si gasta de más, candidatos por orden:
+1. Logs de consola solo en Debug (`#if DEBUG`): hoy se escribe cada resultado provisional.
+2. Redibujar menos: el chat se actualiza con cada palabra provisional; limitar a ~10/s (probable
+   origen de buena parte de la GPU).
+3. Un solo reconocedor cuando no haga falta "Detectar idioma".
