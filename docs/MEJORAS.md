@@ -2863,3 +2863,18 @@ solo quiere la frase en el idioma que aprende (el español es su idioma). Instru
 (`ConversationAssistant.explain`): la traducción va "solo como referencia, no la expliques", y se
 pide explicar únicamente el texto en ese idioma. Las explicaciones ya guardadas no cambian: "Volver
 a explicar" las regenera.
+
+## "Explicar con IA" palabra a palabra y con formato (26/10/2026)
+
+**Petición:** que cada palabra explicada lleve su traducción ("Hello (Hola) — …", "How (cómo) —
+…") y un formato más bonito: salía texto con asteriscos de Markdown ("**Hello**: Saludo…").
+
+**Hecho:** generación guiada de Foundation Models (`@Generable`, `StudyExplanation` en
+`App/StudyExplanation.swift`): Apple Intelligence devuelve una lista de palabras/expresiones en
+orden, cada una con `text`, `translation` (al español en esa frase), `explanation` y, en idiomas
+sin alfabeto latino, `romanization` (pinyin, rōmaji…); más `pronunciation` y, si es una palabra
+suelta, `example`. Se guarda como JSON en `StudyCard.explanation`. **`StudyExplanationView`** lo
+dibuja: palabra en negrita, traducción al lado en color, explicación debajo en gris, y
+"Pronunciación"/"Ejemplo" en recuadros. Las explicaciones antiguas (texto) se ven con el Markdown
+interpretado (sin asteriscos); "Volver a explicar" las pasa al formato nuevo. Pruebas en
+`Tests/StudyTests.swift`.

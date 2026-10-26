@@ -56,3 +56,28 @@ struct StudyTests {
         #expect(!score.isCorrect)
     }
 }
+
+@Suite("Explicación con IA")
+struct StudyExplanationTests {
+    @Test("Se guarda y se vuelve a leer con cada palabra y su traducción")
+    func roundTrip() throws {
+        guard #available(iOS 26.0, *) else { return }
+        let explanation = StudyExplanation(
+            items: [
+                .init(text: "Hello", translation: "Hola", explanation: "Saludo común.", romanization: nil),
+                .init(text: "how are you", translation: "cómo estás", explanation: "Pregunta hecha.", romanization: nil),
+            ],
+            pronunciation: "«jelóu».",
+            example: nil
+        )
+        let decoded = try #require(StudyExplanation.decode(explanation.encoded))
+        #expect(decoded.items.map(\.translation) == ["Hola", "cómo estás"])
+        #expect(decoded.pronunciation == "«jelóu».")
+    }
+
+    @Test("Una explicación de antes (texto) no se toma por la nueva")
+    func oldTextIsNotStructured() {
+        guard #available(iOS 26.0, *) else { return }
+        #expect(StudyExplanation.decode("**Hello**: Saludo común") == nil)
+    }
+}

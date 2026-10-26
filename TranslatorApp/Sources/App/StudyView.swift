@@ -302,9 +302,7 @@ private struct StudyExplanationSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 if let explanation = card.explanation {
-                    Text(explanation)
-                        .font(.system(size: 15))
-                        .textSelection(.enabled)
+                    StudyExplanationView(stored: explanation)
                 }
                 Button {
                     Task { await explain() }
@@ -501,9 +499,7 @@ private struct StudyReviewView: View {
     @ViewBuilder
     private func explanation(for card: StudyCard) -> some View {
         if let explanation = store.cards.first(where: { $0.id == card.id })?.explanation {
-            Text(explanation)
-                .font(.system(size: 14))
-                .foregroundStyle(.secondary)
+            StudyExplanationView(stored: explanation)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

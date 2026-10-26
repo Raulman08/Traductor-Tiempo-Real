@@ -52,15 +52,15 @@ enum ConversationAssistant {
         return try await session.respond(to: question).content
     }
 
-    /// Para el repaso (paso 12): vocabulario, expresiones y gramática de una frase en el idioma
-    /// que se aprende, explicados en español. Si es una palabra suelta (o dos o tres),
-    /// significado, ejemplo y cómo se pronuncia.
+    /// Para el repaso (paso 12): cada palabra o expresión de un texto en el idioma que se aprende,
+    /// con su traducción y una explicación en español, más un consejo de pronunciación (y un
+    /// ejemplo si es una palabra suelta). Devuelve `StudyExplanation` en JSON, para guardarlo en la
+    /// tarjeta; la pantalla lo dibuja con formato (`StudyExplanationView`).
     /// `context`: si es una parte de una frase, la frase completa, para explicar el sentido que
     /// tiene AHÍ (una palabra puede significar cosas distintas según la frase).
     ///
-    /// Solo la frase en el idioma que se aprende: la traducción al español va como referencia y
-    /// se pide expresamente no explicarla (antes la explicaba también, y el usuario ya la
-    /// entiende: es su idioma, 26/10/2026).
+    /// Solo el idioma que se aprende: la traducción al español va como referencia y se pide no
+    /// explicarla (el usuario es nativo, 26/10/2026).
     static func explain(
         _ text: String,
         spanish: String,
@@ -79,44 +79,27 @@ enum ConversationAssistant {
         let contextLine = context.map {
             "Aparece en esta frase: \"\($0)\". Explica sobre todo el sentido que tiene en ella.\n"
         } ?? ""
-        if language.words(in: text).count <= 3 {
-            return try await session.respond(to: contextLine + wordPrompt(text, spanish: spanish, language: language)).content
-        }
         let prompt = contextLine + """
-            Frase en \(name) que hay que explicar: "\(text)"
+            Texto en \(name) que hay que explicar: "\(text)"
             (Su traducción al español, solo para que sepas qué significa; no la expliques: \
             "\(spanish)")
 
-            Explica en 2 a 4 puntos cortos, con guiones, el vocabulario, las expresiones o la \
-            gramática útiles de la frase en \(name): qué significa cada parte en \(name) y por \
-            qué se dice así. Si hay alguna expresión hecha, explícala. No repitas la traducción \
-            ni comentes palabras en español.\(romanizationNote(for: language))
+            Explica palabra a palabra (o por expresiones, si van juntas), en orden: cada una con \
+            su traducción al español en este texto y una explicación breve de su uso o gramática \
+            en \(name).\(romanizationNote(for: language))
             """
-        return try await session.respond(to: prompt).content
-    }
-
-    /// Palabras sueltas, sobre todo las que el usuario sabe escribir pero no pronunciar.
-    private static func wordPrompt(_ text: String, spanish: String, language: ForeignLanguage) -> String {
-        """
-        Palabra o expresión en \(language.name) que hay que explicar: "\(text)"
-        (Traducción aproximada al español, solo como referencia; no la expliques: "\(spanish)")
-
-        Responde con estos apartados cortos, con guiones, todos sobre la palabra en \(language.name):
-        - Significado: los significados más comunes de la palabra en \(language.name), dichos en español.
-        - Ejemplo: una frase corta en \(language.name) que la use, con su traducción.
-        - Pronunciación: cómo se pronuncia escrito de forma aproximada con letras del español, \
-        qué sílaba lleva el acento, y el error típico de un hispanohablante al decirla.\(romanizationNote(for: language))
-        """
+        let response = try await session.respond(to: prompt, generating: StudyExplanation.self)
+        return response.content.encoded
     }
 
     /// Para idiomas que no usan el alfabeto latino: la transcripción habitual (pinyin con tonos,
     /// rōmaji…), que es lo que permite leerlo.
     private static func romanizationNote(for language: ForeignLanguage) -> String {
         switch language.languageCode {
-        case "zh": " Escribe también el pinyin con sus tonos."
-        case "ja": " Escribe también la lectura en rōmaji (y en kana si hay kanji)."
-        case "ko": " Escribe también la romanización."
-        case "ru", "uk", "ar", "he", "el", "hi", "th": " Escribe también la transcripción en alfabeto latino."
+        case "zh": " En cada palabra, pon el pinyin con sus tonos."
+        case "ja": " En cada palabra, pon la lectura en rōmaji."
+        case "ko": " En cada palabra, pon la romanización."
+        case "ru", "uk", "ar", "he", "el", "hi", "th": " En cada palabra, pon la transcripción en alfabeto latino."
         default: ""
         }
     }
