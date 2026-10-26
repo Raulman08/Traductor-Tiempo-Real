@@ -302,7 +302,7 @@ private struct StudyExplanationSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 if let explanation = card.explanation {
-                    StudyExplanationView(stored: explanation)
+                    StudyExplanationView(stored: explanation, language: card.language)
                 }
                 Button {
                     Task { await explain() }
@@ -499,7 +499,7 @@ private struct StudyReviewView: View {
     @ViewBuilder
     private func explanation(for card: StudyCard) -> some View {
         if let explanation = store.cards.first(where: { $0.id == card.id })?.explanation {
-            StudyExplanationView(stored: explanation)
+            StudyExplanationView(stored: explanation, language: card.language)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -759,6 +759,10 @@ private struct AddStudyCardView: View {
     /// abrir). Antes solo se ofrecían los que ya tenían frases, el de la conversación y el inglés,
     /// y no se podía añadir la primera frase en italiano (26/10/2026).
     @State private var allLanguages: [ForeignLanguage] = []
+    /// Dictar la palabra en vez de escribirla (petición del usuario, 26/10/2026): el mismo
+    /// reconocedor que el repaso hablado, en el idioma elegido.
+    @State private var practice = SpeechPractice()
+    @State private var isDictating = false
     @State private var isSaving = false
     @State private var errorMessage: String?
     @FocusState private var focusedOnText: Bool
@@ -802,10 +806,25 @@ private struct AddStudyCardView: View {
                     .pickerStyle(.navigationLink)
                 }
                 Section {
-                    TextField("Palabra o frase en \(language.name)", text: $text)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($focusedOnText)
+                    HStack {
+                        TextField("Palabra o frase en \(language.name)", text: $text)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused($focusedOnText)
+                            .disabled(isDictating)
+                        Button(action: toggleDictation) {
+                            Image(systemName: isDictating ? "stop.circle.fill" : "mic.fill")
+                                .font(.system(size: 20))
+                                .foregroundStyle(isDictating ? Color.red : Color.accentColor)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(isDictating ? "Terminar de dictar" : "Decir la palabra en voz alta")
+                    }
+                    if isDictating {
+                        Label("Te escucho en \(language.name)… pulsa ⏹ al terminar", systemImage: "waveform")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                     if !trimmedText.isEmpty {
                         HStack {
                             Text("Escuchar")
@@ -815,7 +834,7 @@ private struct AddStudyCardView: View {
                         }
                     }
                 } footer: {
-                    Text("Escríbela como se escribe: luego la practicarás diciéndola en voz alta.")
+                    Text("Escríbela, o pulsa el micrófono, dila en voz alta y vuelve a pulsar. Luego la practicarás diciéndola.")
                 }
                 Section {
                     TextField("Significado en español (opcional)", text: $spanish)
@@ -843,9 +862,51 @@ private struct AddStudyCardView: View {
                 }
             }
             .onAppear { focusedOnText = true }
+            // Lo que va entendiendo, en el campo mientras se dicta.
+            .onChange(of: practice.heardText) { _, heard in
+                if isDictating && !heard.isEmpty {
+                    text = heard
+                }
+            }
+            .onDisappear {
+                if isDictating {
+                    practice.cancel()
+                    AudioSessionConfigurator.deactivate()
+                }
+            }
             .task {
                 if fixedLanguage == nil {
                     allLanguages = await ForeignLanguage.available()
+                }
+            }
+        }
+    }
+
+    /// Pulsar: empieza a escuchar. Pulsar otra vez: espera el resultado definitivo y lo deja en el
+    /// campo (sin el punto final que pone el reconocedor), para revisarlo antes de guardar.
+    private func toggleDictation() {
+        errorMessage = nil
+        if !isDictating {
+            focusedOnText = false
+            isDictating = true
+            Task {
+                do {
+                    try await practice.start(language: language)
+                } catch {
+                    errorMessage = error.localizedDescription
+                    isDictating = false
+                }
+            }
+        } else {
+            isDictating = false
+            Task {
+                let heard = await practice.finish()
+                AudioSessionConfigurator.deactivate()
+                let said = heard.text.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".。")))
+                if said.isEmpty {
+                    errorMessage = "No te he oído. Pulsa el micrófono y di la palabra."
+                } else {
+                    text = said
                 }
             }
         }

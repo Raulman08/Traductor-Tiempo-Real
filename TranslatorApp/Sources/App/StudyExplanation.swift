@@ -9,6 +9,11 @@ import SwiftUI
 ///
 /// Se guarda en `StudyCard.explanation` como JSON; las explicaciones de antes (texto) se siguen
 /// viendo (`StudyExplanationView`, con el Markdown interpretado).
+///
+/// Pronunciación: antes era un consejo general largo, y el modelo pequeño del iPhone se liaba
+/// (repetía palabras, hablaba de una "r" que no había; 26/10/2026). Ahora es corta y por palabra
+/// (`sounds`: "je-LOU"), y cada palabra tiene su altavoz para oír la de verdad. El campo antiguo
+/// `pronunciation` ya no existe: al leer una explicación guardada con él, se ignora.
 @available(iOS 26.0, *)
 @Generable
 nonisolated struct StudyExplanation: Codable {
@@ -22,12 +27,12 @@ nonisolated struct StudyExplanation: Codable {
         var explanation: String
         @Guide(description: "Solo si el idioma no usa el alfabeto latino: la transcripción (pinyin con tonos, rōmaji…). Si no, vacío.")
         var romanization: String?
+        @Guide(description: "Cómo suena, escrito con letras del español como lo leería un hispanohablante, sílabas separadas por guiones y la sílaba fuerte en MAYÚSCULAS. Solo eso, sin explicaciones. Ejemplos: hello → je-LOU; water → GUO-ter; thank you → ZENK-iu.")
+        var sounds: String?
     }
 
     @Guide(description: "Las palabras y expresiones del texto, en el mismo orden en que aparecen. Todas las que tengan significado; omite solo signos de puntuación.")
     var items: [Item]
-    @Guide(description: "Consejo de pronunciación para un hispanohablante: cómo suena lo más difícil, escrito aproximado con letras del español, y el error típico. Breve.")
-    var pronunciation: String
     @Guide(description: "Solo si el texto es una palabra o expresión suelta: una frase corta de ejemplo en el idioma que se aprende, con su traducción entre paréntesis. Si es una frase, vacío.")
     var example: String?
 
@@ -47,6 +52,8 @@ nonisolated struct StudyExplanation: Codable {
 /// Markdown interpretado.
 struct StudyExplanationView: View {
     let stored: String
+    /// Para el altavoz de cada palabra.
+    let language: ForeignLanguage
 
     var body: some View {
         if #available(iOS 26.0, *), let explanation = StudyExplanation.decode(stored) {
@@ -69,19 +76,28 @@ struct StudyExplanationView: View {
                         Text(item.translation)
                             .font(.system(size: 15))
                             .foregroundStyle(.tint)
+                        Spacer(minLength: 0)
+                        Button {
+                            Pronunciation.shared.speak(item.text, language: language)
+                        } label: {
+                            Image(systemName: "speaker.wave.2.fill")
+                                .font(.system(size: 15))
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Escuchar «\(item.text)»")
                     }
-                    if let romanization = item.romanization, !romanization.isEmpty {
-                        Text(romanization)
-                            .font(.system(size: 13).italic())
-                            .foregroundStyle(.secondary)
+                    let reading = [item.romanization, item.sounds]
+                        .compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+                        .filter { !$0.isEmpty }
+                    if !reading.isEmpty {
+                        Text(reading.joined(separator: " · "))
+                            .font(.system(size: 14, weight: .medium).italic())
+                            .foregroundStyle(.primary.opacity(0.8))
                     }
                     Text(item.explanation)
                         .font(.system(size: 14))
                         .foregroundStyle(.secondary)
                 }
-            }
-            if !explanation.pronunciation.isEmpty {
-                note("Pronunciación", systemImage: "waveform", text: explanation.pronunciation)
             }
             if let example = explanation.example, !example.isEmpty {
                 note("Ejemplo", systemImage: "text.quote", text: example)

@@ -2878,3 +2878,13 @@ dibuja: palabra en negrita, traducción al lado en color, explicación debajo en
 "Pronunciación"/"Ejemplo" en recuadros. Las explicaciones antiguas (texto) se ven con el Markdown
 interpretado (sin asteriscos); "Volver a explicar" las pasa al formato nuevo. Pruebas en
 `Tests/StudyTests.swift`.
+
+**Ajustes (26/10/2026), tras verlo en el iPhone:**
+- **Pronunciación:** el consejo general era confuso (el modelo pequeño repetía palabras e inventaba
+  una "r" final). Ahora, en **cada palabra**, `sounds`: cómo suena con letras del español, sílabas
+  con guiones y la fuerte en mayúsculas ("je-LOU"), junto a la transcripción si la hay; y un
+  **altavoz por palabra** para oírla de verdad. El campo general `pronunciation` desaparece (las
+  explicaciones guardadas con él se siguen leyendo; prueba en `StudyTests`).
+- **Añadir palabra dictándola:** botón de micrófono junto al campo (pulsar, decirla, pulsar ⏹): el
+  reconocedor del idioma elegido (`SpeechPractice`) la escribe en el campo, en vivo, para
+  revisarla antes de guardar.

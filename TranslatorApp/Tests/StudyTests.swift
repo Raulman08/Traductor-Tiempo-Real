@@ -64,15 +64,22 @@ struct StudyExplanationTests {
         guard #available(iOS 26.0, *) else { return }
         let explanation = StudyExplanation(
             items: [
-                .init(text: "Hello", translation: "Hola", explanation: "Saludo común.", romanization: nil),
-                .init(text: "how are you", translation: "cómo estás", explanation: "Pregunta hecha.", romanization: nil),
+                .init(text: "Hello", translation: "Hola", explanation: "Saludo común.", romanization: nil, sounds: "je-LOU"),
+                .init(text: "how are you", translation: "cómo estás", explanation: "Pregunta hecha.", romanization: nil, sounds: nil),
             ],
-            pronunciation: "«jelóu».",
             example: nil
         )
         let decoded = try #require(StudyExplanation.decode(explanation.encoded))
         #expect(decoded.items.map(\.translation) == ["Hola", "cómo estás"])
-        #expect(decoded.pronunciation == "«jelóu».")
+        #expect(decoded.items[0].sounds == "je-LOU")
+    }
+
+    @Test("Las del primer formato (con «pronunciation» general y sin «sounds») se siguen leyendo")
+    func firstStructuredFormat() throws {
+        guard #available(iOS 26.0, *) else { return }
+        let json = #"{"items":[{"text":"hello","translation":"hola","explanation":"Saludo."}],"pronunciation":"Largo y confuso."}"#
+        let decoded = try #require(StudyExplanation.decode(json))
+        #expect(decoded.items[0].sounds == nil)
     }
 
     @Test("Una explicación de antes (texto) no se toma por la nueva")

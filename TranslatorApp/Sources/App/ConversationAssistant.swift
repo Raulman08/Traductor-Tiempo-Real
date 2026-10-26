@@ -85,8 +85,8 @@ enum ConversationAssistant {
             "\(spanish)")
 
             Explica palabra a palabra (o por expresiones, si van juntas), en orden: cada una con \
-            su traducción al español en este texto y una explicación breve de su uso o gramática \
-            en \(name).\(romanizationNote(for: language))
+            su traducción al español en este texto, una explicación breve de su uso o gramática \
+            en \(name) y cómo suena escrita con letras del español.\(romanizationNote(for: language))
             """
         let response = try await session.respond(to: prompt, generating: StudyExplanation.self)
         return response.content.encoded
