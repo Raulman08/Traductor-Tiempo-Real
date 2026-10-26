@@ -141,3 +141,18 @@ struct ForeignLanguageTests {
         #expect(ForeignLanguage(identifier: "fr-FR").name == "francés")
     }
 }
+
+@Suite("Glosario")
+struct GlossaryTests {
+    @Test("Corrige un nombre a una letra de diferencia, conservando los signos")
+    func correctsName() {
+        #expect(GlossaryStore.corrected("Hello Rahul, how are you?", terms: ["Raul"]) == "Hello Raul, how are you?")
+    }
+
+    @Test("No toca palabras normales en minúscula ni nombres distintos")
+    func leavesOthers() {
+        #expect(GlossaryStore.corrected("I need water", terms: ["Walter"]) == "I need water")
+        #expect(GlossaryStore.corrected("Hi Mark", terms: ["Marta"]) == "Hi Mark")
+        #expect(GlossaryStore.corrected("Hola Raul", terms: ["Raul"]) == "Hola Raul")
+    }
+}

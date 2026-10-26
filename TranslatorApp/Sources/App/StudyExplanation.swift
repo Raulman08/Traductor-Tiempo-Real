@@ -27,7 +27,7 @@ nonisolated struct StudyExplanation: Codable {
         var explanation: String
         @Guide(description: "Solo si el idioma no usa el alfabeto latino: la transcripción (pinyin con tonos, rōmaji…). Si no, vacío.")
         var romanization: String?
-        @Guide(description: "Cómo SUENA (no cómo se escribe), escrito con letras del español como lo leería un hispanohablante, sílabas separadas por guiones y la sílaba fuerte en MAYÚSCULAS. Solo eso, sin explicaciones. Ejemplos en inglés: hello → je-LOU; how → JAU; are → ar; you → iu; water → GUO-ter; thank you → ZENK-iu; good morning → gud MOR-ning.")
+        @Guide(description: "Cómo SUENA (no cómo se escribe), escrito con letras del español como lo leería un hispanohablante, sílabas separadas por guiones y la sílaba fuerte en MAYÚSCULAS. Solo eso, sin explicaciones. Si no estás seguro de cómo suena, déjalo vacío: mejor vacío que mal. Ejemplos en inglés: I → ai; you → iu; he → ji; she → shi; we → ui; they → dei; the → de; a → ei; is → is; are → ar; do → du; hello → je-LOU; how → JAU; what → uat; very → VE-ri; well → uel; water → GUO-ter; thank you → ZENK-iu; good morning → gud MOR-ning.")
         var sounds: String?
     }
 

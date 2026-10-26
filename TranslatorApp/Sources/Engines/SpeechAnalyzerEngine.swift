@@ -131,6 +131,8 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     private var waitedForSilentLanes = false
     private var isFinishing = false
     private var isSuspended = false
+    /// Del glosario, leído al arrancar: para corregir cada frase al cerrarla.
+    private var glossaryTerms: [String] = []
 
     convenience init(direction: TranslationDirection = .foreignToSpanish, speaksTranslation: Bool = true) {
         self.init(directions: [direction], speaksTranslation: speaksTranslation)
@@ -157,9 +159,11 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     func start() async throws {
         let startedAt = ContinuousClock.now
         let withConfidence = directions.count > 1
+        glossaryTerms = GlossaryStore.savedTerms()
         let (analyzer, transcribers, format) = try await Self.makeAnalyzer(
             locales: directions.map(\.recognitionLocale),
             withConfidence: withConfidence,
+            glossary: glossaryTerms,
             continuation: continuation
         )
         self.analyzer = analyzer
@@ -168,14 +172,6 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             Task.detached(priority: .utility) { [weak self] in
                 self?.warmUpSynthesizer()
             }
-        }
-
-        // Glosario personal (paso 4): aquí va como contexto del analizador, para toda la sesión.
-        let terms = GlossaryStore.savedTerms()
-        if !terms.isEmpty {
-            let context = AnalysisContext()
-            context.contextualStrings[.general] = terms
-            try? await analyzer.setContext(context)
         }
 
         // Los resultados no son acumulativos como en `SFSpeechRecognizer`: llega un trozo
@@ -219,6 +215,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     nonisolated private static func makeAnalyzer(
         locales: [Locale],
         withConfidence: Bool,
+        glossary: [String],
         continuation: AsyncStream<TranslationEngineEvent>.Continuation
     ) async throws -> sending (SpeechAnalyzer, [SpeechTranscriber], AVAudioFormat?) {
         var stepStart = ContinuousClock.now
@@ -255,6 +252,22 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         }
         let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: transcribers)
         let analyzer = SpeechAnalyzer(modules: transcribers)
+        // Glosario personal (paso 4), como contexto del analizador para toda la sesión. ANTES de
+        // `prepareToAnalyze`, que es cuando se prepara el vocabulario: después daba "Failed to
+        // update EAR context on worker: Invalid JIT profile" (una vez por idioma) y el glosario no
+        // se aplicaba (26/10/2026). Sin `try?`: si falla, que se vea en la consola. Si aun así no
+        // se aplica, `GlossaryStore.corrected` corrige al cerrar cada frase.
+        let terms = glossary.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        if !terms.isEmpty {
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = terms
+            do {
+                try await analyzer.setContext(context)
+                logStep("glosario aplicado (\(terms.count) términos)")
+            } catch {
+                print("[Traductor] SpeechAnalyzer: el glosario no se pudo aplicar: \(error)")
+            }
+        }
         try await analyzer.prepareToAnalyze(in: format)
         logStep("modelo cargado")
         return (analyzer, transcribers, format)
@@ -625,7 +638,12 @@ final class SpeechAnalyzerEngine: TranslationEngine {
             committedThrough = max(committedThrough ?? end, end)
         }
         // Sin signos sueltos al principio (". Hello" → "Hello").
-        let text = String(lanes[best].finalizedText.drop { $0.isPunctuation || $0.isWhitespace })
+        // El glosario, también aquí ("Rahul" → "Raul"): el contexto del analizador no siempre
+        // basta (o no se llega a aplicar).
+        let text = GlossaryStore.corrected(
+            String(lanes[best].finalizedText.drop { $0.isPunctuation || $0.isWhitespace }),
+            terms: glossaryTerms
+        )
         lanes = directions.map { Lane(direction: $0) }
         guard Self.hasWords(text) else { return }
         let now = ContinuousClock.now

@@ -2953,3 +2953,17 @@ signos solo se pegan si el texto no acaba ya en uno.
 - `Failed to update EAR context on worker: … "Invalid JIT profile"` al arrancar: el glosario
   (`AnalysisContext.contextualStrings`) parece no aplicarse con el motor nuevo. Pendiente.
 - `Connection to translationd was interrupted` al final (probablemente al parar la app).
+
+## Glosario con el motor nuevo + pronunciación de la IA (26/10/2026)
+
+**Glosario:** con `SpeechAnalyzer` salía "Failed to update EAR context on worker: Invalid JIT
+profile" (una vez por idioma) y parecía no aplicarse. El contexto se ponía después de
+`prepareToAnalyze`; ahora se pone **antes** (en `makeAnalyzer`), sin `try?` (consola: `glosario
+aplicado (N términos)` o `el glosario no se pudo aplicar: …`). Además, **red de seguridad** propia:
+`GlossaryStore.corrected` al cerrar cada frase cambia palabras con mayúscula, de 4+ letras, a una
+letra de diferencia de un término (dos si es largo): "Rahul" → "Raul". Pruebas en `ModelTests`.
+
+**Pronunciación de la IA:** "I" → "EL". Más ejemplos de palabras cortas comunes (I → ai, you → iu,
+the → de…) y "si no estás seguro, déjalo vacío: mejor vacío que mal". Sigue siendo el modelo
+pequeño del iPhone; el altavoz de cada palabra es lo fiable. Si sigue fallando a menudo, quitar la
+pronunciación escrita y dejar solo el altavoz.
