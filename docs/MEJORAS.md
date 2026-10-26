@@ -2931,3 +2931,25 @@ en negro. Es el hilo principal bloqueado (la app no muere, por eso conserva el m
 TranslatorApp), cuando se cuelgue pulsar **⏸ (Pause)** en la barra de depuración de Xcode. En el
 panel izquierdo (Debug navigator, icono de rayas) sale el **Thread 1** con la lista de funciones
 donde está parado: captura de esa lista. Eso dice exactamente qué bloquea.
+
+## "Detectar idioma": "very well, thanks for asking" → español (26/10/2026, con consola)
+
+**Causa (confirmada en la consola):** el reconocedor de inglés escribía bien "Very well, thanks for
+asking." en provisional, pero su **definitivo llegaba solo con signos** (`",..."`, con el rango
+empezando más tarde) y borraba lo provisional: el inglés se quedaba vacío (`en-GB … ""`) y el
+español ganaba sin competir ("Me da igual, Thanks for Asking"; otra vez "Very igual, Thanks for
+Us."). Pasó en las tres frases tras la primera, todas después de sonar una traducción. Parece del
+propio `SpeechTranscriber`.
+
+**Arreglo:** si llega un definitivo sin palabras y había texto provisional, ese texto pasa a
+definitivo (con su confianza y su final). Consola: `definitivo sin palabras, se conserva "…"`. Los
+signos solo se pegan si el texto no acaba ya en uno.
+
+**Otras cosas vistas en esa consola (sin tocar):**
+- Todas las traducciones iban por la sesión propia del puente ("Traducción sin pantalla"): las
+  vistas ocultas no se engancharon, aunque el inglés funciona sin conexión. La traducción iba
+  rápida (49-437 ms). Ahora la consola dice qué devuelve `LanguageAvailability` para cada sentido
+  (`Idiomas … (en → es): …`) para saber por qué.
+- `Failed to update EAR context on worker: … "Invalid JIT profile"` al arrancar: el glosario
+  (`AnalysisContext.contextualStrings`) parece no aplicarse con el motor nuevo. Pendiente.
+- `Connection to translationd was interrupted` al final (probablemente al parar la app).

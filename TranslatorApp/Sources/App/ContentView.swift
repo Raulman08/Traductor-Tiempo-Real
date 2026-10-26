@@ -1168,6 +1168,9 @@ private struct TranslationSessionHost: View {
             from: direction.translationSource,
             to: direction.translationTarget
         )
+        // Diagnóstico (26/10/2026): con el inglés, que funciona sin conexión, esta vista no se
+        // enganchaba y todo iba por la sesión propia del puente ("Traducción sin pantalla").
+        print("[Traductor] Idiomas \(direction.rawValue) (\(direction.translationSource.minimalIdentifier) → \(direction.translationTarget.minimalIdentifier)): \(availability)")
         guard availability == .installed else { return }
         print("[Traductor] Idiomas \(direction.rawValue): descargados, traductor listo")
         configuration = TranslationSession.Configuration(

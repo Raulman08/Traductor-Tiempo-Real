@@ -423,8 +423,24 @@ final class SpeechAnalyzerEngine: TranslationEngine {
                 lanes[index].finalConfidence.sum += confidence.sum
                 lanes[index].finalConfidence.weight += confidence.weight
                 lanes[index].finalEnd = endsAt
-            } else if !lanes[index].finalizedText.isEmpty {
-                lanes[index].finalizedText += trimmed
+            } else {
+                // Definitivo SIN palabras (solo signos, ",...") con texto provisional pendiente: el
+                // reconocedor lo había oído bien y al darlo por definitivo lo perdió. Bug real
+                // (26/10/2026, "Detectar idioma", tras sonar una traducción): el inglés escribía
+                // "Very well, thanks for asking.", el definitivo llegaba como ",...", el inglés se
+                // quedaba vacío y ganaba el español ("Me da igual, Thanks for Asking"). Se
+                // conserva lo provisional como definitivo.
+                if !lanes[index].volatileText.isEmpty {
+                    print("[Traductor] SpeechAnalyzer \(lanes[index].direction.recognitionLocale.identifier): definitivo sin palabras, se conserva \"\(lanes[index].volatileText)\"")
+                    let kept = lanes[index].volatileText
+                    lanes[index].finalizedText = lanes[index].finalizedText.isEmpty ? kept : lanes[index].finalizedText + " " + kept
+                    lanes[index].finalConfidence.sum += lanes[index].volatileConfidence.sum
+                    lanes[index].finalConfidence.weight += lanes[index].volatileConfidence.weight
+                    lanes[index].finalEnd = lanes[index].volatileEnd ?? lanes[index].finalEnd
+                }
+                if !lanes[index].finalizedText.isEmpty, !Self.endsWithPunctuation(lanes[index].finalizedText) {
+                    lanes[index].finalizedText += trimmed
+                }
             }
             lanes[index].volatileText = ""
             lanes[index].volatileConfidence = Confidence()
@@ -524,6 +540,10 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         recognizer.languageConstraints = directions.map(\.spokenLanguage)
         recognizer.processString(text)
         return recognizer.languageHypotheses(withMaximum: directions.count)[direction.spokenLanguage]
+    }
+
+    private static func endsWithPunctuation(_ text: String) -> Bool {
+        text.last.map { $0.isPunctuation } ?? false
     }
 
     private static func hasWords(_ text: String) -> Bool {
