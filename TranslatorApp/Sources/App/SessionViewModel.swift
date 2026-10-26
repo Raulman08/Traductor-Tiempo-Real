@@ -312,6 +312,7 @@ final class SessionViewModel {
     /// sesión, tras una interrupción de audio o un cambio de ruta) — la diferencia la pone el
     /// caller, no este método.
     private func beginPipeline() {
+        TranslationBridge.prewarm()
         let engine = (isAutoDetectSession ? EngineConfiguration.makeAutoDetectEngine() : nil) ?? makeEngine()
         self.engine = engine
         let audio = AudioEngineManager()

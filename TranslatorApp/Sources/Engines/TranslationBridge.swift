@@ -126,6 +126,19 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
         return try await session.translate(text).targetText
     }
 
+    /// Al iniciar la conversación (iOS 26): se crea la sesión y se traduce una frase de prueba,
+    /// para que la primera de verdad no cargue el modelo (la 1ª frase tardaba bastante más).
+    /// Nunca saca avisos: si el idioma no está descargado, falla en silencio.
+    static func prewarm() {
+        guard #available(iOS 26.0, *) else { return }
+        for direction in TranslationDirection.allCases {
+            let target = Self.bridge(for: direction)
+            Task.detached(priority: .utility) {
+                _ = try? await target.translateDirectly(direction.translationWarmUpText)
+            }
+        }
+    }
+
     /// `@concurrent` y la sesión creada FUERA del bloqueo: antes se creaba dentro, en el hilo de
     /// quien traducía (el principal); si iOS necesitaba ese hilo para crearla, se quedaba
     /// esperando para siempre. Sospechoso de que la app se colgara (26/10/2026). Si dos llegan a

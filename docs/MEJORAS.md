@@ -2967,3 +2967,17 @@ letra de diferencia de un término (dos si es largo): "Rahul" → "Raul". Prueba
 the → de…) y "si no estás seguro, déjalo vacío: mejor vacío que mal". Sigue siendo el modelo
 pequeño del iPhone; el altavoz de cada palabra es lo fiable. Si sigue fallando a menudo, quitar la
 pronunciación escrita y dejar solo el altavoz.
+
+## El aviso "Descarga necesaria" al abrir la app (26/10/2026, con captura)
+
+Era el aviso del sistema "Traducir — Descarga necesaria: Español (España), Inglés (EE. UU.)", que
+se abría y cerraba solo tres veces al abrir la app, aunque los idiomas estaban descargados (la
+consola mostraba que las traducciones funcionaban sin conexión). **Causa:** la traducción de prueba
+(precalentamiento) de las vistas ocultas `TranslationSessionHost`, que en cuanto `LanguageAvailability`
+decía "installed" se enganchaban y traducían: el sistema sacaba el aviso sobre una vista invisible.
+
+**Arreglo:** en **iOS 26 las vistas ocultas no se montan**: todo va por la sesión propia del puente
+(`TranslationSession(installedSource:)`), que nunca saca avisos (si falta un idioma, falla; la
+descarga se hace en `LanguageSetupView`). El precalentamiento pasa a esa sesión
+(`TranslationBridge.prewarm()`, al iniciar), para que la 1ª frase no cargue el modelo. En iOS 18
+sigue la vista oculta (no hay otra forma de traducir allí).

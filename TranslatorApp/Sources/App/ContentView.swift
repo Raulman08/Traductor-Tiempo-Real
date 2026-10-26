@@ -1127,7 +1127,20 @@ private struct TranslationSessionHost: View {
     /// y eso gastaba batería sin parar (26/10/2026).
     @State private var configuration: TranslationSession.Configuration?
 
+    /// En iOS 26 no se monta: el puente traduce con su propia sesión (`TranslationSession(installedSource:)`),
+    /// que nunca saca avisos. Con esta vista, su traducción de prueba al arrancar hacía salir el
+    /// aviso "Descarga necesaria" (Español (España), Inglés (EE. UU.)) y, al ser invisible, se
+    /// abría y cerraba solo tres veces, aunque los idiomas estuvieran descargados (26/10/2026). La
+    /// sesión propia ya traducía todo (consola: "Traducción sin pantalla") y rápido.
     var body: some View {
+        if #available(iOS 26.0, *) {
+            Color.clear.frame(width: 0, height: 0)
+        } else {
+            hiddenSession
+        }
+    }
+
+    private var hiddenSession: some View {
         Color.clear
             .frame(width: 0, height: 0)
             .task {
