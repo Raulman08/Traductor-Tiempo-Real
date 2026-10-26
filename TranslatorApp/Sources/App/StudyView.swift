@@ -40,8 +40,8 @@ struct StudyView: View {
             .navigationDestination(for: String.self) { languageCode in
                 StudyLanguageView(store: store, languageCode: languageCode)
             }
-            .navigationDestination(for: UUID.self) { id in
-                StudyCardDetailView(store: store, cardID: id)
+            .navigationDestination(for: StudyCardLink.self) { link in
+                StudyCardDetailView(store: store, cardID: link.id)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -92,6 +92,14 @@ struct StudyView: View {
 
 // MARK: - Sección de un idioma
 
+/// Abrir una frase. Un tipo propio y no su `UUID`: la lista de la sección tiene selección múltiple
+/// por `UUID` ("Seleccionar"), y con el mismo tipo iOS tomaba el toque como selección y no abría
+/// la frase (no se podía ver la explicación ni la pronunciación, 26/10/2026). Igual que en
+/// Conversaciones, donde se navega con la conversación entera.
+private struct StudyCardLink: Hashable {
+    let id: UUID
+}
+
 /// Lo que antes era toda la pantalla de Repaso, para un idioma: repasar las que tocan hoy y la
 /// lista de sus frases.
 private struct StudyLanguageView: View {
@@ -130,7 +138,7 @@ private struct StudyLanguageView: View {
 
                     Section("Todas (\(section.cards.count))") {
                         ForEach(section.cards) { card in
-                            NavigationLink(value: card.id) {
+                            NavigationLink(value: StudyCardLink(id: card.id)) {
                                 row(for: card)
                             }
                         }

@@ -2845,3 +2845,8 @@ depurador, o Ajustes → Batería tras la conversación larga.
 "Guardar una parte…"); solo al tocar **"Explicar con IA"** en la frase. Al pedirla, se le pasa la
 frase completa si es una parte (antes solo se hacía al guardar), para explicar el sentido que tiene
 ahí.
+
+**Bug (26/10/2026):** tras añadir "Seleccionar", tocar una frase del Repaso no la abría (no se podía
+ver la explicación ni la pronunciación antes de repasar). La lista tiene selección por `UUID` y el
+enlace también navegaba con el `UUID` de la frase: iOS lo tomaba como selección. **Arreglo:** se
+navega con un tipo propio (`StudyCardLink`), como Conversaciones con la conversación entera.
