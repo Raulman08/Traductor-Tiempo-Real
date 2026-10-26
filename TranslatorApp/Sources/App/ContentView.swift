@@ -961,7 +961,9 @@ private struct ChatView: View {
                     .font(.system(size: 17))
                     .foregroundStyle(palette.inInk)
                     .multilineTextAlignment(isMine ? .trailing : .leading)
-                if !viewModel.isTranslating {
+                // Solo escuchando: tras Detener a media frase se quedaba parpadeando (y
+                // redibujando) sin fin.
+                if !viewModel.isTranslating && viewModel.state == .listening {
                     BlinkingCaret(color: Palette.accent)
                 }
             }
@@ -1120,19 +1122,20 @@ private struct TranslationSessionHost: View {
     /// Solo con el par descargado: sin él, `.translationTask` hacía salir el aviso de descarga del
     /// sistema al abrir la app, una vez por sentido, y como esta vista es invisible se cerraba
     /// solo (24/10/2026, chino sin descargar). La descarga se hace en `LanguageSetupView`; si se
-    /// descarga allí o en Ajustes, se comprueba cada 3 s mientras falte (y al volver a la app).
+    /// descarga allí, esa pantalla avisa (`ForeignLanguage.translationDownloaded`); si se descarga
+    /// en Ajustes, se comprueba al volver a la app. Antes se comprobaba cada 3 s mientras faltaba,
+    /// y eso gastaba batería sin parar (26/10/2026).
     @State private var configuration: TranslationSession.Configuration?
 
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
             .task {
-                while !Task.isCancelled, configuration == nil {
-                    await checkInstalled()
-                    if configuration == nil {
-                        try? await Task.sleep(for: .seconds(3))
-                    }
-                }
+                await checkInstalled()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: ForeignLanguage.translationDownloaded)) { _ in
+                guard configuration == nil else { return }
+                Task { await checkInstalled() }
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active, configuration == nil else { return }

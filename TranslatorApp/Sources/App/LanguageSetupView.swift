@@ -90,6 +90,7 @@ struct LanguageSetupView: View {
                 try? await Task.sleep(for: .seconds(2))
                 if await language.isTranslationInstalled() {
                     translation = .installed
+                    NotificationCenter.default.post(name: ForeignLanguage.translationDownloaded, object: nil)
                 }
             }
         }

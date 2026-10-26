@@ -130,6 +130,11 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
 
     // MARK: Descargas
 
+    /// Lo avisa `LanguageSetupView` al terminar de descargarse la traducción: las vistas ocultas
+    /// de traducción se activan entonces (antes lo comprobaban cada 3 s, gastando batería sin
+    /// parar mientras faltaba un idioma, 26/10/2026).
+    static let translationDownloaded = Notification.Name("ForeignLanguage.translationDownloaded")
+
     /// Dónde descargar la traducción a mano, si el aviso del sistema no sale o no termina.
     static let translationSettingsPath = "Ajustes → Apps → Traducir → Idiomas descargados"
 

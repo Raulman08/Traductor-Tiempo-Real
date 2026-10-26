@@ -2818,3 +2818,25 @@ la vez. **Hecho** en la sección de cada idioma (`StudyLanguageView`): botón "S
 y "Eliminar (N)" con confirmación ("Se pierde también su progreso de repaso"). Mientras se
 selecciona no se puede empezar el repaso. `StudyStore.delete(_ ids:)` borra y guarda una sola vez.
 Deslizar para borrar una sigue funcionando.
+
+## Batería alta sin traducir, guardando frases en el Repaso (26/10/2026)
+
+**Dato (Xcode, Energy Report):** impacto "High", CPU 63 % y GPU 29 % de media en un minuto
+usando el Repaso, sin traducir; en el momento de la captura, CPU 0 %. Consola: "glassEffect() tried
+to update multiple times per frame" (Liquid Glass de iOS 26 en barras y botones, no hay
+`glassEffect` propio) y "Conversion error!" (geometría durante las transiciones de hojas).
+
+**Qué es normal:** la media es del rato de uso; al guardar una palabra o una parte, se traduce el
+significado y se pide la **explicación a Apple Intelligence** en el iPhone (modelo en local: GPU/CPU
+unos segundos por frase). Y una compilación Debug con el depurador gasta más que la app normal.
+
+**Qué se ha corregido:**
+- **Comprobación cada 3 s** de si el idioma estaba descargado (las dos vistas ocultas de traducción,
+  desde el 25/10, sin parar mientras faltaba un idioma) → ahora solo al abrir, al volver a la app y
+  cuando `LanguageSetupView` avisa de que terminó (`ForeignLanguage.translationDownloaded`).
+- **Cursor parpadeante** que podía quedarse tras Detener a media frase (redibujo 2 veces/s sin fin)
+  → solo mientras se escucha.
+
+**Si se quiere ahorrar más:** la explicación con IA podría pedirse solo al tocar "Explicar con IA"
+en vez de al guardar (decisión del usuario). Para medir de verdad: compilación Release sin
+depurador, o Ajustes → Batería tras la conversación larga.
