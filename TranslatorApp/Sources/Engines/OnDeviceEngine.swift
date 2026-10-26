@@ -458,6 +458,12 @@ final class OnDeviceEngine: TranslationEngine {
     /// momento antes de ponerse verde. Antes eran dos `static let` (español e inglés); con el
     /// idioma de la otra persona a elegir (23/10/2026), un diccionario por idioma.
     private nonisolated static let voiceCache = OSAllocatedUnfairLock<[String: AVSpeechSynthesisVoice]>(initialState: [:])
+    /// Las voces se buscan de una en una. Sospechoso de que la app se colgara al pulsar Iniciar
+    /// nada más abrirla (26/10/2026): el precalentamiento en segundo plano y el arranque de la
+    /// conversación pedían a la vez la lista de voces a iOS (lenta, y no pensada para eso). Con
+    /// los `static let` de antes Swift ya lo hacía de uno en uno; así se recupera: quien llega
+    /// segundo espera y usa la voz ya encontrada.
+    private nonisolated static let voiceSearch = NSLock()
 
     nonisolated static func cachedVoice(for direction: TranslationDirection) -> AVSpeechSynthesisVoice? {
         cachedVoice(identifier: direction.voiceLocaleIdentifier)
@@ -466,6 +472,10 @@ final class OnDeviceEngine: TranslationEngine {
     /// Para un idioma concreto ("en-US"), p. ej. el Repaso, que es en inglés con cualquier idioma
     /// elegido.
     nonisolated static func cachedVoice(identifier: String) -> AVSpeechSynthesisVoice? {
+        if let cached = voiceCache.withLock({ $0[identifier] }) { return cached }
+        voiceSearch.lock()
+        defer { voiceSearch.unlock() }
+        // Mientras se esperaba, otro puede haberla encontrado ya.
         if let cached = voiceCache.withLock({ $0[identifier] }) { return cached }
         guard let voice = bestVoice(for: identifier) else { return nil }
         voiceCache.withLock { $0[identifier] = voice }

@@ -111,6 +111,8 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     /// una frase de una conversación guardada en otro idioma (al corregirla), o el Repaso, que es
     /// en inglés aunque se esté conversando en chino. Si coincide con el elegido, por el puente
     /// de siempre; si no, con una sesión propia (iOS 26; en iOS 18 no se puede).
+    /// `@concurrent`: fuera del hilo principal (ver `translateDirectly`).
+    @concurrent
     static func translate(_ text: String, direction: TranslationDirection, language: ForeignLanguage) async throws -> String {
         if language.translationLanguage == ForeignLanguage.current.translationLanguage {
             return try await bridge(for: direction).translate(text)
@@ -124,20 +126,28 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
         return try await session.translate(text).targetText
     }
 
+    /// `@concurrent` y la sesión creada FUERA del bloqueo: antes se creaba dentro, en el hilo de
+    /// quien traducía (el principal); si iOS necesitaba ese hilo para crearla, se quedaba
+    /// esperando para siempre. Sospechoso de que la app se colgara (26/10/2026). Si dos llegan a
+    /// la vez, se crean dos y se queda la última: no pasa nada.
     @available(iOS 26.0, *)
+    @concurrent
     private func translateDirectly(_ text: String) async throws -> String {
         let language = ForeignLanguage.current.identifier
-        let session = directSession.withLockUnchecked { stored -> TranslationSession in
-            if let stored, stored.language == language, let existing = stored.session as? TranslationSession {
-                return existing
-            }
+        let existing = directSession.withLockUnchecked { stored -> TranslationSession? in
+            guard let stored, stored.language == language else { return nil }
+            return stored.session as? TranslationSession
+        }
+        let session: TranslationSession
+        if let existing {
+            session = existing
+        } else {
             print("[Traductor] Traducción sin pantalla (\(direction.rawValue), \(language))")
-            let created = TranslationSession(
+            session = TranslationSession(
                 installedSource: direction.translationSource,
                 target: direction.translationTarget
             )
-            stored = (language, created)
-            return created
+            directSession.withLockUnchecked { $0 = (language, session) }
         }
         return try await session.translate(text).targetText
     }

@@ -2911,3 +2911,23 @@ después de cerrar la frase** (`lastWordsAt`, solo resultados provisionales, má
 de `phraseEndedAt`). Si la persona se calla al acabar, no se espera nada (como antes de "no hablar
 encima"); si continúa, se espera hasta 0,6 s sin palabras nuevas, como mucho 2 s. El ruido no
 escribe palabras. `VoiceActivityGate.heardVoice` queda sin uso aquí (sigue en las pruebas).
+
+## La app se cuelga al pulsar Iniciar (26/10/2026)
+
+**Síntoma:** al pulsar Iniciar se queda pillada; al salir, sigue usando el micro; al volver, pantalla
+en negro. Es el hilo principal bloqueado (la app no muere, por eso conserva el micro).
+
+**Sospechosos (de los cambios de idiomas, 23-24/10) y arreglo:**
+1. **Voces:** con los `static let` de antes, Swift buscaba cada voz una sola vez y de una en una;
+   con la caché por idioma, el precalentamiento (segundo plano) y el arranque (hilo principal)
+   podían pedir a la vez `AVSpeechSynthesisVoice.speechVoices()`. Ahora `voiceSearch` (un
+   `NSLock`): de una en una, y el segundo usa la ya encontrada.
+2. **Traducción sin pantalla** (iOS 26): la `TranslationSession` se creaba dentro de un bloqueo y en
+   el hilo de quien traducía (el principal). Ahora `translateDirectly` y
+   `TranslationBridge.translate(_:direction:language:)` son `@concurrent` (fuera del hilo
+   principal) y la sesión se crea fuera del bloqueo.
+
+**Si vuelve a pasar — cómo ver dónde se queda:** con la app lanzada desde Xcode (esquema
+TranslatorApp), cuando se cuelgue pulsar **⏸ (Pause)** en la barra de depuración de Xcode. En el
+panel izquierdo (Debug navigator, icono de rayas) sale el **Thread 1** con la lista de funciones
+donde está parado: captura de esa lista. Eso dice exactamente qué bloquea.
