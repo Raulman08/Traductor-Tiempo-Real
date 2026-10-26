@@ -106,8 +106,11 @@ final class SessionViewModel {
 
     /// Silencio que se espera antes de dejar sonar la voz retenida.
     private static let holdSilence: Duration = .seconds(1)
-    /// Como mucho se retiene esto: si alguien habla sin parar, la voz acaba sonando igual.
-    private static let maxHold: Duration = .seconds(8)
+    /// Como mucho se retiene esto: si alguien habla sin parar, la voz acaba sonando igual. Antes
+    /// 8 s: con ruido de fondo, la tele o un vídeo casi nunca hay silencio, y casi todas las
+    /// frases esperaban el máximo (media 6,4 s, peor 8,9 s; 26/10/2026). 2 s bastan para la
+    /// pausa a media frase, que es para lo que existe.
+    private static let maxHold: Duration = .seconds(2)
 
     init(
         conversationStore: ConversationStore,

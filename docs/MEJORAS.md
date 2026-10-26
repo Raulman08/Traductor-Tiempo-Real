@@ -2888,3 +2888,16 @@ interpretado (sin asteriscos); "Volver a explicar" las pasa al formato nuevo. Pr
 - **Añadir palabra dictándola:** botón de micrófono junto al campo (pulsar, decirla, pulsar ⏹): el
   reconocedor del idioma elegido (`SpeechPractice`) la escribe en el campo, en vivo, para
   revisarla antes de guardar.
+
+## Traducción lenta con "Detectar idioma": media 6,4 s, peor 8,9 s (26/10/2026)
+
+Tardaba en las dos lenguas. Muy cerca del **tope de 8 s** de "no hablar encima" (`maxHold`): con
+ruido de fondo, la tele o un vídeo, la puerta de voz casi nunca oye 1 s de silencio y la voz
+esperaba casi siempre el máximo. **Cambio:** `maxHold` 8 s → **2 s**. **Pendiente de confirmar**
+con "Detalles técnicos" (fila "Espera a que se deje de hablar") tras una frase lenta; si no era
+eso, mirar la fila que salga alta.
+
+**IA del Repaso:** traducía palabras sin el sentido de la frase ("are" → "son" en "how are you") y
+la pronunciación a veces mal ("how" → "OY"). Guías con ejemplos (`are` → "estás" en esa frase;
+how → JAU, are → ar, you → iu…) y que use la traducción de la frase entera para elegir. Es un
+modelo pequeño en el iPhone: seguirá fallando alguna; el altavoz de cada palabra es lo fiable.

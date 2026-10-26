@@ -21,13 +21,13 @@ nonisolated struct StudyExplanation: Codable {
     nonisolated struct Item: Codable {
         @Guide(description: "La palabra o expresión tal como aparece en el texto, en el idioma que se aprende. Las expresiones hechas, juntas.")
         var text: String
-        @Guide(description: "Su traducción al español en ESTA frase: una a cuatro palabras.")
+        @Guide(description: "Su traducción al español con el sentido que tiene en ESTA frase, coherente con la traducción de la frase entera (en 'how are you' = 'cómo estás', 'are' es 'estás', no 'son'). Una a cuatro palabras.")
         var translation: String
         @Guide(description: "Explicación breve en español (una o dos frases): qué es, cómo se usa o por qué se dice así. No expliques el español.")
         var explanation: String
         @Guide(description: "Solo si el idioma no usa el alfabeto latino: la transcripción (pinyin con tonos, rōmaji…). Si no, vacío.")
         var romanization: String?
-        @Guide(description: "Cómo suena, escrito con letras del español como lo leería un hispanohablante, sílabas separadas por guiones y la sílaba fuerte en MAYÚSCULAS. Solo eso, sin explicaciones. Ejemplos: hello → je-LOU; water → GUO-ter; thank you → ZENK-iu.")
+        @Guide(description: "Cómo SUENA (no cómo se escribe), escrito con letras del español como lo leería un hispanohablante, sílabas separadas por guiones y la sílaba fuerte en MAYÚSCULAS. Solo eso, sin explicaciones. Ejemplos en inglés: hello → je-LOU; how → JAU; are → ar; you → iu; water → GUO-ter; thank you → ZENK-iu; good morning → gud MOR-ning.")
         var sounds: String?
     }
 
