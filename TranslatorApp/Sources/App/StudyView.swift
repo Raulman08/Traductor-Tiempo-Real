@@ -99,6 +99,12 @@ private struct StudyLanguageView: View {
     let languageCode: String
     @State private var isReviewing = false
     @State private var isAdding = false
+    /// Modo "Seleccionar": marcar varias frases y eliminarlas a la vez (como en Conversaciones).
+    @State private var editMode: EditMode = .inactive
+    @State private var selection = Set<UUID>()
+    @State private var confirmingBulkDelete = false
+
+    private var isSelecting: Bool { editMode.isEditing }
 
     private var section: StudyStore.LanguageSection? {
         store.section(for: languageCode)
@@ -107,7 +113,9 @@ private struct StudyLanguageView: View {
     var body: some View {
         Group {
             if let section {
-                List {
+                // Con `selection`, en modo edición cada fila muestra su casilla y tocarla la marca
+                // en vez de abrir la frase.
+                List(selection: $selection) {
                     Section {
                         Button {
                             isReviewing = true
@@ -115,7 +123,7 @@ private struct StudyLanguageView: View {
                             Label(Self.reviewButtonTitle(section.dueCount), systemImage: "play.fill")
                                 .font(.system(size: 17, weight: .semibold))
                         }
-                        .disabled(section.dueCount == 0)
+                        .disabled(section.dueCount == 0 || isSelecting)
                     } footer: {
                         Text("Di cada frase en \(section.language.name): el iPhone te escucha y te dice si está bien. A la primera, el siguiente repaso se aleja (1, 3, 7, 14 y 30 días); si necesitas reintentos o ayuda, vuelve mañana.")
                     }
@@ -133,15 +141,55 @@ private struct StudyLanguageView: View {
                     }
                 }
                 .navigationTitle(section.language.name.prefix(1).uppercased() + section.language.name.dropFirst())
+                .environment(\.editMode, $editMode)
                 .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            isAdding = true
-                        } label: {
-                            Image(systemName: "plus")
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        if !isSelecting {
+                            Button {
+                                isAdding = true
+                            } label: {
+                                Image(systemName: "plus")
+                            }
+                            .accessibilityLabel("Añadir palabra o frase en \(section.language.name)")
                         }
-                        .accessibilityLabel("Añadir palabra o frase en \(section.language.name)")
+                        Button(isSelecting ? "Cancelar" : "Seleccionar") {
+                            withAnimation {
+                                editMode = isSelecting ? .inactive : .active
+                                selection.removeAll()
+                            }
+                        }
                     }
+                    if isSelecting {
+                        ToolbarItemGroup(placement: .bottomBar) {
+                            let allIDs = Set(section.cards.map(\.id))
+                            let allSelected = !allIDs.isEmpty && allIDs.isSubset(of: selection)
+                            Button(allSelected ? "Deseleccionar todo" : "Seleccionar todo") {
+                                selection = allSelected ? [] : allIDs
+                            }
+                            Spacer()
+                            Button(role: .destructive) {
+                                confirmingBulkDelete = true
+                            } label: {
+                                Text(selection.isEmpty ? "Eliminar" : "Eliminar (\(selection.count))")
+                            }
+                            .disabled(selection.isEmpty)
+                        }
+                    }
+                }
+                // Confirmación: se pierde también su progreso y su explicación, sin deshacer.
+                .confirmationDialog(
+                    selection.count == 1 ? "¿Eliminar 1 frase?" : "¿Eliminar \(selection.count) frases?",
+                    isPresented: $confirmingBulkDelete,
+                    titleVisibility: .visible
+                ) {
+                    Button("Eliminar", role: .destructive) {
+                        store.delete(selection)
+                        selection.removeAll()
+                        withAnimation { editMode = .inactive }
+                    }
+                    Button("Cancelar", role: .cancel) {}
+                } message: {
+                    Text("Se pierde también su progreso de repaso. No se puede deshacer.")
                 }
                 .sheet(isPresented: $isAdding) {
                     AddStudyCardView(store: store, language: section.language)

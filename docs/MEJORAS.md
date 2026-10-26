@@ -2807,3 +2807,14 @@ En cuanto se dé por terminada la app del iPhone, el siguiente proyecto es la **
 traducir llamadas de Discord en tiempo real** (oír a la otra persona traducida y que te oiga
 traducido, con un micrófono virtual). Plan, coste y lo que no se puede (llamadas del iPhone) en
 docs/ROADMAP.md, "Traducir llamadas en tiempo real".
+
+## Repaso: seleccionar varias frases y eliminarlas (26/10/2026)
+
+**Confirmado por el usuario:** compila todo lo de idiomas y Repaso por idiomas (Cmd+U).
+
+**Petición:** como en Conversaciones guardadas, seleccionar varias frases del Repaso y borrarlas a
+la vez. **Hecho** en la sección de cada idioma (`StudyLanguageView`): botón "Seleccionar" arriba
+(el + se esconde mientras), casillas en cada frase, abajo "Seleccionar todo / Deseleccionar todo"
+y "Eliminar (N)" con confirmación ("Se pierde también su progreso de repaso"). Mientras se
+selecciona no se puede empezar el repaso. `StudyStore.delete(_ ids:)` borra y guarda una sola vez.
+Deslizar para borrar una sigue funcionando.

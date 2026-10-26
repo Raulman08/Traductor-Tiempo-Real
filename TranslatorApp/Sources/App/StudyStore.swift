@@ -148,6 +148,12 @@ final class StudyStore {
         persist()
     }
 
+    /// Varias a la vez ("Seleccionar" en la sección de un idioma), guardando una sola vez.
+    func delete(_ ids: Set<UUID>) {
+        cards.removeAll { ids.contains($0.id) }
+        persist()
+    }
+
     /// Resultado de un repaso. A la primera: sube un nivel y el siguiente repaso se aleja (1, 3,
     /// 7, 14, 30 días). Tras reintentos: vuelve al nivel 0 y toca mañana (ya se ha practicado
     /// hasta decirla bien). Saltada: nivel 0 y para ya (la sesión la vuelve a preguntar al final).
