@@ -2840,3 +2840,8 @@ unos segundos por frase). Y una compilación Debug con el depurador gasta más q
 **Si se quiere ahorrar más:** la explicación con IA podría pedirse solo al tocar "Explicar con IA"
 en vez de al guardar (decisión del usuario). Para medir de verdad: compilación Release sin
 depurador, o Ajustes → Batería tras la conversación larga.
+
+**Decidido (26/10/2026):** la explicación con IA ya **no se pide al guardar** ("Añadir palabra" y
+"Guardar una parte…"); solo al tocar **"Explicar con IA"** en la frase. Al pedirla, se le pasa la
+frase completa si es una parte (antes solo se hacía al guardar), para explicar el sentido que tiene
+ahí.

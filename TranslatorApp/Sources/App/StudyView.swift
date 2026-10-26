@@ -325,7 +325,13 @@ private struct StudyExplanationSection: View {
         errorMessage = nil
         defer { isExplaining = false }
         do {
-            let explanation = try await ConversationAssistant.explain(card.foreign, spanish: card.spanish, language: card.language)
+            // Con la frase completa si es una parte: explica el sentido que tiene ahí.
+            let explanation = try await ConversationAssistant.explain(
+                card.foreign,
+                spanish: card.spanish,
+                language: card.language,
+                context: card.context
+            )
             store.setExplanation(explanation, for: card.id)
         } catch {
             errorMessage = "No se pudo explicar: \(error.localizedDescription)"
@@ -734,8 +740,8 @@ struct StudySaveButton: View {
 // MARK: - Añadir a mano
 
 /// Añadir una palabra o frase escribiéndola: para las que el usuario sabe escribir pero no
-/// pronunciar. El significado se puede dejar vacío (se traduce solo) y, si hay Apple
-/// Intelligence, al guardar se genera la explicación con significado, ejemplo y pronunciación.
+/// pronunciar. El significado se puede dejar vacío (se traduce solo). La explicación con Apple
+/// Intelligence se pide en la tarjeta, con "Explicar con IA".
 /// Desde la sección de un idioma, va a ese; desde la pantalla general, se elige el idioma.
 private struct AddStudyCardView: View {
     let store: StudyStore
@@ -800,7 +806,7 @@ private struct AddStudyCardView: View {
                 Section {
                     TextField("Significado en español (opcional)", text: $spanish)
                 } footer: {
-                    Text("Si lo dejas vacío se traduce solo. Con Apple Intelligence, al guardar se añade una explicación con significado, ejemplo y cómo se pronuncia.")
+                    Text("Si lo dejas vacío se traduce solo. En la frase guardada, «Explicar con IA» te da significado, ejemplo y cómo se pronuncia.")
                 }
                 if let errorMessage {
                     Text(errorMessage)
@@ -846,9 +852,9 @@ private struct AddStudyCardView: View {
 
 // MARK: - Guardar con traducción y explicación
 
-/// Lo común a "Añadir palabra" y "Guardar una parte…": traducir si no hay significado, guardar
-/// la tarjeta en la sección de su idioma y pedir la explicación a Apple Intelligence en segundo
-/// plano.
+/// Lo común a "Añadir palabra" y "Guardar una parte…": traducir si no hay significado y guardar
+/// la tarjeta en la sección de su idioma. La explicación con Apple Intelligence ya NO se pide al
+/// guardar (gastaba batería en cada frase guardada, 26/10/2026): solo con "Explicar con IA".
 @MainActor
 enum StudyCardSaver {
     /// Devuelve un mensaje de error, o `nil` si se guardó.
@@ -869,22 +875,8 @@ enum StudyCardSaver {
         guard !meaning.isEmpty else {
             return "No se pudo traducir. Escribe tú el significado."
         }
-        guard let id = store.addManual(foreign: text, spanish: meaning, language: language, context: context) else {
+        guard store.addManual(foreign: text, spanish: meaning, language: language, context: context) != nil else {
             return "Eso ya está en tu Repaso."
-        }
-        if #available(iOS 26.0, *), ConversationAssistant.unavailableReason == nil {
-            // En segundo plano: la pantalla se cierra ya y la explicación aparece en la tarjeta
-            // en cuanto esté.
-            Task {
-                if let explanation = try? await ConversationAssistant.explain(
-                    text,
-                    spanish: meaning,
-                    language: language,
-                    context: context
-                ) {
-                    store.setExplanation(explanation, for: id)
-                }
-            }
         }
         return nil
     }

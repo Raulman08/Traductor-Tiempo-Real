@@ -73,7 +73,7 @@ struct PartialStudySaveView: View {
                     } header: {
                         Text("Vas a guardar")
                     } footer: {
-                        Text("El significado se traduce solo; puedes corregirlo. Se guarda también la frase completa para recordar dónde la oíste.")
+                        Text("El significado se traduce solo; puedes corregirlo. Se guarda también la frase completa para recordar dónde la oíste (y para «Explicar con IA»).")
                     }
                 }
 
