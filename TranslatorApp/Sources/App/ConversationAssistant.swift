@@ -57,6 +57,10 @@ enum ConversationAssistant {
     /// significado, ejemplo y cómo se pronuncia.
     /// `context`: si es una parte de una frase, la frase completa, para explicar el sentido que
     /// tiene AHÍ (una palabra puede significar cosas distintas según la frase).
+    ///
+    /// Solo la frase en el idioma que se aprende: la traducción al español va como referencia y
+    /// se pide expresamente no explicarla (antes la explicaba también, y el usuario ya la
+    /// entiende: es su idioma, 26/10/2026).
     static func explain(
         _ text: String,
         spanish: String,
@@ -65,7 +69,12 @@ enum ConversationAssistant {
     ) async throws -> String {
         let name = language.name
         let session = LanguageModelSession(
-            instructions: "Eres un profesor de \(name) para hispanohablantes. Explicas en español, breve y práctico."
+            instructions: """
+                Eres un profesor de \(name) para hispanohablantes. Explicas en español, breve y \
+                práctico, SOLO el \(name): palabras, expresiones, gramática y pronunciación del \
+                texto en \(name). El alumno es nativo de español: nunca expliques el texto en \
+                español ni su vocabulario o gramática.
+                """
         )
         let contextLine = context.map {
             "Aparece en esta frase: \"\($0)\". Explica sobre todo el sentido que tiene en ella.\n"
@@ -74,12 +83,14 @@ enum ConversationAssistant {
             return try await session.respond(to: contextLine + wordPrompt(text, spanish: spanish, language: language)).content
         }
         let prompt = contextLine + """
-            Frase en \(name): "\(text)"
-            Traducción: "\(spanish)"
+            Frase en \(name) que hay que explicar: "\(text)"
+            (Su traducción al español, solo para que sepas qué significa; no la expliques: \
+            "\(spanish)")
 
             Explica en 2 a 4 puntos cortos, con guiones, el vocabulario, las expresiones o la \
-            gramática útiles de la frase en \(name). Si hay alguna expresión hecha, explícala. \
-            No repitas la traducción completa.\(romanizationNote(for: language))
+            gramática útiles de la frase en \(name): qué significa cada parte en \(name) y por \
+            qué se dice así. Si hay alguna expresión hecha, explícala. No repitas la traducción \
+            ni comentes palabras en español.\(romanizationNote(for: language))
             """
         return try await session.respond(to: prompt).content
     }
@@ -87,11 +98,11 @@ enum ConversationAssistant {
     /// Palabras sueltas, sobre todo las que el usuario sabe escribir pero no pronunciar.
     private static func wordPrompt(_ text: String, spanish: String, language: ForeignLanguage) -> String {
         """
-        Palabra o expresión en \(language.name): "\(text)"
-        Traducción aproximada: "\(spanish)"
+        Palabra o expresión en \(language.name) que hay que explicar: "\(text)"
+        (Traducción aproximada al español, solo como referencia; no la expliques: "\(spanish)")
 
-        Responde con estos apartados cortos, con guiones:
-        - Significado: los significados más comunes, en español.
+        Responde con estos apartados cortos, con guiones, todos sobre la palabra en \(language.name):
+        - Significado: los significados más comunes de la palabra en \(language.name), dichos en español.
         - Ejemplo: una frase corta en \(language.name) que la use, con su traducción.
         - Pronunciación: cómo se pronuncia escrito de forma aproximada con letras del español, \
         qué sílaba lleva el acento, y el error típico de un hispanohablante al decirla.\(romanizationNote(for: language))

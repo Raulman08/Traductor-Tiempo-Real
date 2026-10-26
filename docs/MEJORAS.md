@@ -2857,3 +2857,9 @@ en su propia pantalla), no solo los que ya tenían frases: se puede añadir la p
 se crea su sección. Si la traducción de ese idioma no está descargada, el significado no se
 traduce solo (en iOS 26 se usa una sesión propia, que necesita el idioma descargado): hay que
 escribirlo, o descargar el idioma.
+
+**Cambio (26/10/2026):** "Explicar con IA" explicaba también la traducción al español. El usuario
+solo quiere la frase en el idioma que aprende (el español es su idioma). Instrucciones y prompts
+(`ConversationAssistant.explain`): la traducción va "solo como referencia, no la expliques", y se
+pide explicar únicamente el texto en ese idioma. Las explicaciones ya guardadas no cambian: "Volver
+a explicar" las regenera.
