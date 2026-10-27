@@ -3024,3 +3024,16 @@ elegido lo mismo.
 "Conectando…" o entra al chat y no reconoce?) y de la consola con el filtro `Dos iPhones` en los
 dos iPhones. Los dos tienen que llevar la misma versión de la app. Desde el 22/10, que funcionaba,
 lo que más ha cambiado por debajo es el motor de reconocimiento (`SpeechAnalyzer`).
+
+### Dos iPhones (27/10/2026, 2ª): misma conversación al reconectar, y la conexión se corta
+
+- **Continuar o empezar:** al volver a conectar con frases en pantalla, pregunta "Continuar la
+  conversación" o "Empezar una nueva" (la anterior se guarda en el historial con el nombre de con
+  quién era). Antes se seguía siempre, aunque se hubiera cambiado de idioma.
+- **Se corta tras decir una frase y esperar unos segundos:** sin la consola todavía. Sospechoso
+  encontrado: el iPhone que recibe una frase la ponía a sonar (`AudioEngineManager.enqueue`) desde
+  el hilo del sintetizador, y `enqueue` cambia el `timePitch`, que solo puede tocarse desde el hilo
+  principal; si eso cierra la app del otro, la conexión cae. Ahora va al hilo principal con una
+  copia del búfer. Más registro: `Dos iPhones: enviando frase` / `recibido …`.
+- **Si sigue:** consola de los DOS iPhones con el filtro `Dos iPhones`, y si la app del otro se
+  cierra sola (vuelve a la pantalla de inicio) o se queda en "Buscando…".

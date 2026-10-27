@@ -50,6 +50,16 @@ struct TwoPhoneView: View {
             } message: {
                 Text("Para conversar traduciendo entre los dos iPhones.")
             }
+            .confirmationDialog(
+                "Ya hay una conversación en pantalla",
+                isPresented: continueOrNewBinding,
+                titleVisibility: .visible
+            ) {
+                Button("Continuar la conversación") { session.continueConversation() }
+                Button("Empezar una nueva") { session.startNewConversation() }
+            } message: {
+                Text("Si empiezas una nueva, la anterior se guarda en Conversaciones guardadas.")
+            }
             .sheet(isPresented: $showLanguagePicker) {
                 LanguagePickerView(selectedID: $foreignLanguageID)
             }
@@ -59,6 +69,18 @@ struct TwoPhoneView: View {
     private var isConnected: Bool {
         if case .connected = session.link.status { return true }
         return false
+    }
+
+    private var continueOrNewBinding: Binding<Bool> {
+        Binding(
+            get: { session.isAskingContinueOrNew },
+            set: { isPresented in
+                // Cerrado sin elegir (tocando fuera): se sigue la conversación.
+                if !isPresented, session.isAskingContinueOrNew {
+                    session.continueConversation()
+                }
+            }
+        )
     }
 
     private var invitationBinding: Binding<Bool> {

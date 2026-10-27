@@ -32,6 +32,11 @@ final class TwoPhoneSession {
     private(set) var peerLeft = false
     /// Con quién se está hablando (para el nombre de la conversación guardada).
     private(set) var peerName: String?
+    /// Al volver a conectar con frases en pantalla: preguntar si se sigue esa conversación o se
+    /// empieza otra (antes se seguía siempre, aunque se hubiera cambiado de idioma, 27/10/2026).
+    private(set) var isAskingContinueOrNew = false
+    /// Con quién era la conversación que hay en pantalla (para guardarla con su nombre).
+    private var conversationPeerName: String?
 
     /// "Mantener para hablar": el micro solo escucha mientras se mantiene pulsado el botón. Por
     /// defecto: estando cerca, el micro de cada iPhone oía también a la otra persona y lo
@@ -89,6 +94,11 @@ final class TwoPhoneSession {
         if case .connected(let name) = link.status {
             peerName = name
         }
+        if exchanges.isEmpty {
+            conversationPeerName = peerName
+        } else {
+            isAskingContinueOrNew = true
+        }
         print("[Traductor] Dos iPhones: conectado con \(peerName ?? "?"); yo hablo \(myDirection == .spanishToForeign ? "español" : ForeignLanguage.current.identifier)")
         link.send(PeerMessage(kind: .hello, speakerDirection: myDirection, language: ForeignLanguage.current.identifier))
         // La pantalla no se apaga sola mientras se conversa.
@@ -97,6 +107,7 @@ final class TwoPhoneSession {
     }
 
     private func receive(_ message: PeerMessage) {
+        print("[Traductor] Dos iPhones: recibido \(message.kind.rawValue)")
         switch message.kind {
         case .hello:
             peerDirection = message.speakerDirection
@@ -133,6 +144,18 @@ final class TwoPhoneSession {
                 lastError = "Para traducir al \(language.name), descárgalo: sal de este modo y toca \(language.shortName) → ES en la pantalla principal (o \(ForeignLanguage.translationSettingsPath))."
             }
         }
+    }
+
+    func continueConversation() {
+        isAskingContinueOrNew = false
+    }
+
+    /// La de antes se guarda en el historial (como al terminar) y el chat empieza vacío.
+    func startNewConversation() {
+        isAskingContinueOrNew = false
+        conversationStore.save(exchanges, title: (conversationPeerName ?? peerName).map { "Con \($0)" })
+        exchanges = []
+        conversationPeerName = peerName
     }
 
     // MARK: - Escuchar al dueño
@@ -304,6 +327,7 @@ final class TwoPhoneSession {
                 direction: myDirection,
                 speaker: .me
             ))
+            print("[Traductor] Dos iPhones: enviando frase")
             link.send(PeerMessage(kind: .phrase, speakerDirection: myDirection, original: source, translation: target))
             isTranslating = false
             transcript = ""
@@ -334,7 +358,12 @@ final class TwoPhoneSession {
     }
 
     /// `nonisolated`: el callback de `write` llega en un hilo del sintetizador.
-    /// `AudioEngineManager` está preparado para usarse desde varios hilos.
+    ///
+    /// `enqueue` se pasa al hilo principal: cambia el ritmo de reproducción (`timePitch`), y eso
+    /// solo puede hacerse desde ahí (ver `AudioEngineManager.updateRate`). Antes se llamaba desde
+    /// el hilo del sintetizador; sospechoso de que la app del otro iPhone se cerrara al recibir
+    /// una frase y se cortara la conexión (27/10/2026). Se pasa una copia: el sintetizador puede
+    /// reutilizar su búfer.
     private nonisolated static func synthesize(
         _ text: String,
         voice: AVSpeechSynthesisVoice?,
@@ -344,8 +373,12 @@ final class TwoPhoneSession {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         synthesizer.write(utterance) { buffer in
-            guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else { return }
-            audio.enqueue(pcm)
+            guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0,
+                  let copy = VoiceActivityGate.copy(pcm) else { return }
+            nonisolated(unsafe) let playable = copy
+            DispatchQueue.main.async {
+                audio.enqueue(playable)
+            }
         }
     }
 
@@ -361,9 +394,11 @@ final class TwoPhoneSession {
         link.stop()
         AudioSessionConfigurator.deactivate()
         UIApplication.shared.isIdleTimerDisabled = false
-        conversationStore.save(exchanges, title: peerName.map { "Con \($0)" })
+        conversationStore.save(exchanges, title: (conversationPeerName ?? peerName).map { "Con \($0)" })
         exchanges = []
         peerDirection = nil
         peerName = nil
+        conversationPeerName = nil
+        isAskingContinueOrNew = false
     }
 }
