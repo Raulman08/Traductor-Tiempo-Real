@@ -3037,3 +3037,24 @@ lo que más ha cambiado por debajo es el motor de reconocimiento (`SpeechAnalyze
   copia del búfer. Más registro: `Dos iPhones: enviando frase` / `recibido …`.
 - **Si sigue:** consola de los DOS iPhones con el filtro `Dos iPhones`, y si la app del otro se
   cierra sola (vuelve a la pantalla de inicio) o se queda en "Buscando…".
+
+### Dos iPhones (27/10/2026, 3ª, con consola): la conexión se pierde por debajo
+
+No se cierra la app: "Se ha perdido la conexión". Consola: tras conectar y arrancar el motor,
+`Failed to send a DTLS packet … sendmsg error: No route to host (65)` y el estado pasa a 0
+(desconectado). Es el enlace directo de MultipeerConnectivity (wifi/Bluetooth entre los dos, sin
+router) que se cae: interferencias, cambio de canal wifi, radio compartida con el audio. Desde la
+app no se puede evitar del todo.
+
+**Arreglo (que se note mucho menos):**
+- **Reconexión automática** (`PeerLink`): tras un corte, los dos vuelven a anunciarse y buscarse;
+  al reencontrarse, invita solo uno (el de nombre menor, `shouldReinvite`) y el otro acepta solo la
+  invitación del mismo iPhone. La sesión sigue la misma conversación sin preguntar
+  (`isReconnection`).
+- **Frases pendientes** (`outbox`): lo que se dice durante el corte se envía al reconectar.
+- Consola: `reconectando solo con …`, `vuelve a conectar, se acepta solo`, `enviadas N frases
+  pendientes`.
+
+**Si los cortes son muy frecuentes:** probar con los dos iPhones conectados a la misma wifi (o con
+la wifi desactivada en los dos, solo Bluetooth + wifi encendida sin red), y como último recurso
+`encryptionPreference: .optional` (los errores son de DTLS, el cifrado).

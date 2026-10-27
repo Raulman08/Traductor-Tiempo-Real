@@ -68,6 +68,14 @@ final class PeerLink: NSObject {
     private(set) var pendingInvitationFrom: String?
     /// Se conectó y luego se perdió la conexión (para avisar).
     private(set) var lostConnection = false
+    /// La última conexión fue una reconexión automática tras un corte (la sesión sigue la misma
+    /// conversación sin preguntar).
+    private(set) var isReconnection = false
+    /// Con quién se estaba conectado, para volver a conectar solos si se corta.
+    private var lastPeerName: String?
+    /// Lo que se intentó enviar sin conexión: se manda al reconectar (si no, la frase dicha
+    /// durante el corte se perdía).
+    private var outbox: [Data] = []
 
     /// Lo que llega del otro iPhone (en el main actor).
     var onMessage: ((PeerMessage) -> Void)?
@@ -102,6 +110,9 @@ final class PeerLink: NSObject {
         nearby = []
         peerIDs = [:]
         lostConnection = false
+        isReconnection = false
+        lastPeerName = nil
+        outbox = []
         advertiser.startAdvertisingPeer()
         browser.startBrowsingForPeers()
         status = .searching
@@ -124,13 +135,38 @@ final class PeerLink: NSObject {
     }
 
     func send(_ message: PeerMessage) {
-        guard let session, !session.connectedPeers.isEmpty,
-              let data = try? JSONEncoder().encode(message) else { return }
+        guard let data = try? JSONEncoder().encode(message) else { return }
+        guard let session, !session.connectedPeers.isEmpty else {
+            // Cortado: se manda al reconectar (las frases; el resto no hace falta).
+            if message.kind == .phrase, lastPeerName != nil {
+                outbox.append(data)
+                print("[Traductor] Dos iPhones: sin conexión, la frase se enviará al reconectar")
+            }
+            return
+        }
         do {
             try session.send(data, toPeers: session.connectedPeers, with: .reliable)
         } catch {
             print("[Traductor] Dos iPhones: no se pudo enviar: \(error)")
+            if message.kind == .phrase { outbox.append(data) }
         }
+    }
+
+    private func flushOutbox() {
+        guard let session, !session.connectedPeers.isEmpty, !outbox.isEmpty else { return }
+        let pending = outbox
+        outbox = []
+        for data in pending {
+            try? session.send(data, toPeers: session.connectedPeers, with: .reliable)
+        }
+        print("[Traductor] Dos iPhones: enviadas \(pending.count) frases pendientes")
+    }
+
+    /// Tras un corte, solo invita uno de los dos (el de nombre menor), para que no se inviten a
+    /// la vez y se crucen dos conexiones.
+    private func shouldReinvite(_ name: String) -> Bool {
+        guard lostConnection, name == lastPeerName, let myName = myPeerID?.displayName else { return false }
+        return myName.localizedStandardCompare(name) != .orderedDescending
     }
 
     func stop() {
@@ -144,6 +180,9 @@ final class PeerLink: NSObject {
         invitationHandler = nil
         pendingInvitationFrom = nil
         nearby = []
+        lastPeerName = nil
+        lostConnection = false
+        outbox = []
         status = .idle
     }
 
@@ -153,6 +192,11 @@ final class PeerLink: NSObject {
         peerIDs[peerID.displayName] = peerID
         nearby.removeAll { $0.name == peerID.displayName }
         nearby.append(NearbyPeer(name: peerID.displayName, direction: direction, language: language))
+        if shouldReinvite(peerID.displayName), let session, let browser {
+            print("[Traductor] Dos iPhones: reconectando solo con \(peerID.displayName)")
+            browser.invitePeer(peerID, to: session, withContext: nil, timeout: 30)
+            status = .connecting(peerID.displayName)
+        }
     }
 
     private func peerLost(_ name: String) {
@@ -165,12 +209,15 @@ final class PeerLink: NSObject {
         print("[Traductor] Dos iPhones: \(name) → \(state.rawValue)")
         switch state {
         case .connected:
+            isReconnection = lostConnection && name == lastPeerName
             status = .connected(name)
             lostConnection = false
+            lastPeerName = name
             // Ya no hace falta que nos encuentren ni buscar.
             advertiser?.stopAdvertisingPeer()
             browser?.stopBrowsingForPeers()
             onConnected?()
+            flushOutbox()
         case .notConnected:
             if case .connected = status {
                 lostConnection = true
@@ -194,6 +241,13 @@ final class PeerLink: NSObject {
         // Ya conectado con alguien: se rechaza.
         if case .connected = status {
             handler(false, nil)
+            return
+        }
+        // Tras un corte, la invitación del mismo iPhone se acepta sola.
+        if lostConnection, name == lastPeerName, let session {
+            print("[Traductor] Dos iPhones: \(name) vuelve a conectar, se acepta solo")
+            handler(true, session)
+            status = .connecting(name)
             return
         }
         invitationHandler = handler

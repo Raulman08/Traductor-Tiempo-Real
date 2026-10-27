@@ -96,7 +96,8 @@ final class TwoPhoneSession {
         }
         if exchanges.isEmpty {
             conversationPeerName = peerName
-        } else {
+        } else if !link.isReconnection {
+            // Reconexión automática tras un corte: la misma conversación, sin preguntar.
             isAskingContinueOrNew = true
         }
         print("[Traductor] Dos iPhones: conectado con \(peerName ?? "?"); yo hablo \(myDirection == .spanishToForeign ? "español" : ForeignLanguage.current.identifier)")
