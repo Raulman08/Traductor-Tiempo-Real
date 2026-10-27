@@ -18,6 +18,10 @@ nonisolated struct PeerMessage: Codable, Sendable {
     var speakerDirection: TranslationDirection?
     var original: String?
     var translation: String?
+    /// En `hello`: el idioma que NO es español en esta conversación ("zh-CN"…). Si quien lo envía
+    /// es quien no habla español, el otro iPhone lo adopta (27/10/2026). Las versiones de antes no
+    /// lo mandan (y si lo reciben, lo ignoran).
+    var language: String?
 }
 
 /// Conexión directa entre dos iPhones cercanos con MultipeerConnectivity (wifi/Bluetooth entre
@@ -42,7 +46,16 @@ final class PeerLink: NSObject {
         let name: String
         /// En qué idioma dice que habla (lo anuncia antes de conectar).
         let direction: TranslationDirection?
+        /// Si no habla español, cuál habla (anunciado; las versiones de antes no lo dicen).
+        let language: ForeignLanguage?
         var id: String { name }
+
+        /// "español", "chino"…
+        var languageName: String? {
+            guard let direction else { return nil }
+            if direction == .spanishToForeign { return "español" }
+            return (language ?? ForeignLanguage.current).name
+        }
     }
 
     /// Máximo 15 caracteres, minúsculas y guiones. Tiene que coincidir con `NSBonjourServices`
@@ -68,7 +81,7 @@ final class PeerLink: NSObject {
     private var peerIDs: [String: MCPeerID] = [:]
     private var invitationHandler: ((Bool, MCSession?) -> Void)?
 
-    func start(displayName: String, direction: TranslationDirection) {
+    func start(displayName: String, direction: TranslationDirection, language: ForeignLanguage) {
         stop()
         let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         let peerID = MCPeerID(displayName: name.isEmpty ? "iPhone" : String(name.prefix(40)))
@@ -76,7 +89,7 @@ final class PeerLink: NSObject {
         session.delegate = self
         let advertiser = MCNearbyServiceAdvertiser(
             peer: peerID,
-            discoveryInfo: ["lang": direction.rawValue],
+            discoveryInfo: ["lang": direction.rawValue, "foreign": language.identifier],
             serviceType: Self.serviceType
         )
         advertiser.delegate = self
@@ -136,10 +149,10 @@ final class PeerLink: NSObject {
 
     // MARK: - Eventos (ya en el main actor)
 
-    private func peerFound(_ peerID: MCPeerID, direction: TranslationDirection?) {
+    private func peerFound(_ peerID: MCPeerID, direction: TranslationDirection?, language: ForeignLanguage?) {
         peerIDs[peerID.displayName] = peerID
         nearby.removeAll { $0.name == peerID.displayName }
-        nearby.append(NearbyPeer(name: peerID.displayName, direction: direction))
+        nearby.append(NearbyPeer(name: peerID.displayName, direction: direction, language: language))
     }
 
     private func peerLost(_ name: String) {
@@ -229,9 +242,10 @@ extension PeerLink: MCNearbyServiceAdvertiserDelegate {
 extension PeerLink: MCNearbyServiceBrowserDelegate {
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, foundPeer peerID: MCPeerID, withDiscoveryInfo info: [String: String]?) {
         let direction = info?["lang"].flatMap(TranslationDirection.init(rawValue:))
+        let language = info?["foreign"].map(ForeignLanguage.init(identifier:))
         // `MCPeerID` no es `Sendable`, pero es inmutable.
         nonisolated(unsafe) let peer = peerID
-        Task { @MainActor in self.peerFound(peer, direction: direction) }
+        Task { @MainActor in self.peerFound(peer, direction: direction, language: language) }
     }
 
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {

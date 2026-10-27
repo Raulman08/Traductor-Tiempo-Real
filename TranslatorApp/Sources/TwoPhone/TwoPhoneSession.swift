@@ -80,7 +80,7 @@ final class TwoPhoneSession {
 
     func startSearching(displayName: String) {
         peerLeft = false
-        link.start(displayName: displayName, direction: myDirection)
+        link.start(displayName: displayName, direction: myDirection, language: .current)
     }
 
     // MARK: - Conexión
@@ -89,7 +89,8 @@ final class TwoPhoneSession {
         if case .connected(let name) = link.status {
             peerName = name
         }
-        link.send(PeerMessage(kind: .hello, speakerDirection: myDirection))
+        print("[Traductor] Dos iPhones: conectado con \(peerName ?? "?"); yo hablo \(myDirection == .spanishToForeign ? "español" : ForeignLanguage.current.identifier)")
+        link.send(PeerMessage(kind: .hello, speakerDirection: myDirection, language: ForeignLanguage.current.identifier))
         // La pantalla no se apaga sola mientras se conversa.
         UIApplication.shared.isIdleTimerDisabled = true
         startAudio()
@@ -99,6 +100,7 @@ final class TwoPhoneSession {
         switch message.kind {
         case .hello:
             peerDirection = message.speakerDirection
+            adoptPeerLanguage(from: message)
         case .phrase:
             guard let original = message.original, let translation = message.translation else { return }
             let direction = message.speakerDirection ?? peerDirection ?? (myDirection == .spanishToForeign ? .foreignToSpanish : .spanishToForeign)
@@ -112,6 +114,24 @@ final class TwoPhoneSession {
         case .bye:
             peerLeft = true
             stopAudio()
+        }
+    }
+
+    /// Si el otro es quien no habla español, su idioma es el de la conversación: este iPhone lo
+    /// adopta como "idioma de la otra persona" (así no hay que elegir lo mismo a mano en los dos).
+    /// Vale aunque el motor ya esté en marcha: aquí el motor reconoce español, y la traducción y
+    /// la voz leen el idioma en cada frase.
+    private func adoptPeerLanguage(from message: PeerMessage) {
+        guard message.speakerDirection == .foreignToSpanish, myDirection == .spanishToForeign,
+              let identifier = message.language else { return }
+        let language = ForeignLanguage(identifier: identifier)
+        guard language.translationLanguage != ForeignLanguage.current.translationLanguage else { return }
+        print("[Traductor] Dos iPhones: el otro habla \(identifier) → se adopta")
+        UserDefaults.standard.set(language == .english ? "" : identifier, forKey: ForeignLanguage.storageKey)
+        Task {
+            if !(await language.isReady()) {
+                lastError = "Para traducir al \(language.name), descárgalo: sal de este modo y toca \(language.shortName) → ES en la pantalla principal (o \(ForeignLanguage.translationSettingsPath))."
+            }
         }
     }
 

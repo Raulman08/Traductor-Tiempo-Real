@@ -7,6 +7,13 @@ struct TwoPhoneView: View {
     @State private var session: TwoPhoneSession
     @Environment(\.dismiss) private var dismiss
     @AppStorage("twoPhone.displayName") private var displayName = ""
+    /// El idioma que no es español (el mismo ajuste que "EN → ES" en la pantalla principal).
+    @AppStorage(ForeignLanguage.storageKey) private var foreignLanguageID = ""
+    @State private var showLanguagePicker = false
+
+    private var foreignLanguage: ForeignLanguage {
+        foreignLanguageID.isEmpty ? .english : ForeignLanguage(identifier: foreignLanguageID)
+    }
 
     init(conversationStore: ConversationStore) {
         _session = State(initialValue: TwoPhoneSession(conversationStore: conversationStore))
@@ -43,6 +50,9 @@ struct TwoPhoneView: View {
             } message: {
                 Text("Para conversar traduciendo entre los dos iPhones.")
             }
+            .sheet(isPresented: $showLanguagePicker) {
+                LanguagePickerView(selectedID: $foreignLanguageID)
+            }
         }
     }
 
@@ -69,13 +79,31 @@ struct TwoPhoneView: View {
             Section {
                 Picker("Yo hablo", selection: $session.myDirection) {
                     Text("Español").tag(TranslationDirection.spanishToForeign)
-                    Text(ForeignLanguage.current.displayName).tag(TranslationDirection.foreignToSpanish)
+                    Text("Otro idioma").tag(TranslationDirection.foreignToSpanish)
                 }
                 .pickerStyle(.segmented)
+                if session.myDirection == .foreignToSpanish {
+                    Button {
+                        showLanguagePicker = true
+                    } label: {
+                        HStack {
+                            Text("Idioma")
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Text(foreignLanguage.displayName)
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                }
             } header: {
                 Text("Yo hablo")
             } footer: {
-                Text("En el otro iPhone, la otra persona elige su idioma. Los dos iPhones tienen que tener el mismo idioma de la otra persona (\(ForeignLanguage.current.name)) en el menú.")
+                Text(session.myDirection == .spanishToForeign
+                     ? "El idioma de la otra persona se toma de su iPhone al conectar: allí elige «Otro idioma» y el suyo."
+                     : "En el otro iPhone, la otra persona elige «Español».")
             }
             Section {
                 TextField("Tu nombre (lo verá el otro iPhone)", text: $displayName)
@@ -123,8 +151,8 @@ struct TwoPhoneView: View {
                             VStack(alignment: .leading) {
                                 Text(peer.name)
                                     .foregroundStyle(.primary)
-                                if let direction = peer.direction {
-                                    Text("Habla \(Self.languageName(direction))")
+                                if let languageName = peer.languageName {
+                                    Text("Habla \(languageName)")
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
@@ -159,7 +187,7 @@ struct TwoPhoneView: View {
                         .foregroundStyle(.secondary)
                 }
                 if session.bothSpeakSameLanguage {
-                    Label("Los dos habéis elegido el mismo idioma: salid y elegid uno cada uno.", systemImage: "exclamationmark.triangle")
+                    Label("Los dos habéis elegido lo mismo: uno tiene que hablar «Español» y el otro «Otro idioma». Salid y cambiadlo.", systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 }

@@ -3008,3 +3008,19 @@ descarga.
 
 **Cambio (27/10/2026):** fuera la fila "Idioma de la otra persona" del menú lateral: sobraba, el
 idioma se cambia tocando "EN → ES" en la cabecera (petición del usuario).
+
+## Dos iPhones: cualquier idioma, y "no empieza la conversación" (27/10/2026)
+
+**Idiomas:** antes "Yo hablo" era Español o el idioma de la cabecera, y los dos iPhones tenían que
+tener el mismo elegido a mano. Ahora: **"Español" u "Otro idioma"** (este, con la lista completa,
+`LanguagePickerView`, el mismo ajuste que "EN → ES"). Quien habla el otro idioma lo manda en el
+`hello` (`PeerMessage.language`) y lo anuncia al buscar (`discoveryInfo["foreign"]`, la lista dice
+"Habla chino"); el iPhone de quien habla español **lo adopta solo** (`adoptPeerLanguage`) y avisa
+si no está descargado. Compatible con versiones de antes (campo opcional). Los dos "Otro idioma"
+con idiomas distintos no se puede (haría falta "Idiomas libres"): sale el aviso de que los dos han
+elegido lo mismo.
+
+**"Al aceptar la conexión no empieza":** pendiente de saber qué pasa exactamente (¿se queda en
+"Conectando…" o entra al chat y no reconoce?) y de la consola con el filtro `Dos iPhones` en los
+dos iPhones. Los dos tienen que llevar la misma versión de la app. Desde el 22/10, que funcionaba,
+lo que más ha cambiado por debajo es el motor de reconocimiento (`SpeechAnalyzer`).
