@@ -3058,3 +3058,15 @@ app no se puede evitar del todo.
 **Si los cortes son muy frecuentes:** probar con los dos iPhones conectados a la misma wifi (o con
 la wifi desactivada en los dos, solo Bluetooth + wifi encendida sin red), y como último recurso
 `encryptionPreference: .optional` (los errores son de DTLS, el cifrado).
+
+### Dos iPhones: si uno no tiene el idioma, traduce el otro (27/10/2026)
+
+**Petición:** B habla alemán y A no lo tiene descargado: lo que dice A no se traducía. **Hecho:** si
+la traducción falla en el iPhone que habla (`.failure(.translationFailed)`), manda su frase **sin
+traducir** (`phrase` sin `translation`, con el último texto reconocido `lastFinalText`); el otro
+iPhone, que tiene los dos idiomas (traduce los de su dueño), la traduce
+(`TranslationBridge.translate(_:direction:language:)`), la dice en voz alta y devuelve la
+traducción (`PeerMessage.Kind.translated`) para el chat de quien la dijo. Si tampoco puede, "(sin
+traducir)" en los dos y aviso de descargar el idioma. Funciona en los dos sentidos; las frases y
+las respuestas se guardan en la cola de pendientes si hay un corte. Versiones anteriores de la app
+no entienden `translated` (lo ignoran).

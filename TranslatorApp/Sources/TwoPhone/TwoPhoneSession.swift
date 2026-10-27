@@ -37,6 +37,9 @@ final class TwoPhoneSession {
     private(set) var isAskingContinueOrNew = false
     /// Con quién era la conversación que hay en pantalla (para guardarla con su nombre).
     private var conversationPeerName: String?
+    /// Lo último que reconoció el motor de este iPhone: si su traducción falla, se manda al otro
+    /// para que la traduzca él.
+    private var lastFinalText: String?
 
     /// "Mantener para hablar": el micro solo escucha mientras se mantiene pulsado el botón. Por
     /// defecto: estando cerca, el micro de cada iPhone oía también a la otra persona y lo
@@ -114,8 +117,12 @@ final class TwoPhoneSession {
             peerDirection = message.speakerDirection
             adoptPeerLanguage(from: message)
         case .phrase:
-            guard let original = message.original, let translation = message.translation else { return }
+            guard let original = message.original else { return }
             let direction = message.speakerDirection ?? peerDirection ?? (myDirection == .spanishToForeign ? .foreignToSpanish : .spanishToForeign)
+            guard let translation = message.translation else {
+                translateForPeer(original, direction: direction)
+                return
+            }
             exchanges.append(ConversationExchange(
                 original: original,
                 translation: translation,
@@ -123,6 +130,16 @@ final class TwoPhoneSession {
                 speaker: .other
             ))
             speak(translation, in: direction)
+        case .translated:
+            // Mi frase, traducida en el otro iPhone (este no tenía el idioma).
+            guard let original = message.original, let translation = message.translation else { return }
+            exchanges.append(ConversationExchange(
+                original: original,
+                translation: translation,
+                direction: myDirection,
+                speaker: .me
+            ))
+            isTranslating = false
         case .bye:
             peerLeft = true
             stopAudio()
@@ -157,6 +174,36 @@ final class TwoPhoneSession {
         conversationStore.save(exchanges, title: (conversationPeerName ?? peerName).map { "Con \($0)" })
         exchanges = []
         conversationPeerName = peerName
+    }
+
+    /// El otro iPhone no tiene el idioma descargado y manda su frase sin traducir: se traduce
+    /// aquí (este iPhone tiene los dos idiomas: traduce los de su dueño), se dice en voz alta y se
+    /// le devuelve la traducción para su chat. Si aquí tampoco se puede, se ve sin traducir.
+    private func translateForPeer(_ original: String, direction: TranslationDirection) {
+        print("[Traductor] Dos iPhones: el otro pide traducir una frase")
+        Task {
+            do {
+                let translation = try await TranslationBridge.translate(original, direction: direction, language: .current)
+                exchanges.append(ConversationExchange(
+                    original: original,
+                    translation: translation,
+                    direction: direction,
+                    speaker: .other
+                ))
+                speak(translation, in: direction)
+                link.send(PeerMessage(kind: .translated, speakerDirection: direction, original: original, translation: translation))
+            } catch {
+                exchanges.append(ConversationExchange(
+                    original: original,
+                    translation: "(sin traducir)",
+                    direction: direction,
+                    speaker: .other
+                ))
+                // Para que el otro no se quede en "Traduciendo…".
+                link.send(PeerMessage(kind: .translated, speakerDirection: direction, original: original, translation: "(sin traducir)"))
+                lastError = "Ninguno de los dos iPhones tiene descargado el \(ForeignLanguage.current.name). Descárgalo tocando \(ForeignLanguage.current.shortName) → ES en la pantalla principal."
+            }
+        }
     }
 
     // MARK: - Escuchar al dueño
@@ -321,6 +368,9 @@ final class TwoPhoneSession {
             if transcript != text {
                 transcript = text
             }
+            if case .finalTranscript = event, !text.isEmpty {
+                lastFinalText = text
+            }
         case .translatedText(let source, let target, _):
             exchanges.append(ConversationExchange(
                 original: source,
@@ -337,6 +387,15 @@ final class TwoPhoneSession {
                 isTranslating = true
             }
         case .failure(let error):
+            // Este iPhone no puede traducir (idioma sin descargar): que lo traduzca el otro.
+            if case .translationFailed = error, case .connected = link.status, let text = lastFinalText {
+                lastFinalText = nil
+                print("[Traductor] Dos iPhones: no se pudo traducir aquí, se pide al otro iPhone")
+                lastError = "Tu iPhone no tiene descargado el \(ForeignLanguage.current.name): lo traduce el otro iPhone."
+                link.send(PeerMessage(kind: .phrase, speakerDirection: myDirection, original: text, translation: nil))
+                transcript = ""
+                return
+            }
             lastError = error.message
             isTranslating = false
         case .synthesizedAudio, .uncertainWords, .liveLanguage:

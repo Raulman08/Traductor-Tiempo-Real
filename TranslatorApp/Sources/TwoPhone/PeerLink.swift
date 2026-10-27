@@ -7,8 +7,12 @@ nonisolated struct PeerMessage: Codable, Sendable {
     enum Kind: String, Codable, Sendable {
         /// Al conectar: en qué idioma habla quien lo envía.
         case hello
-        /// Una frase dicha por quien lo envía, ya traducida.
+        /// Una frase dicha por quien lo envía, ya traducida. Sin `translation`: quien la envía no
+        /// tiene descargado el idioma y pide al otro que la traduzca (27/10/2026).
         case phrase
+        /// Respuesta a una `phrase` sin traducir: la traducción hecha en este iPhone, para que
+        /// aparezca también en el chat de quien la dijo.
+        case translated
         /// Quien lo envía ha terminado la conversación.
         case bye
     }
@@ -138,7 +142,7 @@ final class PeerLink: NSObject {
         guard let data = try? JSONEncoder().encode(message) else { return }
         guard let session, !session.connectedPeers.isEmpty else {
             // Cortado: se manda al reconectar (las frases; el resto no hace falta).
-            if message.kind == .phrase, lastPeerName != nil {
+            if message.kind == .phrase || message.kind == .translated, lastPeerName != nil {
                 outbox.append(data)
                 print("[Traductor] Dos iPhones: sin conexión, la frase se enviará al reconectar")
             }
@@ -148,7 +152,7 @@ final class PeerLink: NSObject {
             try session.send(data, toPeers: session.connectedPeers, with: .reliable)
         } catch {
             print("[Traductor] Dos iPhones: no se pudo enviar: \(error)")
-            if message.kind == .phrase { outbox.append(data) }
+            if message.kind == .phrase || message.kind == .translated { outbox.append(data) }
         }
     }
 
