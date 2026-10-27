@@ -2995,3 +2995,13 @@ Si gasta de más, candidatos por orden:
 2. Redibujar menos: el chat se actualiza con cada palabra provisional; limitar a ~10/s (probable
    origen de buena parte de la GPU).
 3. Un solo reconocedor cuando no haga falta "Detectar idioma".
+
+## "El chino no está descargado" al abrir, y al elegirlo sí lo está (27/10/2026)
+
+`LanguageAvailability` no es fiable (ya se vio con el inglés: decía que no y traducía sin
+conexión). **Arreglo:** `isTranslationInstalled()` en iOS 26, si dice que no, lo comprueba
+traduciendo una palabra con una sesión `installedSource` (nunca saca avisos). Y
+`isSpeechModelInstalled()` compara con el idioma tal como lo devuelve
+`SpeechTranscriber.supportedLocale(equivalentTo:)` (y por idioma + región), no el texto "zh-CN" a
+secas. Afecta al aviso al pulsar Iniciar, a "Sin descargar" del selector y a la pantalla de
+descarga.

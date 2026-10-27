@@ -139,8 +139,25 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
     static let translationSettingsPath = "Ajustes → Apps → Traducir → Idiomas descargados"
 
     /// Si la traducción con el español ya está descargada en el iPhone.
+    ///
+    /// `LanguageAvailability` a veces dice que no aunque lo esté: con el inglés, que traducía sin
+    /// conexión, y con el chino, "no descargado" al abrir la app y "descargado" al elegirlo
+    /// (27/10/2026). En iOS 26, si dice que no, se comprueba de verdad: una sesión con lo
+    /// instalado (`installedSource`, que nunca saca avisos) traduce una palabra; si puede, está.
     func isTranslationInstalled() async -> Bool {
-        await LanguageAvailability().status(from: translationLanguage, to: Locale.Language(identifier: "es")) == .installed
+        let spanish = Locale.Language(identifier: "es")
+        if await LanguageAvailability().status(from: translationLanguage, to: spanish) == .installed {
+            return true
+        }
+        guard #available(iOS 26.0, *) else { return false }
+        return await Self.canTranslate(warmUpPhrase, from: translationLanguage, to: spanish)
+    }
+
+    @available(iOS 26.0, *)
+    @concurrent
+    private static func canTranslate(_ text: String, from source: Locale.Language, to target: Locale.Language) async -> Bool {
+        let session = TranslationSession(installedSource: source, target: target)
+        return (try? await session.translate(text)) != nil
     }
 
     /// Si el modelo de reconocimiento de voz ya está en el iPhone. Con el motor antiguo no hay
@@ -148,8 +165,14 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
     @MainActor
     func isSpeechModelInstalled() async -> Bool {
         guard EngineConfiguration.preferSpeechAnalyzer, #available(iOS 26.0, *) else { return true }
+        // Con el nombre tal como lo entiende el reconocedor: comparar el texto "zh-CN" con la
+        // lista de instalados fallaba si allí venía escrito de otra forma (27/10/2026).
+        let wanted = await SpeechTranscriber.supportedLocale(equivalentTo: locale) ?? locale
         let installed = await SpeechTranscriber.installedLocales
-        return installed.contains { $0.identifier(.bcp47) == identifier }
+        return installed.contains {
+            $0.identifier(.bcp47) == wanted.identifier(.bcp47)
+                || ($0.language.languageCode == wanted.language.languageCode && $0.region == wanted.region)
+        }
     }
 
     /// iOS deja a cada app como mucho 5 idiomas de reconocimiento reservados a la vez ("Too many
