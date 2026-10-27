@@ -3005,3 +3005,6 @@ traduciendo una palabra con una sesión `installedSource` (nunca saca avisos). Y
 `SpeechTranscriber.supportedLocale(equivalentTo:)` (y por idioma + región), no el texto "zh-CN" a
 secas. Afecta al aviso al pulsar Iniciar, a "Sin descargar" del selector y a la pantalla de
 descarga.
+
+**Cambio (27/10/2026):** fuera la fila "Idioma de la otra persona" del menú lateral: sobraba, el
+idioma se cambia tocando "EN → ES" en la cabecera (petición del usuario).

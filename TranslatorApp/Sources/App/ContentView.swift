@@ -320,13 +320,6 @@ struct ContentView: View {
                     openFromMenu { openStudy() }
                 }
                 menuRow(
-                    icon: "character.bubble",
-                    title: "Idioma de la otra persona",
-                    subtitle: foreignLanguage.displayName
-                ) {
-                    openFromMenu { openLanguagePicker() }
-                }
-                menuRow(
                     icon: "iphone.radiowaves.left.and.right",
                     title: "Dos iPhones",
                     subtitle: "Conversación con otro iPhone cercano"
