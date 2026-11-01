@@ -23,79 +23,25 @@ nonisolated struct ToggleTranslationIntent: AudioRecordingIntent, LiveActivityIn
     // `Sendable`, así que Swift 6 lo acepta.
     static let title: LocalizedStringResource = "Iniciar o detener traducción"
 
-    /// Idioma de la otra persona con el que empezar (cada botón del Centro de Control puede
-    /// llevar el suyo). Vacío: el último usado (Siri, Atajos, botón de Acción).
-    @Parameter(title: "Idioma")
-    var language: LanguageEntity?
-
-    init() {}
-
-    init(language: LanguageEntity?) {
-        self.language = language
-    }
-
     @MainActor
     func perform() async throws -> some IntentResult {
-        if let language {
-            await AppCommands.shared.send(.toggleWithLanguage(language.id))
-        } else {
-            await AppCommands.shared.send(.toggle)
-        }
+        await AppCommands.shared.send(.toggle)
         return .result()
     }
 }
 
-/// Un idioma para elegir en un botón del Centro de Control. La extensión de widgets no tiene la
-/// lista que da el iPhone (`ForeignLanguage.available()` es de la app), así que ofrece una lista
-/// fija de los habituales; el identificador es el del reconocedor ("zh-CN"), como `ForeignLanguage`.
-nonisolated struct LanguageEntity: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Idioma"
-    static let defaultQuery = LanguageQuery()
+/// Botón del Centro de Control: abre la app (ahí se eligen los idiomas y se pulsa Iniciar).
+/// Decisión del usuario (01/11/2026): con los idiomas a elegir, poner un botón por idioma no era
+/// práctico, y empezar sin abrir la app no deja elegirlos. Siri, Atajos y el botón de Acción
+/// siguen empezando en segundo plano (`ToggleTranslationIntent`).
+nonisolated struct OpenTranslatorIntent: AppIntent {
+    static let title: LocalizedStringResource = "Abrir Traductor"
+    static let openAppWhenRun = true
 
-    let id: String
-
-    /// "Chino (China continental)".
-    var name: String {
-        let name = Locale(identifier: "es-ES").localizedString(forIdentifier: id) ?? id
-        return name.prefix(1).uppercased() + name.dropFirst()
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        .result()
     }
-
-    /// "ZH".
-    var shortName: String {
-        (Locale(identifier: id).language.languageCode?.identifier ?? id).uppercased()
-    }
-
-    var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)")
-    }
-
-    static let common = [
-        "en-US", "en-GB", "fr-FR", "de-DE", "it-IT", "pt-PT", "pt-BR", "zh-CN", "zh-TW", "ja-JP",
-        "ko-KR", "ru-RU", "ar-SA", "nl-NL", "pl-PL", "tr-TR", "uk-UA", "hi-IN", "th-TH", "vi-VN",
-        "id-ID", "sv-SE", "da-DK",
-    ].map(LanguageEntity.init(id:))
-}
-
-nonisolated struct LanguageQuery: EntityQuery {
-    func entities(for identifiers: [String]) async throws -> [LanguageEntity] {
-        identifiers.map(LanguageEntity.init(id:))
-    }
-
-    func suggestedEntities() async throws -> [LanguageEntity] {
-        LanguageEntity.common.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-}
-
-/// Lo que se elige al añadir un botón "Traducir" al Centro de Control: su idioma. iOS no deja
-/// abrir un menú al pulsar un control sin abrir la app (y entonces ya no sería en segundo plano),
-/// así que se elige al añadirlo; se pueden poner varios, uno por idioma (01/11/2026).
-nonisolated struct TranslationControlConfiguration: ControlConfigurationIntent {
-    static let title: LocalizedStringResource = "Idioma de la conversación"
-
-    @Parameter(title: "Idioma de la otra persona (vacío: el último usado)")
-    var language: LanguageEntity?
-
-    init() {}
 }
 
 /// Botón "Pausa" de la Live Activity: deja de escuchar sin abrir la app.
@@ -150,8 +96,6 @@ nonisolated struct ResumeTranslationIntent: AudioRecordingIntent, LiveActivityIn
 final class AppCommands {
     enum Command: Sendable, Equatable {
         case toggle
-        /// Como `toggle`, pero si empieza, con este idioma de la otra persona ("zh-CN").
-        case toggleWithLanguage(String)
         case pause
         case resume
         case stop

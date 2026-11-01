@@ -3085,3 +3085,9 @@ no entienden `translated` (lo ignoran).
 - **Cómo probarlo:** quitar el botón "Traducir" del Centro de Control y volver a añadirlo (el
   antiguo no tenía configuración): pedirá el idioma. Para cambiarlo: mantener pulsado el Centro
   de Control → tocar el botón → idioma.
+
+**Cambio de decisión (01/11/2026):** el botón del Centro de Control **abre la app**
+(`OpenTranslatorIntent`, `openAppWhenRun`), donde se eligen los idiomas y se pulsa Iniciar. Un
+botón por idioma no era práctico, y con los dos idiomas a elegir (ver "Idiomas libres") empezar sin
+abrir la app no deja elegirlos. Se quitan `LanguageEntity` y el control configurable. Siri, Atajos y
+el botón de Acción siguen empezando en segundo plano.
