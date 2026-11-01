@@ -3146,3 +3146,14 @@ auriculares el micro se ignora mientras suena la traducción.
 1,5 s. Cada resultado nuevo reinicia la pausa. Si la persona calla, se cierra igual de rápido.
 Consola: `aún se oye voz, la frase se cierra … más tarde`. Si con ruido de fondo retrasa frases
 sin motivo, bajar el tope o subir el umbral de la puerta.
+
+## Repaso: añadir escribiendo en tu idioma o en el que aprendes (01/11/2026)
+
+**Petición:** al añadir con +, elegir chino y poder escribir "hola, ¿qué tal?" en español para
+aprender cómo se dice en chino, o en chino para saber qué significa. **Hecho** en
+`AddStudyCardView`: selector **"Escribo en"** (el que aprendes / el tuyo). Lo escrito (o dictado,
+en ese idioma) se traduce solo al otro lado medio segundo después de dejar de escribir y se ve
+debajo: lo que vas a aprender en grande con su altavoz, y el significado. Campo "Corregir…"
+opcional por si la traducción no convence. Al guardar, la tarjeta es siempre "texto en el idioma
+que aprendes + significado en el tuyo", sea cual sea el lado en que se escribió. Si escribiendo en
+tu idioma no hay traducción (idioma sin descargar), lo dice.

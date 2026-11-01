@@ -753,15 +753,24 @@ private struct AddStudyCardView: View {
     /// `nil`: se elige aquí, entre todos los que soporta el iPhone.
     let fixedLanguage: ConversationLanguage?
     @Environment(\.dismiss) private var dismiss
+    /// Lo que escribe (o dicta) el usuario, en el idioma elegido en "Escribo en".
     @State private var text = ""
-    @State private var spanish = ""
+    /// El otro lado, opcional: si se deja vacío, se usa la traducción automática.
+    @State private var other = ""
+    /// "Escribo en": `true` = en el idioma del usuario ("hola, ¿qué tal?") para saber cómo se dice
+    /// en el que aprende; `false` = en el que aprende, para saber qué significa. Petición del
+    /// usuario (01/11/2026): antes solo se podía escribir en el que se aprende.
+    @State private var writesInMine = false
+    /// Traducción automática de lo escrito, al otro lado (se ve mientras se escribe).
+    @State private var translated = ""
+    @State private var isTranslating = false
     @State private var chosenLanguage: ConversationLanguage
-    /// Todos los idiomas que soporta el iPhone (`ConversationLanguage.available()`, tarda: se carga al
-    /// abrir). Antes solo se ofrecían los que ya tenían frases, el de la conversación y el inglés,
-    /// y no se podía añadir la primera frase en italiano (26/10/2026).
+    /// Todos los idiomas que soporta el iPhone (`ConversationLanguage.available(pairedWith:)`,
+    /// tarda: se carga al abrir). Antes solo se ofrecían los que ya tenían frases, el de la
+    /// conversación y el inglés, y no se podía añadir la primera frase en italiano (26/10/2026).
     @State private var allLanguages: [ConversationLanguage] = []
     /// Dictar la palabra en vez de escribirla (petición del usuario, 26/10/2026): el mismo
-    /// reconocedor que el repaso hablado, en el idioma elegido.
+    /// reconocedor que el repaso hablado, en el idioma en que se escribe.
     @State private var practice = SpeechPractice()
     @State private var isDictating = false
     @State private var isSaving = false
@@ -774,7 +783,13 @@ private struct AddStudyCardView: View {
         _chosenLanguage = State(initialValue: language ?? .current)
     }
 
+    /// El que se aprende.
     private var language: ConversationLanguage { fixedLanguage ?? chosenLanguage }
+    private var mine: ConversationLanguage { .mine }
+    /// En el que se escribe (y se dicta).
+    private var inputLanguage: ConversationLanguage { writesInMine ? mine : language }
+    /// El del otro lado.
+    private var outputLanguage: ConversationLanguage { writesInMine ? language : mine }
 
     /// Para elegir, uno por idioma (sin región: "Italiano", no "Italiano (Italia)" y "Italiano
     /// (Suiza)"): primero el elegido (no puede quedar fuera por repetido), luego los que ya tienen
@@ -794,21 +809,52 @@ private struct AddStudyCardView: View {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var trimmedOther: String {
+        other.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Lo que se va a aprender (en `language`) y su significado (en el del usuario), con lo
+    /// escrito, lo corregido a mano o la traducción automática.
+    private var foreignText: String {
+        writesInMine ? (trimmedOther.isEmpty ? translated : trimmedOther) : trimmedText
+    }
+
+    private var meaningText: String {
+        writesInMine ? trimmedText : (trimmedOther.isEmpty ? translated : trimmedOther)
+    }
+
+    private static func capitalized(_ name: String) -> String {
+        name.prefix(1).uppercased() + name.dropFirst()
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 if fixedLanguage == nil {
                     // Lista larga: en su propia pantalla, no en un menú.
-                    Picker("Idioma", selection: $chosenLanguage) {
+                    Picker("Idioma que aprendes", selection: $chosenLanguage) {
                         ForEach(languageOptions) { option in
-                            Text(option.name.prefix(1).uppercased() + option.name.dropFirst()).tag(option)
+                            Text(Self.capitalized(option.name)).tag(option)
                         }
                     }
                     .pickerStyle(.navigationLink)
                 }
                 Section {
+                    Picker("Escribo en", selection: $writesInMine) {
+                        Text(Self.capitalized(language.name)).tag(false)
+                        Text(Self.capitalized(mine.name)).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Escribo en")
+                } footer: {
+                    Text(writesInMine
+                         ? "Escribe en \(mine.name) lo que quieres aprender a decir: te dice cómo se dice en \(language.name)."
+                         : "Escribe en \(language.name) lo que quieres aprender: te dice qué significa.")
+                }
+                Section {
                     HStack {
-                        TextField("Palabra o frase en \(language.name)", text: $text)
+                        TextField("Palabra o frase en \(inputLanguage.name)", text: $text)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .focused($focusedOnText)
@@ -819,28 +865,47 @@ private struct AddStudyCardView: View {
                                 .foregroundStyle(isDictating ? Color.red : Color.accentColor)
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(isDictating ? "Terminar de dictar" : "Decir la palabra en voz alta")
+                        .accessibilityLabel(isDictating ? "Terminar de dictar" : "Decirla en voz alta")
                     }
                     if isDictating {
-                        Label("Te escucho en \(language.name)… pulsa ⏹ al terminar", systemImage: "waveform")
+                        Label("Te escucho en \(inputLanguage.name)… pulsa ⏹ al terminar", systemImage: "waveform")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                    if !trimmedText.isEmpty {
-                        HStack {
-                            Text("Escuchar")
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            PronounceButton(text: trimmedText, language: language)
-                        }
-                    }
                 } footer: {
-                    Text("Escríbela, o pulsa el micrófono, dila en voz alta y vuelve a pulsar. Luego la practicarás diciéndola.")
+                    Text("Escríbela, o pulsa el micrófono, dila en voz alta y vuelve a pulsar.")
                 }
-                Section {
-                    TextField("Significado en \(ConversationLanguage.mine.name) (opcional)", text: $spanish)
-                } footer: {
-                    Text("Si lo dejas vacío se traduce solo. En la frase guardada, «Explicar con IA» te da significado, ejemplo y cómo se pronuncia.")
+                if !trimmedText.isEmpty {
+                    Section {
+                        // Lo que se va a aprender, con su pronunciación.
+                        HStack(alignment: .firstTextBaseline) {
+                            if isTranslating && foreignText.isEmpty {
+                                ProgressView()
+                            } else {
+                                Text(foreignText.isEmpty ? "—" : foreignText)
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .textSelection(.enabled)
+                            }
+                            Spacer()
+                            if !foreignText.isEmpty {
+                                PronounceButton(text: foreignText, language: language)
+                            }
+                        }
+                        if !writesInMine {
+                            Text(meaningText.isEmpty ? (isTranslating ? "Traduciendo…" : "—") : meaningText)
+                                .foregroundStyle(.secondary)
+                        }
+                        TextField(
+                            writesInMine
+                                ? "Corregir en \(language.name) (opcional)"
+                                : "Corregir el significado en \(mine.name) (opcional)",
+                            text: $other
+                        )
+                    } header: {
+                        Text(writesInMine ? "En \(language.name)" : "Vas a aprender")
+                    } footer: {
+                        Text("Se traduce solo; si no te convence, corrígelo. En la frase guardada, «Explicar con IA» te explica cada palabra y cómo se pronuncia.")
+                    }
                 }
                 if let errorMessage {
                     Text(errorMessage)
@@ -858,7 +923,7 @@ private struct AddStudyCardView: View {
                         ProgressView()
                     } else {
                         Button("Guardar") { Task { await save() } }
-                            .disabled(trimmedText.isEmpty)
+                            .disabled(trimmedText.isEmpty || isDictating)
                     }
                 }
             }
@@ -868,6 +933,10 @@ private struct AddStudyCardView: View {
                 if isDictating && !heard.isEmpty {
                     text = heard
                 }
+            }
+            // Al cambiar en qué se escribe, lo escrito ya no vale para el otro lado.
+            .onChange(of: writesInMine) {
+                other = ""
             }
             .onDisappear {
                 if isDictating {
@@ -880,7 +949,29 @@ private struct AddStudyCardView: View {
                     allLanguages = await ConversationLanguage.available(pairedWith: .mine)
                 }
             }
+            // Traducción automática al otro lado, medio segundo después de dejar de escribir.
+            .task(id: "\(trimmedText)|\(writesInMine)|\(language.identifier)") {
+                await translateInput()
+            }
         }
+    }
+
+    private func translateInput() async {
+        let input = trimmedText
+        translated = ""
+        guard !input.isEmpty, !isDictating else { return }
+        try? await Task.sleep(for: .milliseconds(500))
+        guard !Task.isCancelled else { return }
+        isTranslating = true
+        defer { isTranslating = false }
+        let result = try? await TranslationBridge.translate(
+            input,
+            direction: writesInMine ? .mineToOther : .otherToMine,
+            language: language,
+            mine: mine
+        )
+        guard !Task.isCancelled, input == trimmedText else { return }
+        translated = result ?? ""
     }
 
     /// Pulsar: empieza a escuchar. Pulsar otra vez: espera el resultado definitivo y lo deja en el
@@ -892,7 +983,7 @@ private struct AddStudyCardView: View {
             isDictating = true
             Task {
                 do {
-                    try await practice.start(language: language)
+                    try await practice.start(language: inputLanguage)
                 } catch {
                     errorMessage = error.localizedDescription
                     isDictating = false
@@ -905,7 +996,7 @@ private struct AddStudyCardView: View {
                 AudioSessionConfigurator.deactivate()
                 let said = heard.text.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".。")))
                 if said.isEmpty {
-                    errorMessage = "No te he oído. Pulsa el micrófono y di la palabra."
+                    errorMessage = "No te he oído. Pulsa el micrófono y dilo."
                 } else {
                     text = said
                 }
@@ -917,9 +1008,18 @@ private struct AddStudyCardView: View {
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
+        // Escribiendo en el idioma del usuario hace falta la traducción al que se aprende: es lo
+        // que se va a practicar. Si aún no ha llegado, se pide ya.
+        if writesInMine && foreignText.isEmpty {
+            await translateInputNow()
+        }
+        guard !foreignText.isEmpty else {
+            errorMessage = "No se pudo traducir al \(language.name). Escríbelo tú en «Corregir», o descarga el idioma."
+            return
+        }
         if let error = await StudyCardSaver.save(
-            trimmedText,
-            meaning: spanish,
+            foreignText,
+            meaning: meaningText,
             language: language,
             context: nil,
             store: store
@@ -928,6 +1028,15 @@ private struct AddStudyCardView: View {
         } else {
             dismiss()
         }
+    }
+
+    private func translateInputNow() async {
+        translated = (try? await TranslationBridge.translate(
+            trimmedText,
+            direction: writesInMine ? .mineToOther : .otherToMine,
+            language: language,
+            mine: mine
+        )) ?? ""
     }
 }
 
