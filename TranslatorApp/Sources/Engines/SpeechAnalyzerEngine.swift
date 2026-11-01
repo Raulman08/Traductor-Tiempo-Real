@@ -133,6 +133,14 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     private var isSuspended = false
     /// Del glosario, leído al arrancar: para corregir cada frase al cerrarla.
     private var glossaryTerms: [String] = []
+    /// Si el micro sigue oyendo voz ahora mismo (lo pone `SessionViewModel` con la puerta de voz).
+    /// Antes de cerrar una frase tras la pausa se mira: si la persona sigue hablando, el
+    /// reconocedor va por detrás y se espera un poco más, como mucho `maxCommitDelay`. Bug real
+    /// (01/11/2026, sin auriculares): "no me está pillando muy bien las últimas… frases" → el
+    /// reconocedor ya había puesto punto tras "últimas", la frase se cerraba a las décimas y
+    /// "frases" quedaba fuera.
+    var isSpeechOngoing: (() -> Bool)?
+    private static let maxCommitDelay: Duration = .milliseconds(1500)
 
     convenience init(direction: TranslationDirection = .otherToMine, speaksTranslation: Bool = true) {
         self.init(directions: [direction], speaksTranslation: speaksTranslation)
@@ -483,6 +491,17 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         segmentTask = Task { [weak self] in
             try? await Task.sleep(for: pause)
             guard !Task.isCancelled, let self else { return }
+            // Sigue hablando: dar tiempo al reconocedor (cada resultado nuevo cancela esta tarea y
+            // vuelve a empezar la pausa, así que esto solo cubre lo que aún no ha escrito).
+            var extra: Duration = .zero
+            while self.isSpeechOngoing?() == true, extra < Self.maxCommitDelay {
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled else { return }
+                extra += .milliseconds(150)
+            }
+            if extra > .zero {
+                print("[Traductor] SpeechAnalyzer: aún se oye voz, la frase se cierra \(extra) más tarde")
+            }
             if !self.anyVolatile {
                 self.commitSegment()
             } else {

@@ -3131,3 +3131,18 @@ el botón de Acción siguen empezando en segundo plano.
 Regenerar el proyecto (archivo renombrado). Cmd+U. Tocar "EN → ES" → Idiomas → "Tú hablas":
 francés, "La otra persona": alemán → hablar en alemán: sale en francés. Intercambiar. Volver a
 español/inglés: todo como antes; conversaciones y Repaso de antes intactos.
+
+## Se pierde la última palabra de la frase (01/11/2026)
+
+"No me está pillando muy bien las últimas… frases" → solo hasta "últimas" (sin auriculares,
+cualquier idioma). **Causa probable:** el reconocedor pone punto tras "últimas" en provisional, la
+pausa antes de cerrar es corta (250-400 ms tras punto/interrogación) y "frases" aún no tenía texto:
+la frase se cerraba sin ella (`forceFinal(throughLastResult:)` solo hasta lo reconocido), y sin
+auriculares el micro se ignora mientras suena la traducción.
+
+**Arreglo:** antes de cerrar, el motor pregunta si el micro aún oye voz
+(`SpeechAnalyzerEngine.isSpeechOngoing`, que pone `SessionViewModel` con
+`VoiceActivityGate.heardVoice(within: 0,4 s)`); si sí, espera en tramos de 150 ms, como mucho
+1,5 s. Cada resultado nuevo reinicia la pausa. Si la persona calla, se cierra igual de rápido.
+Consola: `aún se oye voz, la frase se cierra … más tarde`. Si con ruido de fondo retrasa frases
+sin motivo, bajar el tope o subir el umbral de la puerta.

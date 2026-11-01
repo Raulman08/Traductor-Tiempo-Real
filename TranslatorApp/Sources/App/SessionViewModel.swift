@@ -340,6 +340,12 @@ final class SessionViewModel {
         audio.onBuffer = { buffer, _ in
             gate.process(buffer)
         }
+        // Antes de cerrar una frase, el motor mira si aún se oye voz (ver `isSpeechOngoing`).
+        if #available(iOS 26.0, *), let analyzerEngine = engine as? SpeechAnalyzerEngine {
+            analyzerEngine.isSpeechOngoing = { [weak gate] in
+                gate?.heardVoice(within: .milliseconds(400)) ?? false
+            }
+        }
         // Si iOS para el motor por un cambio de configuración de audio, se recrea todo igual
         // que tras una interrupción — si no, el micrófono se queda muerto sin avisar.
         audio.onConfigurationChange = { [weak self] in
