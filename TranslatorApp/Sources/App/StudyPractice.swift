@@ -30,7 +30,7 @@ final class SpeechPractice {
     /// Para que el temporizador de un intento anterior no corte la espera del actual.
     private var attempt = 0
 
-    func start(language: ForeignLanguage) async throws {
+    func start(language: ConversationLanguage) async throws {
         guard !isListening else { return }
         heardText = ""
         heardWords = []
@@ -147,7 +147,7 @@ nonisolated enum PracticeScoring {
         target: String,
         heard: [SpeechPractice.HeardWord],
         heardText: String,
-        language: ForeignLanguage = .english
+        language: ConversationLanguage = .english
     ) -> Score {
         let tokens = language.words(in: target)
         // Cada palabra mostrada puede valer varias al comparar ("I'm" → "i am"; en chino, cada
@@ -226,7 +226,7 @@ nonisolated enum PracticeScoring {
     /// Minúsculas, sin signos, contracciones desplegadas y números del 0 al 12 en palabras, para
     /// que "I'm" y "I am", o "2" y "two", cuenten igual (esto último solo en inglés). Sin
     /// espacios (chino, japonés…): carácter a carácter, sin signos.
-    private static func expand(_ raw: String, language: ForeignLanguage) -> [String] {
+    private static func expand(_ raw: String, language: ConversationLanguage) -> [String] {
         if !language.usesSpaces {
             return raw.unicodeScalars
                 .filter { !CharacterSet.punctuationCharacters.union(.whitespaces).contains($0) }

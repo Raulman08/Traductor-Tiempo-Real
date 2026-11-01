@@ -226,7 +226,7 @@ private struct StudyLanguageView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(card.foreign)
                 .font(.system(size: 16, weight: .semibold))
-            Text(card.spanish)
+            Text(card.meaning)
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
             Text(StudyView.progressText(for: card))
@@ -259,8 +259,8 @@ private struct StudyCardDetailView: View {
                         PronounceButton(text: card.foreign, language: card.language)
                     }
                 }
-                Section("Español") {
-                    Text(card.spanish)
+                Section(card.meaningLanguage.name.prefix(1).uppercased() + card.meaningLanguage.name.dropFirst()) {
+                    Text(card.meaning)
                         .textSelection(.enabled)
                 }
                 if let context = card.context {
@@ -334,8 +334,9 @@ private struct StudyExplanationSection: View {
             // Con la frase completa si es una parte: explica el sentido que tiene ahí.
             let explanation = try await ConversationAssistant.explain(
                 card.foreign,
-                spanish: card.spanish,
+                meaning: card.meaning,
                 language: card.language,
+                explainIn: card.meaningLanguage,
                 context: card.context
             )
             store.setExplanation(explanation, for: card.id)
@@ -405,7 +406,7 @@ private struct StudyReviewView: View {
                 Text("Dilo en \(card.language.name)")
                     .font(.system(size: 15))
                     .foregroundStyle(.secondary)
-                Text(card.spanish)
+                Text(card.meaning)
                     .font(.system(size: 26, weight: .semibold))
                     .multilineTextAlignment(.center)
             }
@@ -670,7 +671,7 @@ private struct StudyReviewView: View {
 /// la mejor voz instalada.
 struct PronounceButton: View {
     let text: String
-    let language: ForeignLanguage
+    let language: ConversationLanguage
 
     var body: some View {
         HStack(spacing: 18) {
@@ -704,7 +705,7 @@ final class Pronunciation {
     /// Con la voz de ese idioma (la misma elección que la traducción en vivo, en caché: recorrer
     /// las voces instaladas es lento).
     /// `slow`: a la mitad de velocidad, para oír bien cada sonido de una palabra difícil.
-    func speak(_ text: String, language: ForeignLanguage, slow: Bool = false) {
+    func speak(_ text: String, language: ConversationLanguage, slow: Bool = false) {
         synthesizer.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = OnDeviceEngine.cachedVoice(identifier: language.identifier)
@@ -750,15 +751,15 @@ struct StudySaveButton: View {
 private struct AddStudyCardView: View {
     let store: StudyStore
     /// `nil`: se elige aquí, entre todos los que soporta el iPhone.
-    let fixedLanguage: ForeignLanguage?
+    let fixedLanguage: ConversationLanguage?
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var spanish = ""
-    @State private var chosenLanguage: ForeignLanguage
-    /// Todos los idiomas que soporta el iPhone (`ForeignLanguage.available()`, tarda: se carga al
+    @State private var chosenLanguage: ConversationLanguage
+    /// Todos los idiomas que soporta el iPhone (`ConversationLanguage.available()`, tarda: se carga al
     /// abrir). Antes solo se ofrecían los que ya tenían frases, el de la conversación y el inglés,
     /// y no se podía añadir la primera frase en italiano (26/10/2026).
-    @State private var allLanguages: [ForeignLanguage] = []
+    @State private var allLanguages: [ConversationLanguage] = []
     /// Dictar la palabra en vez de escribirla (petición del usuario, 26/10/2026): el mismo
     /// reconocedor que el repaso hablado, en el idioma elegido.
     @State private var practice = SpeechPractice()
@@ -767,18 +768,18 @@ private struct AddStudyCardView: View {
     @State private var errorMessage: String?
     @FocusState private var focusedOnText: Bool
 
-    init(store: StudyStore, language: ForeignLanguage?) {
+    init(store: StudyStore, language: ConversationLanguage?) {
         self.store = store
         fixedLanguage = language
         _chosenLanguage = State(initialValue: language ?? .current)
     }
 
-    private var language: ForeignLanguage { fixedLanguage ?? chosenLanguage }
+    private var language: ConversationLanguage { fixedLanguage ?? chosenLanguage }
 
     /// Para elegir, uno por idioma (sin región: "Italiano", no "Italiano (Italia)" y "Italiano
     /// (Suiza)"): primero el elegido (no puede quedar fuera por repetido), luego los que ya tienen
     /// sección y después el resto, por nombre.
-    private var languageOptions: [ForeignLanguage] {
+    private var languageOptions: [ConversationLanguage] {
         var seen = Set<String>()
         let first = ([chosenLanguage] + store.sections.map(\.language) + [.english]).filter {
             seen.insert($0.languageCode).inserted
@@ -837,7 +838,7 @@ private struct AddStudyCardView: View {
                     Text("Escríbela, o pulsa el micrófono, dila en voz alta y vuelve a pulsar. Luego la practicarás diciéndola.")
                 }
                 Section {
-                    TextField("Significado en español (opcional)", text: $spanish)
+                    TextField("Significado en \(ConversationLanguage.mine.name) (opcional)", text: $spanish)
                 } footer: {
                     Text("Si lo dejas vacío se traduce solo. En la frase guardada, «Explicar con IA» te da significado, ejemplo y cómo se pronuncia.")
                 }
@@ -876,7 +877,7 @@ private struct AddStudyCardView: View {
             }
             .task {
                 if fixedLanguage == nil {
-                    allLanguages = await ForeignLanguage.available()
+                    allLanguages = await ConversationLanguage.available(pairedWith: .mine)
                 }
             }
         }
@@ -941,7 +942,7 @@ enum StudyCardSaver {
     static func save(
         _ text: String,
         meaning: String,
-        language: ForeignLanguage,
+        language: ConversationLanguage,
         context: String?,
         store: StudyStore
     ) async -> String? {
@@ -950,12 +951,12 @@ enum StudyCardSaver {
         if meaning.isEmpty {
             // Si es el idioma de la conversación, el mismo traductor que en vivo (la vista que lo
             // aloja sigue montada debajo de estas pantallas); si no, una sesión propia (iOS 26).
-            meaning = (try? await TranslationBridge.translate(text, direction: .foreignToSpanish, language: language)) ?? ""
+            meaning = (try? await TranslationBridge.translate(text, direction: .otherToMine, language: language)) ?? ""
         }
         guard !meaning.isEmpty else {
             return "No se pudo traducir. Escribe tú el significado."
         }
-        guard store.addManual(foreign: text, spanish: meaning, language: language, context: context) != nil else {
+        guard store.addManual(foreign: text, meaning: meaning, language: language, context: context) != nil else {
             return "Eso ya está en tu Repaso."
         }
         return nil

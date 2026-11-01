@@ -88,7 +88,7 @@ final class OnDeviceEngine: TranslationEngine {
     /// que aquí no se sintetiza (ahorra CPU y batería).
     nonisolated let speaksTranslation: Bool
 
-    init(direction: TranslationDirection = .foreignToSpanish, speaksTranslation: Bool = true) {
+    init(direction: TranslationDirection = .otherToMine, speaksTranslation: Bool = true) {
         self.direction = direction
         self.speaksTranslation = speaksTranslation
         voice = Self.cachedVoice(for: direction)
@@ -106,9 +106,8 @@ final class OnDeviceEngine: TranslationEngine {
         // tardar; en el main actor congelaba la animación del botón Iniciar (bug 22/10/2026).
         let recognizer = await Self.makeRecognizer(locale: direction.recognitionLocale)
         guard let recognizer, recognizer.isAvailable else {
-            let language = direction == .foreignToSpanish ? "inglés" : "español"
             throw TranslationEngineError.recognitionFailed(
-                "El reconocimiento de voz en \(language) no está disponible en este dispositivo."
+                "El reconocimiento de voz en \(direction.sourceLanguage.name) no está disponible en este dispositivo."
             )
         }
         self.recognizer = recognizer

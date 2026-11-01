@@ -29,8 +29,10 @@ struct ContentView: View {
     @AppStorage(EngineConfiguration.autoDetectLanguageKey) private var autoDetectLanguage = false
     /// "Solo subtítulos": la traducción solo se lee (ver `SessionViewModel.isSubtitlesOnly`).
     @AppStorage(EngineConfiguration.subtitlesOnlyKey) private var subtitlesOnly = false
-    /// Idioma de la otra persona (`ForeignLanguage`); vacío = inglés.
-    @AppStorage(ForeignLanguage.storageKey) private var foreignLanguageID = ""
+    /// Idioma de la otra persona (`ConversationLanguage`); vacío = inglés.
+    @AppStorage(ConversationLanguage.storageKey) private var foreignLanguageID = ""
+    /// Idioma del usuario (`ConversationLanguage.mine`); vacío = español.
+    @AppStorage(ConversationLanguage.mineStorageKey) private var myLanguageID = ""
     @State private var showLanguagePicker = false
     /// Desplazamiento del dedo mientras se arrastra el menú (abriéndolo desde el borde o
     /// cerrándolo); 0 cuando no se arrastra.
@@ -44,8 +46,12 @@ struct ContentView: View {
 
     private var palette: Palette { Palette.current(for: colorScheme) }
 
-    private var foreignLanguage: ForeignLanguage {
-        foreignLanguageID.isEmpty ? .english : ForeignLanguage(identifier: foreignLanguageID)
+    private var myLanguage: ConversationLanguage {
+        myLanguageID.isEmpty ? .spanish : ConversationLanguage(identifier: myLanguageID)
+    }
+
+    private var foreignLanguage: ConversationLanguage {
+        foreignLanguageID.isEmpty ? .english : ConversationLanguage(identifier: foreignLanguageID)
     }
 
     init() {
@@ -81,8 +87,8 @@ struct ContentView: View {
         // Una sesión de traducción por sentido (inglés → español para la otra persona, español →
         // inglés para "Responder hablando" y el modo de dos iPhones).
         // `.id`: al cambiar el idioma se crean de nuevo, con su par de idiomas nuevo.
-        .background(TranslationSessionHost(direction: .foreignToSpanish).id(foreignLanguageID))
-        .background(TranslationSessionHost(direction: .spanishToForeign).id(foreignLanguageID))
+        .background(TranslationSessionHost(direction: .otherToMine).id(foreignLanguageID + "|" + myLanguageID))
+        .background(TranslationSessionHost(direction: .mineToOther).id(foreignLanguageID + "|" + myLanguageID))
         .task {
             // Elige las voces (lento) en segundo plano ya al abrir, no al pulsar Iniciar: si no,
             // el botón se queda en blanco un momento antes de ponerse verde.
@@ -102,7 +108,7 @@ struct ContentView: View {
             SavedConversationsView(store: conversationStore, studyStore: studyStore)
         }
         .sheet(isPresented: $showLanguagePicker) {
-            LanguagePickerView(selectedID: $foreignLanguageID)
+            LanguagesView()
         }
         .sheet(isPresented: $showGlossary) {
             GlossaryView(store: glossaryStore)
@@ -332,7 +338,7 @@ struct ContentView: View {
                         icon: "globe",
                         title: "Detectar idioma",
                         subtitle: autoDetectLanguage
-                            ? "Activado: habla en español sin pulsar nada"
+                            ? "Activado: habla en \(myLanguage.name) sin pulsar nada"
                             : "Desactivado: para responder, mantén Responder",
                         badge: autoDetectLanguage ? "ON" : nil
                     ) {
@@ -367,7 +373,7 @@ struct ContentView: View {
 
             Spacer()
 
-            Text("Traductor · \(foreignLanguage.name) ⇄ español en el iPhone, sin conexión")
+            Text("Traductor · \(foreignLanguage.name) ⇄ \(myLanguage.name) en el iPhone, sin conexión")
                 .font(.system(size: 12))
                 .foregroundStyle(palette.muted)
                 .padding(.horizontal, 22)
@@ -472,11 +478,11 @@ struct ContentView: View {
             HStack(spacing: 8) {
                 Text(foreignLanguage.shortName).font(.system(size: 13, weight: .semibold)).tracking(0.4)
                 Text("→").opacity(0.6)
-                Text("ES").font(.system(size: 13, weight: .semibold)).tracking(0.4)
+                Text(myLanguage.shortName).font(.system(size: 13, weight: .semibold)).tracking(0.4)
             }
             .foregroundStyle(palette.muted)
         }
-        .accessibilityLabel("Idioma de la otra persona: \(foreignLanguage.displayName)")
+        .accessibilityLabel("Idiomas: la otra persona \(foreignLanguage.displayName), tú \(myLanguage.displayName)")
         .accessibilityHint("Toca para cambiarlo")
     }
 
@@ -581,7 +587,7 @@ struct ContentView: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: isHoldingReply)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Responder en \(foreignLanguage.name)")
-        .accessibilityHint("Mantén pulsado, habla en español y suelta: sonará en \(foreignLanguage.name) por el altavoz.")
+        .accessibilityHint("Mantén pulsado, habla en \(myLanguage.name) y suelta: sonará en \(foreignLanguage.name) por el altavoz.")
     }
 
     /// En conversación manda cómo empezó (el ajuste solo se aplica al pulsar Iniciar); sin
@@ -947,7 +953,7 @@ private struct ChatView: View {
     /// A la izquierda (la otra persona) o, con "Detectar idioma" y hablando en español, a la
     /// derecha (el usuario), igual que quedará su frase traducida.
     private func liveMessageView(_ text: String) -> some View {
-        let isMine = viewModel.liveDirection == .spanishToForeign
+        let isMine = viewModel.liveDirection == .mineToOther
         return VStack(alignment: isMine ? .trailing : .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(text)
@@ -983,7 +989,7 @@ private struct ChatView: View {
                     }
                 }
             } else if viewModel.replyPhase == .speaking {
-                Text("Habla en español…")
+                Text("Habla en \(ConversationLanguage.mine.name)…")
                     .font(.system(size: 17))
                     .foregroundStyle(palette.muted)
             }
@@ -1115,7 +1121,7 @@ private struct TranslationSessionHost: View {
     /// Solo con el par descargado: sin él, `.translationTask` hacía salir el aviso de descarga del
     /// sistema al abrir la app, una vez por sentido, y como esta vista es invisible se cerraba
     /// solo (24/10/2026, chino sin descargar). La descarga se hace en `LanguageSetupView`; si se
-    /// descarga allí, esa pantalla avisa (`ForeignLanguage.translationDownloaded`); si se descarga
+    /// descarga allí, esa pantalla avisa (`ConversationLanguage.translationDownloaded`); si se descarga
     /// en Ajustes, se comprueba al volver a la app. Antes se comprobaba cada 3 s mientras faltaba,
     /// y eso gastaba batería sin parar (26/10/2026).
     @State private var configuration: TranslationSession.Configuration?
@@ -1139,7 +1145,7 @@ private struct TranslationSessionHost: View {
             .task {
                 await checkInstalled()
             }
-            .onReceive(NotificationCenter.default.publisher(for: ForeignLanguage.translationDownloaded)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: ConversationLanguage.translationDownloaded)) { _ in
                 guard configuration == nil else { return }
                 Task { await checkInstalled() }
             }

@@ -10,10 +10,10 @@ struct ConversationExchangeTests {
         let exchange = ConversationExchange(
             original: "Por ahora está yendo bien",
             translation: "So far it's going well",
-            direction: .spanishToForeign,
+            direction: .mineToOther,
             speaker: .me
         )
-        #expect(exchange.spanish == "Por ahora está yendo bien")
+        #expect(exchange.mine == "Por ahora está yendo bien")
         #expect(exchange.foreign == "So far it's going well")
         #expect(exchange.original == "Por ahora está yendo bien")
         #expect(exchange.translation == "So far it's going well")
@@ -21,11 +21,11 @@ struct ConversationExchangeTests {
 
     @Test("Corregir a mano cambia el texto, quita las palabras dudosas y la marca como editada")
     func manualEdit() {
-        var exchange = ConversationExchange(original: "Hello Rahul", translation: "Hola Rahul", direction: .foreignToSpanish, speaker: .other)
+        var exchange = ConversationExchange(original: "Hello Rahul", translation: "Hola Rahul", direction: .otherToMine, speaker: .other)
         exchange.uncertainWords = ["Rahul"]
         exchange.update(original: "Hello Raul", translation: "Hola Raul")
         #expect(exchange.foreign == "Hello Raul")
-        #expect(exchange.spanish == "Hola Raul")
+        #expect(exchange.mine == "Hola Raul")
         #expect(exchange.uncertainWords.isEmpty)
         #expect(exchange.isEdited)
     }
@@ -36,7 +36,7 @@ struct ConversationExchangeTests {
         let json = #"[{"id":"9F1C2B7E-3A4D-4B5C-8D6E-1F2A3B4C5D6E","english":"Hello","spanish":"Hola"}]"#
         let exchanges = try JSONDecoder().decode([ConversationExchange].self, from: Data(json.utf8))
         #expect(exchanges.count == 1)
-        #expect(exchanges[0].direction == .foreignToSpanish)
+        #expect(exchanges[0].direction == .otherToMine)
         #expect(exchanges[0].foreign == "Hello")
         #expect(exchanges[0].language == .english)
         #expect(exchanges[0].speaker == .other)
@@ -46,7 +46,7 @@ struct ConversationExchangeTests {
 
     @Test("Guardar y volver a leer deja la frase igual")
     func roundTrip() throws {
-        var exchange = ConversationExchange(original: "谢谢", translation: "Gracias", direction: .foreignToSpanish, speaker: .other, language: ForeignLanguage(identifier: "zh-CN"))
+        var exchange = ConversationExchange(original: "谢谢", translation: "Gracias", direction: .otherToMine, speaker: .other, language: ConversationLanguage(identifier: "zh-CN"))
         exchange.uncertainWords = ["Gracias"]
         let decoded = try JSONDecoder().decode(ConversationExchange.self, from: JSONEncoder().encode(exchange))
         #expect(decoded == exchange)
@@ -55,7 +55,7 @@ struct ConversationExchangeTests {
 
     @Test("Se sigue guardando con el nombre antiguo (\"english\"), para que una versión anterior de la app pueda leerlo")
     func keepsOldFieldName() throws {
-        let exchange = ConversationExchange(original: "Hello", translation: "Hola", direction: .foreignToSpanish, speaker: .other, language: .english)
+        let exchange = ConversationExchange(original: "Hello", translation: "Hola", direction: .otherToMine, speaker: .other, language: .english)
         let json = String(decoding: try JSONEncoder().encode(exchange), as: UTF8.self)
         #expect(json.contains("\"english\":\"Hello\""))
         #expect(json.contains("\"direction\":\"englishToSpanish\""))
@@ -82,19 +82,19 @@ struct LatencyRecorderTests {
 
 @Suite("Detectar idioma: idioma del texto")
 struct WrittenLanguageTests {
-    private let both: [TranslationDirection] = [.foreignToSpanish, .spanishToForeign]
+    private let both: [TranslationDirection] = [.otherToMine, .mineToOther]
 
     // Comparan con el inglés: si en el iPhone de pruebas hay otro idioma elegido, se saltan.
     @Test("Una frase clara en inglés se traduce como inglés")
     func clearEnglish() throws {
-        guard #available(iOS 26.0, *), ForeignLanguage.current.isEnglish else { return }
-        #expect(SpeechAnalyzerEngine.writtenLanguage(of: "Thanks for asking, how are you today?", among: both) == .foreignToSpanish)
+        guard #available(iOS 26.0, *), ConversationLanguage.current.isEnglish, ConversationLanguage.mine.languageCode == "es" else { return }
+        #expect(SpeechAnalyzerEngine.writtenLanguage(of: "Thanks for asking, how are you today?", among: both) == .otherToMine)
     }
 
     @Test("Una frase clara en español se traduce como español")
     func clearSpanish() throws {
-        guard #available(iOS 26.0, *), ForeignLanguage.current.isEnglish else { return }
-        #expect(SpeechAnalyzerEngine.writtenLanguage(of: "Por ahora está yendo bien, gracias", among: both) == .spanishToForeign)
+        guard #available(iOS 26.0, *), ConversationLanguage.current.isEnglish, ConversationLanguage.mine.languageCode == "es" else { return }
+        #expect(SpeechAnalyzerEngine.writtenLanguage(of: "Por ahora está yendo bien, gracias", among: both) == .mineToOther)
     }
 
     @Test("Con una sola palabra no decide (no es fiable)")
@@ -112,10 +112,10 @@ struct WrittenLanguageTests {
 }
 
 @Suite("Idioma de la otra persona")
-struct ForeignLanguageTests {
+struct ConversationLanguageTests {
     @Test("Inglés: traducción sin región, voz con región, EN en la cabecera")
     func english() {
-        let english = ForeignLanguage.english
+        let english = ConversationLanguage.english
         #expect(english.translationLanguage == Locale.Language(identifier: "en"))
         #expect(english.shortName == "EN")
         #expect(english.isEnglish)
@@ -124,9 +124,9 @@ struct ForeignLanguageTests {
 
     @Test("Chino: simplificado en China, tradicional en Taiwán y Hong Kong")
     func chineseScripts() {
-        let mainland = ForeignLanguage(identifier: "zh-CN")
-        let taiwan = ForeignLanguage(identifier: "zh-TW")
-        let hongKong = ForeignLanguage(identifier: "zh-HK")
+        let mainland = ConversationLanguage(identifier: "zh-CN")
+        let taiwan = ConversationLanguage(identifier: "zh-TW")
+        let hongKong = ConversationLanguage(identifier: "zh-HK")
         #expect(mainland.translationLanguage == Locale.Language(identifier: "zh-Hans"))
         #expect(taiwan.translationLanguage == Locale.Language(identifier: "zh-Hant"))
         #expect(hongKong.translationLanguage == Locale.Language(identifier: "zh-Hant"))
@@ -137,8 +137,8 @@ struct ForeignLanguageTests {
 
     @Test("Nombre en español para la pantalla")
     func displayName() {
-        #expect(ForeignLanguage(identifier: "fr-FR").displayName.hasPrefix("Francés"))
-        #expect(ForeignLanguage(identifier: "fr-FR").name == "francés")
+        #expect(ConversationLanguage(identifier: "fr-FR").displayName.hasPrefix("Francés"))
+        #expect(ConversationLanguage(identifier: "fr-FR").name == "francés")
     }
 }
 
@@ -154,5 +154,35 @@ struct GlossaryTests {
         #expect(GlossaryStore.corrected("I need water", terms: ["Walter"]) == "I need water")
         #expect(GlossaryStore.corrected("Hi Mark", terms: ["Marta"]) == "Hi Mark")
         #expect(GlossaryStore.corrected("Hola Raul", terms: ["Raul"]) == "Hola Raul")
+    }
+}
+
+@Suite("Idiomas libres")
+struct FreeLanguagesTests {
+    @Test("Las frases de antes del 01/11/2026 se leen con el idioma del usuario en español")
+    func oldExchangeIsSpanish() throws {
+        let json = #"[{"id":"9F1C2B7E-3A4D-4B5C-8D6E-1F2A3B4C5D6E","english":"Hello","spanish":"Hola","language":"en-US"}]"#
+        let exchanges = try JSONDecoder().decode([ConversationExchange].self, from: Data(json.utf8))
+        #expect(exchanges[0].mine == "Hola")
+        #expect(exchanges[0].myLanguage == .spanish)
+    }
+
+    @Test("Una frase francés ↔ alemán se guarda con los dos idiomas, con los nombres de campo de siempre")
+    func anyPair() throws {
+        let exchange = ConversationExchange(
+            original: "Bonjour",
+            translation: "Hallo",
+            direction: .otherToMine,
+            speaker: .other,
+            language: ConversationLanguage(identifier: "fr-FR"),
+            myLanguage: ConversationLanguage(identifier: "de-DE")
+        )
+        let data = try JSONEncoder().encode(exchange)
+        let json = String(decoding: data, as: UTF8.self)
+        #expect(json.contains("\"spanish\":\"Hallo\""))
+        let decoded = try JSONDecoder().decode(ConversationExchange.self, from: data)
+        #expect(decoded.myLanguage.identifier == "de-DE")
+        #expect(decoded.originalLanguageName == "francés")
+        #expect(decoded.translationLanguageName == "alemán")
     }
 }

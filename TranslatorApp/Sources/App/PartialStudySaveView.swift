@@ -51,8 +51,8 @@ struct PartialStudySaveView: View {
                     Text("Toca una palabra, o la primera y la última de un trozo de la frase.")
                 }
 
-                Section("Frase completa en español") {
-                    Text(exchange.spanish)
+                Section("Frase completa en \(exchange.myLanguage.name)") {
+                    Text(exchange.mine)
                         .foregroundStyle(.secondary)
                 }
 
@@ -149,7 +149,7 @@ struct PartialStudySaveView: View {
         }
         isTranslating = true
         defer { isTranslating = false }
-        if let translated = try? await TranslationBridge.translate(text, direction: .foreignToSpanish, language: exchange.language),
+        if let translated = try? await TranslationBridge.translate(text, direction: .otherToMine, language: exchange.language),
            text == selectedText {
             meaning = translated
         }

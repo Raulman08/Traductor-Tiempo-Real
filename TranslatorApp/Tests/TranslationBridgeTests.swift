@@ -9,7 +9,7 @@ import Testing
 struct TranslationBridgeTests {
     @Test("Solo traduce la última vista enganchada; la anterior deja de recibir")
     func latestConsumerWins() async throws {
-        let bridge = TranslationBridge.bridge(for: .foreignToSpanish)
+        let bridge = TranslationBridge.bridge(for: .otherToMine)
         let old = bridge.attach()
         let new = bridge.attach()
 

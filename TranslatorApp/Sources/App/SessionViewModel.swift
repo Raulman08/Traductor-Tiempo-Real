@@ -45,7 +45,7 @@ final class SessionViewModel {
     private(set) var replyTranscript = ""
     /// Idioma de la frase en vivo: con "Detectar idioma", lo que dice el usuario en español se
     /// pinta a la derecha mientras lo dice.
-    private(set) var liveDirection: TranslationDirection = .foreignToSpanish
+    private(set) var liveDirection: TranslationDirection = .otherToMine
 
     // Motor y audio (captura + reproducción) se crean de cero en cada `startSession()` (no se reutilizan
     // entre sesiones): tanto `SFSpeechRecognizer` como `AVAudioEngine` se han mostrado poco
@@ -140,10 +140,10 @@ final class SessionViewModel {
     /// Con el idioma sin descargar del todo, la primera frase tarda o falla (la traducción no se
     /// descargaba sola: bug 24/10/2026, japonés). No impide empezar: avisa de dónde descargarlo.
     private func warnIfLanguageNotDownloaded() {
-        let language = ForeignLanguage.current
+        let language = ConversationLanguage.current
         Task {
             guard !(await language.isReady()), state == .listening else { return }
-            lastError = "El \(language.name) no está descargado del todo. Para descargarlo, detén la conversación y toca \(language.shortName) → ES arriba (o \(ForeignLanguage.translationSettingsPath))."
+            lastError = "El \(language.name) no está descargado del todo. Para descargarlo, detén la conversación y toca \(language.shortName) → \(ConversationLanguage.mine.shortName) arriba (o \(ConversationLanguage.translationSettingsPath))."
         }
     }
 
@@ -299,7 +299,7 @@ final class SessionViewModel {
         pendingUncertainWords = [:]
         latency.reset()
         tearDownPipeline()
-        liveDirection = .foreignToSpanish
+        liveDirection = .otherToMine
         isAutoDetectSession = EngineConfiguration.isAutoDetectAvailable
             && UserDefaults.standard.bool(forKey: EngineConfiguration.autoDetectLanguageKey)
         inputRouter.setMode(.main)
@@ -522,7 +522,7 @@ final class SessionViewModel {
                 original: source,
                 translation: target,
                 direction: direction,
-                speaker: direction == .foreignToSpanish ? .other : .me
+                speaker: direction == .otherToMine ? .other : .me
             ))
             lastError = nil
             isTranslating = false
@@ -540,7 +540,7 @@ final class SessionViewModel {
             playOrHold(HeldAudio(
                 buffer: buffer,
                 phraseEndedAt: phraseEndedAt,
-                outgoing: direction == .spanishToForeign
+                outgoing: direction == .mineToOther
             ))
         case .stageLatency(let stage, let duration):
             latency.record(stage, duration: duration)
@@ -704,7 +704,7 @@ final class SessionViewModel {
     private func playOutgoing(_ buffer: AVAudioPCMBuffer, phraseEndedAt: ContinuousClock.Instant?) {
         let now = ContinuousClock.now
         if outgoingAudioEndsAt == nil {
-            print("[Traductor] Detectar idioma: \(ForeignLanguage.current.name) → altavoz, micro en silencio")
+            print("[Traductor] Detectar idioma: \(ConversationLanguage.current.name) → altavoz, micro en silencio")
             AudioSessionConfigurator.setForceSpeaker(true)
             inputRouter.setMode(.muted)
         }
@@ -740,7 +740,7 @@ final class SessionViewModel {
             // Empieza limpia: lo que oyó mientras sonaba era el propio altavoz.
             gate?.requestReset()
         }
-        print("[Traductor] Detectar idioma: fin del \(ForeignLanguage.current.name) → micro escuchando")
+        print("[Traductor] Detectar idioma: fin del \(ConversationLanguage.current.name) → micro escuchando")
     }
 
     // MARK: - Responder hablando
@@ -762,7 +762,7 @@ final class SessionViewModel {
         engine?.suspendListening()
         gate?.setBypass(true)
         isVoiceDetected = false
-        let reply = EngineConfiguration.makeEngine(direction: .spanishToForeign)
+        let reply = EngineConfiguration.makeEngine(direction: .mineToOther)
         replyEngine = reply
         replyTranscript = ""
         replyTranslated = false
@@ -771,7 +771,7 @@ final class SessionViewModel {
         replyFinalSeen = false
         replyAudioEndsAt = nil
         replyPhase = .speaking
-        print("[Traductor] Respuesta: empieza (micro → español)")
+        print("[Traductor] Respuesta: empieza (micro → \(ConversationLanguage.mine.name))")
         inputRouter.setReplyEngine(reply)
         inputRouter.setMode(.reply)
         AudioSessionConfigurator.setForceSpeaker(true)
@@ -881,7 +881,7 @@ final class SessionViewModel {
             appendExchange(ConversationExchange(
                 original: source,
                 translation: target,
-                direction: .spanishToForeign,
+                direction: .mineToOther,
                 speaker: .me
             ))
             replyTranslated = true

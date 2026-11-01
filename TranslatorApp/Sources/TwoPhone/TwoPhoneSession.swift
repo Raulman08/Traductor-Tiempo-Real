@@ -6,8 +6,10 @@ import UIKit
 /// Modo conversación con dos iPhones (docs/MEJORAS.md, "Modo de dos iPhones"). Aparte del modo
 /// normal: tiene su propio motor, audio y chat.
 ///
-/// Cada iPhone escucha **solo a su dueño, en su idioma** (`myDirection`): reconoce, traduce y
-/// envía el texto ya traducido al otro iPhone, que lo **dice en voz alta** en su idioma. Así cada
+/// Cada iPhone escucha **solo a su dueño, en su idioma** (`ConversationLanguage.mine`): reconoce,
+/// traduce al idioma del otro y envía el texto ya traducido al otro iPhone, que lo **dice en voz
+/// alta** en su idioma. Desde el 01/11/2026 (idiomas libres) cada uno habla el suyo, el que sea:
+/// al conectar, cada iPhone toma como "idioma de la otra persona" el que dice el otro (`hello`). Así cada
 /// persona oye a la otra en su idioma, por su iPhone (con o sin auriculares). Los dos ven el
 /// mismo chat y cada uno lo guarda en su historial al terminar.
 @MainActor
@@ -15,9 +17,13 @@ import UIKit
 final class TwoPhoneSession {
     let link = PeerLink()
 
-    /// En qué idioma habla el dueño de ESTE iPhone: `.spanishToForeign` = habla español.
-    var myDirection: TranslationDirection = .spanishToForeign
-    private(set) var peerDirection: TranslationDirection?
+    /// El dueño de este iPhone habla su idioma y se traduce al del otro: siempre `.mineToOther`
+    /// (antes se elegía "Español" u "Otro idioma").
+    let myDirection: TranslationDirection = .mineToOther
+    /// Lo que se dice desde el otro iPhone, visto desde este: de su idioma al mío.
+    private let peerDirection: TranslationDirection = .otherToMine
+    /// El idioma del otro, según su `hello`.
+    private(set) var peerLanguage: ConversationLanguage?
     private(set) var exchanges: [ConversationExchange] = []
     /// El micro de este iPhone está escuchando a su dueño. Silenciarlo no corta el audio: se
     /// sigue oyendo al otro.
@@ -83,12 +89,12 @@ final class TwoPhoneSession {
     }
 
     var bothSpeakSameLanguage: Bool {
-        peerDirection == myDirection
+        peerLanguage?.languageCode == ConversationLanguage.mine.languageCode
     }
 
     func startSearching(displayName: String) {
         peerLeft = false
-        link.start(displayName: displayName, direction: myDirection, language: .current)
+        link.start(displayName: displayName, speaking: .mine)
     }
 
     // MARK: - Conexión
@@ -103,8 +109,8 @@ final class TwoPhoneSession {
             // Reconexión automática tras un corte: la misma conversación, sin preguntar.
             isAskingContinueOrNew = true
         }
-        print("[Traductor] Dos iPhones: conectado con \(peerName ?? "?"); yo hablo \(myDirection == .spanishToForeign ? "español" : ForeignLanguage.current.identifier)")
-        link.send(PeerMessage(kind: .hello, speakerDirection: myDirection, language: ForeignLanguage.current.identifier))
+        print("[Traductor] Dos iPhones: conectado con \(peerName ?? "?"); yo hablo \(ConversationLanguage.mine.identifier)")
+        link.send(PeerMessage(kind: .hello, speakerDirection: myDirection, language: ConversationLanguage.mine.identifier))
         // La pantalla no se apaga sola mientras se conversa.
         UIApplication.shared.isIdleTimerDisabled = true
         startAudio()
@@ -114,11 +120,11 @@ final class TwoPhoneSession {
         print("[Traductor] Dos iPhones: recibido \(message.kind.rawValue)")
         switch message.kind {
         case .hello:
-            peerDirection = message.speakerDirection
             adoptPeerLanguage(from: message)
         case .phrase:
             guard let original = message.original else { return }
-            let direction = message.speakerDirection ?? peerDirection ?? (myDirection == .spanishToForeign ? .foreignToSpanish : .spanishToForeign)
+            // Lo dice el otro en su idioma, traducido al mío.
+            let direction = peerDirection
             guard let translation = message.translation else {
                 translateForPeer(original, direction: direction)
                 return
@@ -146,20 +152,20 @@ final class TwoPhoneSession {
         }
     }
 
-    /// Si el otro es quien no habla español, su idioma es el de la conversación: este iPhone lo
-    /// adopta como "idioma de la otra persona" (así no hay que elegir lo mismo a mano en los dos).
-    /// Vale aunque el motor ya esté en marcha: aquí el motor reconoce español, y la traducción y
-    /// la voz leen el idioma en cada frase.
+    /// El idioma del otro (su `hello`) pasa a ser el "idioma de la otra persona" de este iPhone:
+    /// así no hay que elegirlo a mano. Vale aunque el motor ya esté en marcha: el motor reconoce
+    /// el idioma del dueño, y la traducción y la voz leen el del otro en cada frase.
     private func adoptPeerLanguage(from message: PeerMessage) {
-        guard message.speakerDirection == .foreignToSpanish, myDirection == .spanishToForeign,
-              let identifier = message.language else { return }
-        let language = ForeignLanguage(identifier: identifier)
-        guard language.translationLanguage != ForeignLanguage.current.translationLanguage else { return }
+        guard let identifier = message.language else { return }
+        let language = ConversationLanguage(identifier: identifier)
+        peerLanguage = language
+        guard language.languageCode != ConversationLanguage.mine.languageCode,
+              language.translationLanguage != ConversationLanguage.current.translationLanguage else { return }
         print("[Traductor] Dos iPhones: el otro habla \(identifier) → se adopta")
-        UserDefaults.standard.set(language == .english ? "" : identifier, forKey: ForeignLanguage.storageKey)
+        ConversationLanguage.set(language, mine: false)
         Task {
             if !(await language.isReady()) {
-                lastError = "Para traducir al \(language.name), descárgalo: sal de este modo y toca \(language.shortName) → ES en la pantalla principal (o \(ForeignLanguage.translationSettingsPath))."
+                lastError = "Para traducir al \(language.name), descárgalo: sal de este modo y toca \(language.shortName) → \(ConversationLanguage.mine.shortName) en la pantalla principal (o \(ConversationLanguage.translationSettingsPath)). Mientras, traduce el otro iPhone."
             }
         }
     }
@@ -201,7 +207,7 @@ final class TwoPhoneSession {
                 ))
                 // Para que el otro no se quede en "Traduciendo…".
                 link.send(PeerMessage(kind: .translated, speakerDirection: direction, original: original, translation: "(sin traducir)"))
-                lastError = "Ninguno de los dos iPhones tiene descargado el \(ForeignLanguage.current.name). Descárgalo tocando \(ForeignLanguage.current.shortName) → ES en la pantalla principal."
+                lastError = "Ninguno de los dos iPhones puede traducir entre el \(ConversationLanguage.current.name) y el \(ConversationLanguage.mine.name). Descargadlos tocando \(ConversationLanguage.current.shortName) → \(ConversationLanguage.mine.shortName) en la pantalla principal."
             }
         }
     }
@@ -391,7 +397,7 @@ final class TwoPhoneSession {
             if case .translationFailed = error, case .connected = link.status, let text = lastFinalText {
                 lastFinalText = nil
                 print("[Traductor] Dos iPhones: no se pudo traducir aquí, se pide al otro iPhone")
-                lastError = "Tu iPhone no tiene descargado el \(ForeignLanguage.current.name): lo traduce el otro iPhone."
+                lastError = "Tu iPhone no tiene descargado el \(ConversationLanguage.current.name): lo traduce el otro iPhone."
                 link.send(PeerMessage(kind: .phrase, speakerDirection: myDirection, original: text, translation: nil))
                 transcript = ""
                 return
@@ -456,7 +462,7 @@ final class TwoPhoneSession {
         UIApplication.shared.isIdleTimerDisabled = false
         conversationStore.save(exchanges, title: (conversationPeerName ?? peerName).map { "Con \($0)" })
         exchanges = []
-        peerDirection = nil
+        peerLanguage = nil
         peerName = nil
         conversationPeerName = nil
         isAskingContinueOrNew = false

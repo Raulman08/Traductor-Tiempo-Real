@@ -39,7 +39,7 @@ enum ConversationAssistant {
     static func summarize(_ conversation: SavedConversation) async throws -> String {
         try await ask(
             """
-            Resume la conversación en español. Empieza con una frase sobre el tema general y \
+            Resume la conversación en \(userLanguage(of: conversation).name). Empieza con una frase sobre el tema general y \
             después da los puntos clave en una lista con guiones. Incluye fechas, horas, cifras, \
             precios, nombres y direcciones si aparecen. Sé breve.
             """,
@@ -53,27 +53,30 @@ enum ConversationAssistant {
     }
 
     /// Para el repaso (paso 12): cada palabra o expresión de un texto en el idioma que se aprende,
-    /// con su traducción y una explicación en español, más un consejo de pronunciación (y un
-    /// ejemplo si es una palabra suelta). Devuelve `StudyExplanation` en JSON, para guardarlo en la
+    /// con su traducción y una explicación en el idioma del usuario (`explainIn`), más cómo suena
+    /// (y un ejemplo si es una palabra suelta). Devuelve `StudyExplanation` en JSON, para guardarlo en la
     /// tarjeta; la pantalla lo dibuja con formato (`StudyExplanationView`).
     /// `context`: si es una parte de una frase, la frase completa, para explicar el sentido que
     /// tiene AHÍ (una palabra puede significar cosas distintas según la frase).
     ///
-    /// Solo el idioma que se aprende: la traducción al español va como referencia y se pide no
-    /// explicarla (el usuario es nativo, 26/10/2026).
+    /// Solo el idioma que se aprende: la traducción va como referencia y se pide no explicarla (el
+    /// usuario es nativo, 26/10/2026). Hasta el 01/11/2026 el usuario era siempre hispanohablante.
     static func explain(
         _ text: String,
-        spanish: String,
-        language: ForeignLanguage,
+        meaning: String,
+        language: ConversationLanguage,
+        explainIn native: ConversationLanguage = .mine,
         context: String? = nil
     ) async throws -> String {
         let name = language.name
+        let nativeName = native.name
         let session = LanguageModelSession(
             instructions: """
-                Eres un profesor de \(name) para hispanohablantes. Explicas en español, breve y \
-                práctico, SOLO el \(name): palabras, expresiones, gramática y pronunciación del \
-                texto en \(name). El alumno es nativo de español: nunca expliques el texto en \
-                español ni su vocabulario o gramática.
+                Eres un profesor de \(name) para personas que hablan \(nativeName). Escribe todas \
+                las explicaciones y traducciones en \(nativeName), breve y práctico, y explica SOLO \
+                el \(name): palabras, expresiones, gramática y pronunciación del texto en \(name). \
+                El alumno es nativo de \(nativeName): nunca expliques el texto en \(nativeName) ni \
+                su vocabulario o gramática.
                 """
         )
         let contextLine = context.map {
@@ -81,13 +84,14 @@ enum ConversationAssistant {
         } ?? ""
         let prompt = contextLine + """
             Texto en \(name) que hay que explicar: "\(text)"
-            (Su traducción al español, solo para que sepas qué significa; no la expliques: \
-            "\(spanish)")
+            (Su traducción al \(nativeName), solo para que sepas qué significa; no la expliques: \
+            "\(meaning)")
 
             Explica palabra a palabra (o por expresiones, si van juntas), en orden: cada una con \
-            su traducción al español con el sentido que tiene en este texto (fíjate en la \
-            traducción de la frase entera para elegirla), una explicación breve de su uso o \
-            gramática en \(name) y cómo suena escrita con letras del español.\(romanizationNote(for: language))
+            su traducción al \(nativeName) con el sentido que tiene en este texto (fíjate en la \
+            traducción de la frase entera para elegirla), una explicación breve en \(nativeName) \
+            de su uso o gramática en \(name) y cómo suena escrita con las letras y la forma de \
+            leer del \(nativeName).\(romanizationNote(for: language))
             """
         let response = try await session.respond(to: prompt, generating: StudyExplanation.self)
         return response.content.encoded
@@ -95,7 +99,7 @@ enum ConversationAssistant {
 
     /// Para idiomas que no usan el alfabeto latino: la transcripción habitual (pinyin con tonos,
     /// rōmaji…), que es lo que permite leerlo.
-    private static func romanizationNote(for language: ForeignLanguage) -> String {
+    private static func romanizationNote(for language: ConversationLanguage) -> String {
         switch language.languageCode {
         case "zh": " En cada palabra, pon el pinyin con sus tonos."
         case "ja": " En cada palabra, pon la lectura en rōmaji."
@@ -105,17 +109,23 @@ enum ConversationAssistant {
         }
     }
 
+    /// El idioma del usuario en esa conversación (las de antes del 01/11/2026, español).
+    private static func userLanguage(of conversation: SavedConversation) -> ConversationLanguage {
+        conversation.exchanges.first?.myLanguage ?? .spanish
+    }
+
     private static func instructions(for conversation: SavedConversation) -> String {
         // El idioma de la otra persona en esa conversación (las antiguas, inglés).
-        let language = conversation.exchanges.first?.language.name ?? ForeignLanguage.english.name
+        let language = conversation.exchanges.first?.language.name ?? ConversationLanguage.english.name
+        let mine = userLanguage(of: conversation).name
         return """
-        Ayudas a una persona hispanohablante a repasar una conversación que tuvo con alguien que \
-        hablaba en \(language). Responde siempre en español, de forma breve y concreta. Usa solo la \
-        información de la conversación; si algo no aparece en ella, dilo claramente en vez de \
-        inventarlo.
+        Ayudas a una persona que habla \(mine) a repasar una conversación que tuvo con alguien \
+        que hablaba en \(language). Responde siempre en \(mine), de forma breve y concreta. Usa \
+        solo la información de la conversación; si algo no aparece en ella, dilo claramente en \
+        vez de inventarlo.
 
         Conversación, frase a frase en el idioma en que se dijo ("Otra persona" habla en \(language); \
-        "Yo" es la persona a la que ayudas y habla en español):
+        "Yo" es la persona a la que ayudas y habla en \(mine)):
         \(transcript(for: conversation))
         """
     }

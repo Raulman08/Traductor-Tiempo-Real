@@ -134,7 +134,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     /// Del glosario, leído al arrancar: para corregir cada frase al cerrarla.
     private var glossaryTerms: [String] = []
 
-    convenience init(direction: TranslationDirection = .foreignToSpanish, speaksTranslation: Bool = true) {
+    convenience init(direction: TranslationDirection = .otherToMine, speaksTranslation: Bool = true) {
         self.init(directions: [direction], speaksTranslation: speaksTranslation)
     }
 
@@ -243,8 +243,8 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         }
         logStep("transcriptores creados (\(transcribers.count))")
         // El modelo de cada idioma se descarga una vez; las siguientes sesiones ya lo tienen. Con
-        // el tope de 5 idiomas por app, primero se hace sitio (ver `ForeignLanguage`).
-        await ForeignLanguage.makeRoomForSpeechModels(keeping: supportedLocales + [Locale(identifier: "es-ES")])
+        // el tope de 5 idiomas por app, primero se hace sitio (ver `ConversationLanguage`).
+        await ConversationLanguage.makeRoomForSpeechModels(keeping: supportedLocales + [ConversationLanguage.mine.locale])
         if let installation = try await AssetInventory.assetInstallationRequest(supporting: transcribers) {
             continuation.yield(.failure(.recognitionFailed("Descargando el modelo de voz (solo la primera vez)…")))
             try await installation.downloadAndInstall()

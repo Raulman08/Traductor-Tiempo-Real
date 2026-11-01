@@ -4,30 +4,47 @@ import NaturalLanguage
 import Speech
 @preconcurrency import Translation
 
-/// El idioma de la otra persona. El usuario habla siempre español (decisión del 23/10/2026); lo
-/// que se elige es el otro lado: inglés (por defecto), chino, francés… cualquiera que el iPhone
-/// sepa reconocer, traducir al español y decir en voz alta (`available()`).
+/// Un idioma de la conversación. Hay dos, los dos a elegir (01/11/2026, "Idiomas libres"):
+/// - **`mine`**: el del usuario (español por defecto). Hasta el 01/11/2026 era siempre español.
+/// - **`current`**: el de la otra persona (inglés por defecto). Antes se llamaba `ForeignLanguage`.
+/// Cualquiera que el iPhone sepa reconocer, traducir al otro y decir en voz alta (`available()`).
 ///
-/// Se guarda en `UserDefaults` y lo leen los motores al arrancar (`TranslationDirection` lo
-/// consulta en cada propiedad): se cambia solo con la conversación parada, para que
+/// Se guardan en `UserDefaults` y los leen los motores al arrancar (`TranslationDirection` los
+/// consulta en cada propiedad): se cambian solo con la conversación parada, para que
 /// reconocedor, traducción y voz nunca vayan con idiomas distintos.
-///
-/// Si algún día se quieren los dos idiomas libres (p. ej. inglés ↔ chino), ver el prompt en
-/// docs/MEJORAS.md, "Idiomas libres (futuro)".
-nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
+nonisolated struct ConversationLanguage: Hashable, Sendable, Identifiable {
     /// Identificador del reconocedor de voz, con región: "en-US", "zh-CN", "fr-FR"…
     let identifier: String
 
     var id: String { identifier }
 
-    static let english = ForeignLanguage(identifier: "en-US")
+    static let english = ConversationLanguage(identifier: "en-US")
+    static let spanish = ConversationLanguage(identifier: "es-ES")
+    /// El de la otra persona. Nombre de antes ("foreignLanguage"), para conservar lo elegido.
     static let storageKey = "foreignLanguage"
+    /// El del usuario.
+    static let mineStorageKey = "myLanguage"
 
-    /// El elegido ahora (inglés si nunca se ha cambiado). `UserDefaults` se puede leer desde
+    /// El de la otra persona (inglés si nunca se ha cambiado). `UserDefaults` se puede leer desde
     /// cualquier hilo: lo leen también los motores fuera del main actor.
-    static var current: ForeignLanguage {
+    static var current: ConversationLanguage {
         guard let stored = UserDefaults.standard.string(forKey: storageKey), !stored.isEmpty else { return .english }
-        return ForeignLanguage(identifier: stored)
+        return ConversationLanguage(identifier: stored)
+    }
+
+    /// El del usuario (español si nunca se ha cambiado).
+    static var mine: ConversationLanguage {
+        guard let stored = UserDefaults.standard.string(forKey: mineStorageKey), !stored.isEmpty else { return .spanish }
+        return ConversationLanguage(identifier: stored)
+    }
+
+    /// Guarda uno de los dos ("" = el de por defecto, para no fijar nada sin querer).
+    static func set(_ language: ConversationLanguage, mine: Bool) {
+        if mine {
+            UserDefaults.standard.set(language == .spanish ? "" : language.identifier, forKey: mineStorageKey)
+        } else {
+            UserDefaults.standard.set(language == .english ? "" : language.identifier, forKey: storageKey)
+        }
     }
 
     var locale: Locale { Locale(identifier: identifier) }
@@ -97,31 +114,31 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
     /// Frase corta en este idioma para precalentar la voz (la primera síntesis es la más lenta).
     var warmUpPhrase: String {
         [
-            "en": "Hello.", "fr": "Bonjour.", "de": "Hallo.", "it": "Ciao.", "pt": "Olá.",
+            "es": "Hola.", "en": "Hello.", "fr": "Bonjour.", "de": "Hallo.", "it": "Ciao.", "pt": "Olá.",
             "zh": "你好。", "ja": "こんにちは。", "ko": "안녕하세요.", "ru": "Привет.", "ar": "مرحبا.",
             "nl": "Hallo.", "pl": "Cześć.", "tr": "Merhaba.", "uk": "Привіт.", "hi": "नमस्ते।",
             "th": "สวัสดี", "vi": "Xin chào.", "id": "Halo.", "sv": "Hej.", "da": "Hej.",
         ][languageCode] ?? "OK."
     }
 
-    /// Los idiomas que este iPhone sabe reconocer, traducir al español y decir en voz alta,
-    /// ordenados por nombre. Tarda (pregunta a varios servicios del sistema): llamarlo fuera de
-    /// la pantalla principal, al abrir el selector. En el main actor por `EngineConfiguration`.
+    /// Los idiomas que este iPhone sabe reconocer, traducir a `partner` y decir en voz alta,
+    /// ordenados por nombre, sin el propio `partner`. Para elegir el de la otra persona, `partner`
+    /// es el del usuario, y al revés. Tarda (pregunta a varios servicios del sistema): llamarlo
+    /// al abrir el selector. En el main actor por `EngineConfiguration`.
     @MainActor
-    static func available() async -> [ForeignLanguage] {
+    static func available(pairedWith partner: ConversationLanguage) async -> [ConversationLanguage] {
         let recognizable = await recognizableLocales()
         let voiceLanguages = Set(AVSpeechSynthesisVoice.speechVoices().map(\.language))
         let voiceCodes = Set(voiceLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier })
         let availability = LanguageAvailability()
-        let spanish = Locale.Language(identifier: "es")
-        var result: [ForeignLanguage] = []
+        var result: [ConversationLanguage] = []
         var seen = Set<String>()
         for locale in recognizable {
-            let language = ForeignLanguage(identifier: locale.identifier(.bcp47))
-            guard language.languageCode != "es",
+            let language = ConversationLanguage(identifier: locale.identifier(.bcp47))
+            guard language.languageCode != partner.languageCode,
                   seen.insert(language.identifier).inserted,
                   voiceCodes.contains(language.languageCode) else { continue }
-            let status = await availability.status(from: language.translationLanguage, to: spanish)
+            let status = await availability.status(from: language.translationLanguage, to: partner.translationLanguage)
             guard status != .unsupported else { continue }
             result.append(language)
         }
@@ -133,24 +150,24 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
     /// Lo avisa `LanguageSetupView` al terminar de descargarse la traducción: las vistas ocultas
     /// de traducción se activan entonces (antes lo comprobaban cada 3 s, gastando batería sin
     /// parar mientras faltaba un idioma, 26/10/2026).
-    static let translationDownloaded = Notification.Name("ForeignLanguage.translationDownloaded")
+    static let translationDownloaded = Notification.Name("ConversationLanguage.translationDownloaded")
 
     /// Dónde descargar la traducción a mano, si el aviso del sistema no sale o no termina.
     static let translationSettingsPath = "Ajustes → Apps → Traducir → Idiomas descargados"
 
-    /// Si la traducción con el español ya está descargada en el iPhone.
+    /// Si la traducción con `partner` (por defecto, el idioma del usuario) ya está descargada.
     ///
     /// `LanguageAvailability` a veces dice que no aunque lo esté: con el inglés, que traducía sin
     /// conexión, y con el chino, "no descargado" al abrir la app y "descargado" al elegirlo
     /// (27/10/2026). En iOS 26, si dice que no, se comprueba de verdad: una sesión con lo
     /// instalado (`installedSource`, que nunca saca avisos) traduce una palabra; si puede, está.
-    func isTranslationInstalled() async -> Bool {
-        let spanish = Locale.Language(identifier: "es")
-        if await LanguageAvailability().status(from: translationLanguage, to: spanish) == .installed {
+    func isTranslationInstalled(with partner: ConversationLanguage = .mine) async -> Bool {
+        let target = partner.translationLanguage
+        if await LanguageAvailability().status(from: translationLanguage, to: target) == .installed {
             return true
         }
         guard #available(iOS 26.0, *) else { return false }
-        return await Self.canTranslate(warmUpPhrase, from: translationLanguage, to: spanish)
+        return await Self.canTranslate(warmUpPhrase, from: translationLanguage, to: target)
     }
 
     @available(iOS 26.0, *)
@@ -178,7 +195,7 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
     /// iOS deja a cada app como mucho 5 idiomas de reconocimiento reservados a la vez ("Too many
     /// allocated locales, 5 maximum", 24/10/2026, al probar varios idiomas). Antes de descargar
     /// uno nuevo se liberan los que no hacen falta, solo los justos: nunca los de `keeping` (el
-    /// español y el que se va a usar), y el inglés el último. Uno liberado se vuelve a descargar
+    /// idioma del usuario y el que se va a usar), y el inglés el último. Uno liberado se vuelve a descargar
     /// si se elige otra vez.
     @available(iOS 26.0, *)
     static func makeRoomForSpeechModels(keeping: [Locale]) async {
@@ -206,10 +223,13 @@ nonisolated struct ForeignLanguage: Hashable, Sendable, Identifiable {
 
     /// Todo listo para usarlo sin conexión.
     @MainActor
-    func isReady() async -> Bool {
+    /// Este idioma con `partner` (por defecto, el del usuario): los reconocimientos de los dos y
+    /// la traducción entre ellos.
+    func isReady(with partner: ConversationLanguage = .mine) async -> Bool {
         let speech = await isSpeechModelInstalled()
-        let translation = await isTranslationInstalled()
-        return speech && translation
+        let partnerSpeech = await partner.isSpeechModelInstalled()
+        let translation = await isTranslationInstalled(with: partner)
+        return speech && partnerSpeech && translation
     }
 
     /// Con el motor nuevo (iOS 26), los de `SpeechTranscriber`; si no, los de

@@ -46,13 +46,13 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     /// Un puente por sentido, cada uno drenado por su propia vista oculta
     /// (`TranslationSessionHost(direction:)` en `ContentView`): una `TranslationSession` solo
     /// traduce el par con el que se creó.
-    private static let foreignToSpanish = TranslationBridge(direction: .foreignToSpanish)
-    private static let spanishToForeign = TranslationBridge(direction: .spanishToForeign)
+    private static let otherToMine = TranslationBridge(direction: .otherToMine)
+    private static let mineToOther = TranslationBridge(direction: .mineToOther)
 
     static func bridge(for direction: TranslationDirection) -> TranslationBridge {
         switch direction {
-        case .foreignToSpanish: foreignToSpanish
-        case .spanishToForeign: spanishToForeign
+        case .otherToMine: otherToMine
+        case .mineToOther: mineToOther
         }
     }
 
@@ -113,15 +113,22 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     /// de siempre; si no, con una sesión propia (iOS 26; en iOS 18 no se puede).
     /// `@concurrent`: fuera del hilo principal (ver `translateDirectly`).
     @concurrent
-    static func translate(_ text: String, direction: TranslationDirection, language: ForeignLanguage) async throws -> String {
-        if language.translationLanguage == ForeignLanguage.current.translationLanguage {
+    /// `language`: el de la otra persona (o el que se aprende); `mine`: el del usuario (o el del
+    /// significado, en el Repaso).
+    static func translate(
+        _ text: String,
+        direction: TranslationDirection,
+        language: ConversationLanguage,
+        mine: ConversationLanguage = .mine
+    ) async throws -> String {
+        if language.translationLanguage == ConversationLanguage.current.translationLanguage,
+           mine.translationLanguage == ConversationLanguage.mine.translationLanguage {
             return try await bridge(for: direction).translate(text)
         }
         guard #available(iOS 26.0, *) else { throw TranslationBridgeError.otherLanguage(language.name) }
-        let spanish = Locale.Language(identifier: "es")
-        let (source, target) = direction == .foreignToSpanish
-            ? (language.translationLanguage, spanish)
-            : (spanish, language.translationLanguage)
+        let (source, target) = direction == .otherToMine
+            ? (language.translationLanguage, mine.translationLanguage)
+            : (mine.translationLanguage, language.translationLanguage)
         let session = TranslationSession(installedSource: source, target: target)
         return try await session.translate(text).targetText
     }
@@ -146,7 +153,7 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     @available(iOS 26.0, *)
     @concurrent
     private func translateDirectly(_ text: String) async throws -> String {
-        let language = ForeignLanguage.current.identifier
+        let language = ConversationLanguage.current.identifier
         let existing = directSession.withLockUnchecked { stored -> TranslationSession? in
             guard let stored, stored.language == language else { return nil }
             return stored.session as? TranslationSession

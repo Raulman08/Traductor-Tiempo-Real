@@ -7,12 +7,12 @@ struct TwoPhoneView: View {
     @State private var session: TwoPhoneSession
     @Environment(\.dismiss) private var dismiss
     @AppStorage("twoPhone.displayName") private var displayName = ""
-    /// El idioma que no es español (el mismo ajuste que "EN → ES" en la pantalla principal).
-    @AppStorage(ForeignLanguage.storageKey) private var foreignLanguageID = ""
+    /// El idioma del dueño (el mismo ajuste que "Tú hablas" en la pantalla principal).
+    @AppStorage(ConversationLanguage.mineStorageKey) private var myLanguageID = ""
     @State private var showLanguagePicker = false
 
-    private var foreignLanguage: ForeignLanguage {
-        foreignLanguageID.isEmpty ? .english : ForeignLanguage(identifier: foreignLanguageID)
+    private var myLanguage: ConversationLanguage {
+        myLanguageID.isEmpty ? .spanish : ConversationLanguage(identifier: myLanguageID)
     }
 
     init(conversationStore: ConversationStore) {
@@ -61,7 +61,9 @@ struct TwoPhoneView: View {
                 Text("Si empiezas una nueva, la anterior se guarda en Conversaciones guardadas.")
             }
             .sheet(isPresented: $showLanguagePicker) {
-                LanguagePickerView(selectedID: $foreignLanguageID)
+                NavigationStack {
+                    LanguagePickerView(role: .mine)
+                }
             }
         }
     }
@@ -99,33 +101,24 @@ struct TwoPhoneView: View {
     private var setupView: some View {
         Form {
             Section {
-                Picker("Yo hablo", selection: $session.myDirection) {
-                    Text("Español").tag(TranslationDirection.spanishToForeign)
-                    Text("Otro idioma").tag(TranslationDirection.foreignToSpanish)
-                }
-                .pickerStyle(.segmented)
-                if session.myDirection == .foreignToSpanish {
-                    Button {
-                        showLanguagePicker = true
-                    } label: {
-                        HStack {
-                            Text("Idioma")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Text(foreignLanguage.displayName)
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right")
-                                .font(.footnote)
-                                .foregroundStyle(.tertiary)
-                        }
+                Button {
+                    showLanguagePicker = true
+                } label: {
+                    HStack {
+                        Text("Hablo")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Text(myLanguage.displayName)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote)
+                            .foregroundStyle(.tertiary)
                     }
                 }
             } header: {
-                Text("Yo hablo")
+                Text("Tu idioma")
             } footer: {
-                Text(session.myDirection == .spanishToForeign
-                     ? "El idioma de la otra persona se toma de su iPhone al conectar: allí elige «Otro idioma» y el suyo."
-                     : "En el otro iPhone, la otra persona elige «Español».")
+                Text("Cada uno habla el suyo, el que sea: al conectar, cada iPhone se entera del idioma del otro.")
             }
             Section {
                 TextField("Tu nombre (lo verá el otro iPhone)", text: $displayName)
@@ -203,13 +196,13 @@ struct TwoPhoneView: View {
             VStack(spacing: 4) {
                 Text("Conectado con \(peerName)")
                     .font(.system(size: 15, weight: .semibold))
-                if let direction = session.peerDirection {
-                    Text("Tú: \(Self.languageName(session.myDirection)) · \(peerName): \(Self.languageName(direction))")
+                if let peerLanguage = session.peerLanguage {
+                    Text("Tú: \(ConversationLanguage.mine.name) · \(peerName): \(peerLanguage.name)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 if session.bothSpeakSameLanguage {
-                    Label("Los dos habéis elegido lo mismo: uno tiene que hablar «Español» y el otro «Otro idioma». Salid y cambiadlo.", systemImage: "exclamationmark.triangle")
+                    Label("Los dos habéis elegido el mismo idioma: no hay nada que traducir. Si no es así, salid y cambiad «Tu idioma».", systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 }
@@ -351,6 +344,6 @@ struct TwoPhoneView: View {
     }
 
     static func languageName(_ direction: TranslationDirection) -> String {
-        direction == .spanishToForeign ? "español" : ForeignLanguage.current.name
+        direction.sourceLanguage.name
     }
 }

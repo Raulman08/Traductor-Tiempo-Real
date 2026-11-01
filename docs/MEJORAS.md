@@ -2689,6 +2689,9 @@ las conversaciones guardadas de antes siguen ahí.
 
 ## Idiomas libres (futuro)
 
+> **HECHO el 01/11/2026** — ver "Idiomas libres: los dos idiomas a elegir" al final. El prompt de
+> abajo queda como historia.
+
 Hoy el usuario habla siempre español y solo se elige el idioma de la otra persona. Si algún día
 se quiere cualquier par (inglés ↔ chino, francés ↔ alemán…), este sería el plan:
 
@@ -3091,3 +3094,40 @@ no entienden `translated` (lo ignoran).
 botón por idioma no era práctico, y con los dos idiomas a elegir (ver "Idiomas libres") empezar sin
 abrir la app no deja elegirlos. Se quitan `LanguageEntity` y el control configurable. Siri, Atajos y
 el botón de Acción siguen empezando en segundo plano.
+
+## Idiomas libres: los dos idiomas a elegir (01/11/2026)
+
+**Decisión del usuario:** para poder venderla a cualquiera, el idioma del usuario también se elige
+(antes siempre español). Es el cambio del prompt "Idiomas libres (futuro)".
+
+### Qué se ha hecho
+- **`ConversationLanguage`** (antes `ForeignLanguage`, archivo renombrado): `mine` (el del usuario,
+  `UserDefaults` "myLanguage", español por defecto) y `current` (el de la otra persona,
+  "foreignLanguage", inglés por defecto); `set(_:mine:)`. `available(pairedWith:)`,
+  `isTranslationInstalled(with:)` e `isReady(with:)` trabajan con el par, no con el español.
+- **`TranslationDirection`**: `otherToMine` / `mineToOther` (mismos valores en disco de siempre),
+  con `sourceLanguage` / `targetLanguage`; ya no hay ningún idioma escrito a mano.
+- **Frases guardadas** (`ConversationExchange`): `spanish` → `mine` (en disco sigue "spanish") y
+  `myLanguage` nuevo (las de antes: español). **Repaso** (`StudyCard`): `spanish` → `meaning` (en
+  disco "spanish") y `meaningLanguage` (las de antes: español). Pruebas de compatibilidad.
+- **Pantalla:** "EN → ES" muestra los dos idiomas y abre **Idiomas** (`LanguagesView`): "Tú
+  hablas", "La otra persona habla" (cada uno con su lista, `LanguagePickerView(role:)`, y su
+  descarga, `LanguageSetupView(language:partner:)`) e "Intercambiar idiomas". Textos con el idioma
+  del usuario (Responder, Detectar idioma, pie, "Frase completa en…", significado en el Repaso).
+- **IA:** resumen, preguntas y "Explicar con IA" en el idioma del usuario (el de la conversación o
+  el del significado de la tarjeta), sin dar por hecho que es hispanohablante.
+- **Dos iPhones:** cada uno habla el suyo ("Tu idioma"); el `hello` lleva el idioma de quien lo
+  envía y el otro lo adopta como "idioma de la otra persona". Vale cualquier par (chino ↔ francés).
+  Se quita "Español / Otro idioma". Los dos iPhones con esta versión.
+
+### Pendiente para venderla fuera de España
+- **La interfaz sigue en español** (botones, menús, avisos). Para cualquier persona del mundo hay
+  que traducir la app (catálogo `.xcstrings`; al menos inglés). Siguiente paso propuesto.
+- Las guías de "Explicar con IA" (`@Guide`) están escritas en español con ejemplos de inglés para
+  hispanohablantes: el modelo responde en el idioma del usuario, pero los ejemplos de pronunciación
+  convendría adaptarlos.
+
+### Cómo probarlo
+Regenerar el proyecto (archivo renombrado). Cmd+U. Tocar "EN → ES" → Idiomas → "Tú hablas":
+francés, "La otra persona": alemán → hablar en alemán: sale en francés. Intercambiar. Volver a
+español/inglés: todo como antes; conversaciones y Repaso de antes intactos.

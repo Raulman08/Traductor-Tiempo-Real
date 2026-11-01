@@ -23,7 +23,7 @@ extension SavedConversation {
 
 extension ConversationExchange {
     func matches(_ query: String) -> Bool {
-        foreign.localizedStandardContains(query) || spanish.localizedStandardContains(query)
+        foreign.localizedStandardContains(query) || mine.localizedStandardContains(query)
     }
 }
 

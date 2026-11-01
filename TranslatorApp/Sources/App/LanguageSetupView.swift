@@ -12,7 +12,9 @@ import SwiftUI
 ///   se descargaba (bug 24/10/2026, japonés). Apple no da el progreso: se comprueba cada 2 s si ya
 ///   está, y se explica dónde descargarlo a mano si el aviso no sale o no termina.
 struct LanguageSetupView: View {
-    let language: ForeignLanguage
+    let language: ConversationLanguage
+    /// El otro idioma de la conversación: la traducción tiene que ser entre los dos.
+    var partner: ConversationLanguage = .mine
     let onDone: () -> Void
 
     private enum Part: Equatable {
@@ -52,7 +54,7 @@ struct LanguageSetupView: View {
             } header: {
                 Text("Traducción")
             } footer: {
-                Text("Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en \(ForeignLanguage.translationSettingsPath) → \(language.name.prefix(1).uppercased() + language.name.dropFirst()), y vuelve aquí.")
+                Text("Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en \(ConversationLanguage.translationSettingsPath) → \(language.name.prefix(1).uppercased() + language.name.dropFirst()), y vuelve aquí.")
             }
 
             Section {
@@ -72,7 +74,7 @@ struct LanguageSetupView: View {
             } catch {
                 // Cancelado o sin aviso: que no se quede "Descargando…" para siempre.
                 print("[Traductor] Descarga de la traducción (\(language.identifier)): \(error)")
-                if !(await language.isTranslationInstalled()) {
+                if !(await language.isTranslationInstalled(with: partner)) {
                     translation = .failed("No se ha podido descargar desde aquí. Descárgala en Ajustes (abajo).")
                 }
             }
@@ -84,13 +86,13 @@ struct LanguageSetupView: View {
         .task {
             // La traducción: se pide al abrir y se va comprobando hasta que esté (la descarga
             // la hace el sistema, también si se hace desde Ajustes).
-            translation = await language.isTranslationInstalled() ? .installed : .missing
+            translation = await language.isTranslationInstalled(with: partner) ? .installed : .missing
             if translation == .missing { requestTranslationDownload() }
             while !Task.isCancelled, translation != .installed {
                 try? await Task.sleep(for: .seconds(2))
-                if await language.isTranslationInstalled() {
+                if await language.isTranslationInstalled(with: partner) {
                     translation = .installed
-                    NotificationCenter.default.post(name: ForeignLanguage.translationDownloaded, object: nil)
+                    NotificationCenter.default.post(name: ConversationLanguage.translationDownloaded, object: nil)
                 }
             }
         }
@@ -138,7 +140,7 @@ struct LanguageSetupView: View {
         if translationRequest == nil {
             translationRequest = TranslationSession.Configuration(
                 source: language.translationLanguage,
-                target: Locale.Language(identifier: "es")
+                target: partner.translationLanguage
             )
         } else {
             // Volver a lanzar el aviso.
@@ -157,7 +159,7 @@ struct LanguageSetupView: View {
                 speech = .failed("Este iPhone no reconoce el \(language.name).")
                 return
             }
-            await ForeignLanguage.makeRoomForSpeechModels(keeping: [locale, Locale(identifier: "es-ES")])
+            await ConversationLanguage.makeRoomForSpeechModels(keeping: [locale, partner.locale])
             let transcriber = SpeechTranscriber(
                 locale: locale,
                 transcriptionOptions: [],

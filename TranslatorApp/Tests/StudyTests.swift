@@ -23,7 +23,7 @@ struct StudyTests {
 
     @Test("Una frase en chino se guarda y se lee con su idioma")
     func roundTripWithLanguage() throws {
-        let card = StudyCard(foreign: "谢谢", spanish: "Gracias", language: ForeignLanguage(identifier: "zh-CN"))
+        let card = StudyCard(foreign: "谢谢", meaning: "Gracias", language: ConversationLanguage(identifier: "zh-CN"))
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let decoder = JSONDecoder()
@@ -42,7 +42,7 @@ struct StudyTests {
 
     @Test("Chino: se compara carácter a carácter, aunque el reconocedor parta distinto")
     func chineseByCharacters() {
-        let chinese = ForeignLanguage(identifier: "zh-CN")
+        let chinese = ConversationLanguage(identifier: "zh-CN")
         let heard = [SpeechPractice.HeardWord(word: "今", confidence: 0.9), SpeechPractice.HeardWord(word: "天很好", confidence: 0.9)]
         let score = PracticeScoring.score(target: "今天很好。", heard: heard, heardText: "今天很好", language: chinese)
         #expect(score.isCorrect)
@@ -51,7 +51,7 @@ struct StudyTests {
 
     @Test("Chino: si falta media frase, no vale")
     func chineseMissingPart() {
-        let chinese = ForeignLanguage(identifier: "zh-CN")
+        let chinese = ConversationLanguage(identifier: "zh-CN")
         let score = PracticeScoring.score(target: "我今天很好", heard: [], heardText: "我", language: chinese)
         #expect(!score.isCorrect)
     }
