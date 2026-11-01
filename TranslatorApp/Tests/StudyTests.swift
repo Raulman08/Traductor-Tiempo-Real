@@ -88,3 +88,22 @@ struct StudyExplanationTests {
         #expect(StudyExplanation.decode("**Hello**: Saludo común") == nil)
     }
 }
+
+@Suite("Repaso en el idioma principal")
+struct StudyLocalizationTests {
+    @Test("Al cambiar de idioma principal se guarda el significado de antes y se recupera al volver")
+    func switchAndBack() {
+        var card = StudyCard(foreign: "你好", meaning: "Hola", language: ConversationLanguage(identifier: "zh-CN"), meaningLanguage: .spanish)
+        card.setExplanation("Explicación en español", in: .spanish)
+        card.switchMeaning(to: .english, meaning: "Hello")
+        #expect(card.meaning == "Hello")
+        #expect(card.meaningLanguage == .english)
+        #expect(card.explanation == nil)
+        #expect(card.savedMeaning(in: .spanish) == "Hola")
+
+        card.switchMeaning(to: .spanish, meaning: card.savedMeaning(in: .spanish) ?? "")
+        #expect(card.meaning == "Hola")
+        #expect(card.explanation == "Explicación en español")
+        #expect(card.savedMeaning(in: .english) == "Hello")
+    }
+}

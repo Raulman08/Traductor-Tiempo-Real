@@ -9,13 +9,21 @@ struct StudyCard: Identifiable, Codable, Hashable {
     /// En el idioma que se aprende. Hasta el 23/10/2026 era siempre inglés y se llamaba
     /// `english`: en disco se sigue guardando con ese nombre.
     let foreign: String
-    /// Su significado, en el idioma del usuario. Hasta el 01/11/2026 siempre en español y se
-    /// llamaba `spanish`: en disco se sigue guardando con ese nombre.
-    let meaning: String
+    /// Su significado, en el idioma principal del usuario. Hasta el 01/11/2026 siempre en español
+    /// y se llamaba `spanish`: en disco se sigue guardando con ese nombre. Si el usuario cambia de
+    /// idioma principal, se traduce al nuevo (`StudyStore.localize(to:)`) y el de antes se guarda
+    /// en `otherMeanings` por si vuelve.
+    private(set) var meaning: String
     /// Identificador del idioma ("en-US", "zh-CN"…); las de antes no lo tienen: inglés.
     private let languageID: String?
     /// Idioma de `meaning` (en el que se explica); las de antes del 01/11/2026 no lo tienen: español.
-    private let meaningLanguageID: String?
+    private var meaningLanguageID: String?
+    /// Idioma de `explanation`; sin él, el de `meaning`.
+    private var explanationLanguageID: String?
+    /// Significados y explicaciones en otros idiomas principales que tuvo el usuario (por
+    /// identificador de idioma): al volver a uno, se recuperan sin traducir de nuevo.
+    private var otherMeanings: [String: String]?
+    private var otherExplanations: [String: String]?
     let createdAt: Date
     /// Nivel de repetición espaciada (sistema Leitner): 0 = nueva o fallada; cada acierto sube
     /// uno, hasta `StudyStore.intervals.count - 1`.
@@ -37,12 +45,52 @@ struct StudyCard: Identifiable, Codable, Hashable {
         meaningLanguageID.map(ConversationLanguage.init(identifier:)) ?? .spanish
     }
 
+    private var explanationLanguage: ConversationLanguage {
+        explanationLanguageID.map(ConversationLanguage.init(identifier:)) ?? meaningLanguage
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case id, createdAt, level, dueAt, timesReviewed, explanation, context
+        case id, createdAt, level, dueAt, timesReviewed, explanation, context, otherMeanings, otherExplanations
         case foreign = "english"
         case meaning = "spanish"
         case languageID = "language"
         case meaningLanguageID = "meaningLanguage"
+        case explanationLanguageID = "explanationLanguage"
+    }
+
+    /// La explicación, en el idioma en que se ha generado.
+    mutating func setExplanation(_ text: String, in language: ConversationLanguage) {
+        explanation = text
+        explanationLanguageID = language.identifier
+    }
+
+    /// El significado que ya tuvo en ese idioma (si el usuario lo había tenido de principal).
+    func savedMeaning(in language: ConversationLanguage) -> String? {
+        otherMeanings?.first { ConversationLanguage(identifier: $0.key).languageCode == language.languageCode }?.value
+    }
+
+    /// Pasa la tarjeta a otro idioma principal: el significado y la explicación de ahora se
+    /// guardan, y se recupera la explicación que hubiera en el nuevo (si no, "Explicar con IA" la
+    /// genera en él).
+    mutating func switchMeaning(to language: ConversationLanguage, meaning newMeaning: String) {
+        var meanings = otherMeanings ?? [:]
+        meanings[meaningLanguage.identifier] = meaning
+        meanings = meanings.filter { ConversationLanguage(identifier: $0.key).languageCode != language.languageCode }
+        otherMeanings = meanings
+        meaning = newMeaning
+        meaningLanguageID = language.identifier
+
+        var explanations = otherExplanations ?? [:]
+        if let explanation {
+            explanations[explanationLanguage.identifier] = explanation
+        }
+        let saved = explanations.first { ConversationLanguage(identifier: $0.key).languageCode == language.languageCode }
+        if let saved {
+            explanations[saved.key] = nil
+        }
+        otherExplanations = explanations
+        explanation = saved?.value
+        explanationLanguageID = saved?.key
     }
 
     init(foreign: String, meaning: String, language: ConversationLanguage, meaningLanguage: ConversationLanguage = .mine) {
@@ -197,8 +245,43 @@ final class StudyStore {
 
     func setExplanation(_ explanation: String, for id: UUID) {
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
-        cards[index].explanation = explanation
+        cards[index].setExplanation(explanation, in: cards[index].meaningLanguage)
         persist()
+    }
+
+    /// Hay frases con el significado en otro idioma que el principal (se está traduciendo).
+    private(set) var isLocalizing = false
+
+    /// Pone todas las tarjetas en el idioma principal del usuario: el Repaso enseña siempre en él,
+    /// aunque se guardaran con otro (petición del usuario, 01/11/2026: "hola, ¿qué tal?" guardada en
+    /// español tiene que salir "hello, how are you?" si el principal pasa a inglés). Se traduce
+    /// desde el texto que se aprende; si ya se tuvo en ese idioma, se recupera sin traducir. Si
+    /// una no se puede traducir (idioma sin descargar), se queda como estaba.
+    func localize(to language: ConversationLanguage) async {
+        let pending = cards.filter { $0.meaningLanguage.languageCode != language.languageCode }
+        guard !pending.isEmpty, !isLocalizing else { return }
+        isLocalizing = true
+        defer { isLocalizing = false }
+        var changed = 0
+        for card in pending {
+            var meaning = card.savedMeaning(in: language)
+            if meaning == nil {
+                meaning = try? await TranslationBridge.translate(
+                    card.foreign,
+                    direction: .otherToMine,
+                    language: card.language,
+                    mine: language
+                )
+            }
+            guard let meaning, !meaning.isEmpty,
+                  let index = cards.firstIndex(where: { $0.id == card.id }) else { continue }
+            cards[index].switchMeaning(to: language, meaning: meaning)
+            changed += 1
+        }
+        if changed > 0 {
+            print("[Traductor] Repaso: \(changed) frases pasadas al \(language.name)")
+            persist()
+        }
     }
 
     private func load() {

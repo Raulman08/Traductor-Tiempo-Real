@@ -3169,3 +3169,22 @@ explicaciones con IA), resumen y preguntas de las conversaciones, dos iPhones.
 
 **Pendiente (siguiente paso propuesto):** la **interfaz** (botones, menús, avisos) sigue en
 español aunque el idioma principal sea otro: traducir la app (String Catalog), al menos al inglés.
+
+## El Repaso enseña siempre en el idioma principal (01/11/2026)
+
+**Problema:** cada tarjeta guardaba el significado en el idioma principal que había al guardarla;
+al cambiar de idioma principal, unas salían en español y otras en inglés. **Decisión del usuario:**
+un solo idioma en que se enseña, el principal: "hola, ¿qué tal?" guardada en español tiene que
+salir "hello, how are you?" si el principal pasa a inglés.
+
+**Hecho:** `StudyStore.localize(to:)` al abrir el Repaso y al cambiar de idioma principal
+(`.task(id:)`): las tarjetas con el significado en otro idioma se traducen desde el texto que se
+aprende al principal (o se recupera el que ya tuvieron en ese idioma); `StudyCard.switchMeaning`
+guarda el significado y la explicación de antes en `otherMeanings` / `otherExplanations` y
+recupera la explicación del nuevo idioma si la había (si no, "Explicar con IA" la genera en él).
+Mientras, "Pasando tus frases al …". Prueba en `StudyTests`.
+
+**"Hola" leído con voz china:** "Escribo en" estaba por defecto en el idioma que se aprende, así
+que "hola" se tomaba por chino. Ahora por defecto en el idioma principal.
+
+**Pendiente:** que la **interfaz** también siga al idioma principal (traducir la app).

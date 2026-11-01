@@ -10,6 +10,8 @@ struct StudyView: View {
     let store: StudyStore
     @Environment(\.dismiss) private var dismiss
     @State private var isAdding = false
+    /// El idioma principal: el Repaso enseña siempre en él (ver `StudyStore.localize(to:)`).
+    @AppStorage(ConversationLanguage.mineStorageKey) private var mineID = ""
 
     var body: some View {
         NavigationStack {
@@ -24,6 +26,10 @@ struct StudyView: View {
                     )
                 } else {
                     List {
+                        if store.isLocalizing {
+                            Label("Pasando tus frases al \(ConversationLanguage.mine.name)…", systemImage: "globe")
+                                .foregroundStyle(.secondary)
+                        }
                         Section {
                             ForEach(store.sections) { section in
                                 NavigationLink(value: section.language.languageCode) {
@@ -37,6 +43,10 @@ struct StudyView: View {
                 }
             }
             .navigationTitle("Repaso")
+            // Al abrir y al cambiar de idioma principal: los significados, a ese idioma.
+            .task(id: mineID) {
+                await store.localize(to: .mine)
+            }
             .navigationDestination(for: String.self) { languageCode in
                 StudyLanguageView(store: store, languageCode: languageCode)
             }
@@ -760,7 +770,10 @@ private struct AddStudyCardView: View {
     /// "Escribo en": `true` = en el idioma del usuario ("hola, ¿qué tal?") para saber cómo se dice
     /// en el que aprende; `false` = en el que aprende, para saber qué significa. Petición del
     /// usuario (01/11/2026): antes solo se podía escribir en el que se aprende.
-    @State private var writesInMine = false
+    /// Por defecto en el idioma principal: lo normal es escribir lo que se quiere aprender a decir
+    /// (con el idioma que se aprende por defecto, "hola" se tomaba por chino y se leía con voz
+    /// china, 01/11/2026).
+    @State private var writesInMine = true
     /// Traducción automática de lo escrito, al otro lado (se ve mientras se escribe).
     @State private var translated = ""
     @State private var isTranslating = false
