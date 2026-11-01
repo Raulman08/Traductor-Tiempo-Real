@@ -3070,3 +3070,18 @@ traducción (`PeerMessage.Kind.translated`) para el chat de quien la dijo. Si ta
 traducir)" en los dos y aviso de descargar el idioma. Funciona en los dos sentidos; las frases y
 las respuestas se guardan en la cola de pendientes si hay un corte. Versiones anteriores de la app
 no entienden `translated` (lo ignoran).
+
+## Centro de Control: icono y un idioma por botón (01/11/2026)
+
+- **Icono:** `translate` (el 文A de Apple) en vez de `waveform`, también en el atajo (Siri, botón
+  de Acción).
+- **Elegir idioma:** iOS no deja abrir un menú al pulsar un control sin abrir la app (y dejaría de
+  ser en segundo plano). En su lugar, el control es configurable (`AppIntentControlConfiguration`
+  con `TranslationControlConfiguration`, `.promptsForUserConfiguration()`): al añadirlo, iOS
+  pregunta el idioma; se pueden poner varios ("Traducir · EN", "Traducir · ZH"). Sin idioma, el
+  último usado. Lista fija de idiomas habituales (`LanguageEntity.common`): la extensión no tiene
+  `ForeignLanguage.available()`. El idioma se aplica solo si no hay conversación en marcha
+  (`AppCommands.Command.toggleWithLanguage`). Si no está descargado, sale el aviso de siempre.
+- **Cómo probarlo:** quitar el botón "Traducir" del Centro de Control y volver a añadirlo (el
+  antiguo no tenía configuración): pedirá el idioma. Para cambiarlo: mantener pulsado el Centro
+  de Control → tocar el botón → idioma.

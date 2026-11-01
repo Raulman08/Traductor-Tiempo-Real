@@ -205,6 +205,13 @@ final class SessionViewModel {
         switch command {
         case .toggle:
             toggle()
+        case .toggleWithLanguage(let identifier):
+            // El idioma solo se cambia con la conversación parada (ver `ForeignLanguage`).
+            if !isInSession {
+                UserDefaults.standard.set(identifier == ForeignLanguage.english.identifier ? "" : identifier, forKey: ForeignLanguage.storageKey)
+                print("[Traductor] Centro de Control: empieza con \(identifier)")
+            }
+            toggle()
         case .pause:
             if state == .listening { pauseSession() }
         case .resume:

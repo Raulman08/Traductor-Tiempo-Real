@@ -17,7 +17,7 @@ nonisolated struct TranslatorShortcuts: AppShortcutsProvider {
                 "Start \(.applicationName)",
             ],
             shortTitle: "Traducir",
-            systemImageName: "waveform"
+            systemImageName: "translate"
         )
     }
 }
