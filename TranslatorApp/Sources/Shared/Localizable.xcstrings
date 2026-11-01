@@ -1,995 +1,3060 @@
 {
-  "sourceLanguage" : "es",
-  "strings" : {
-    " (app en segundo plano)" : {
-
-    },
-    "¡Muy bien!" : {
-
-    },
-    "¡Repaso terminado!" : {
-
-    },
-    "¿Eliminar %lld conversaciones?" : {
-
-    },
-    "¿Eliminar %lld frases?" : {
-
-    },
-    "¿Eliminar 1 conversación?" : {
-
-    },
-    "¿Eliminar 1 frase?" : {
-
-    },
-    "(sin traducir)" : {
-
-    },
-    "%@ · para repasar hoy" : {
-
-    },
-    "%@ · próximo repaso: %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · próximo repaso: %2$@"
+  "sourceLanguage": "es",
+  "strings": {
+    " (app en segundo plano)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " (app in background)"
           }
         }
       }
     },
-    "%@ ha terminado la conversación." : {
-
-    },
-    "%@ quiere conectarse" : {
-
-    },
-    "%@: te traduce, explica y enseña en él" : {
-
-    },
-    "%lld conversaciones" : {
-
-    },
-    "%lld de %lld" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld de %2$lld"
+    "%@ ha terminado la conversación.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has ended the conversation."
           }
         }
       }
     },
-    "%lld frases" : {
-
-    },
-    "%lld frases · nada para hoy" : {
-
-    },
-    "%lld frases dichas bien · %lld a la primera" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld frases dichas bien · %2$lld a la primera"
+    "%@ quiere conectarse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wants to connect"
           }
         }
       }
     },
-    "%lld hoy" : {
-
-    },
-    "%lld palabras" : {
-
-    },
-    "%lld para repasar hoy" : {
-
-    },
-    "→" : {
-
-    },
-    "1 conversación" : {
-
-    },
-    "1 frase" : {
-
-    },
-    "Abre «Dos iPhones» en el otro iPhone y pulsa «Buscar»." : {
-
-    },
-    "Abre el traductor." : {
-
-    },
-    "Abrir Traductor" : {
-
-    },
-    "Aceptar" : {
-
-    },
-    "Activado: habla en %@ sin pulsar nada" : {
-
-    },
-    "Activado: solo texto, sin voz (Responder sí suena)" : {
-
-    },
-    "Activar micrófono" : {
-
-    },
-    "Ajustes → Apps → Traducir → Idiomas descargados" : {
-
-    },
-    "Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en %@ → %@, y vuelve aquí." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en %1$@ → %2$@, y vuelve aquí."
+    "%@ · para repasar hoy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · due today"
           }
         }
       }
     },
-    "Al elegir un idioma sin descargar, se descarga aquí mismo; después funciona sin conexión. La traducción también se puede descargar en %@. Para una voz mejor: Ajustes → Accesibilidad → Contenido leído → Voces." : {
-
-    },
-    "Añadir" : {
-
-    },
-    "Añadir palabra" : {
-
-    },
-    "Añadir palabra o frase" : {
-
-    },
-    "Añadir palabra o frase en %@" : {
-
-    },
-    "Añadir palabra o nombre en inglés" : {
-
-    },
-    "Aprende idiomas con tus frases" : {
-
-    },
-    "Aquí saldrá la última frase traducida." : {
-
-    },
-    "Asistente" : {
-
-    },
-    "Buscando idiomas…" : {
-
-    },
-    "Buscando iPhones cercanos…" : {
-
-    },
-    "Buscar el otro iPhone" : {
-
-    },
-    "Buscar idioma" : {
-
-    },
-    "Buscar palabras o frases" : {
-
-    },
-    "Cada sesión se guarda sola al pulsar Detener." : {
-
-    },
-    "Cada uno habla el suyo, el que sea: al conectar, cada iPhone se entera del idioma del otro." : {
-
-    },
-    "Cancelar" : {
-
-    },
-    "Casi. Revisa las palabras en rojo e inténtalo otra vez." : {
-
-    },
-    "Cerrar" : {
-
-    },
-    "Cerrar menú" : {
-
-    },
-    "Cola + salida de audio" : {
-
-    },
-    "Compartir como PDF" : {
-
-    },
-    "Compartir como texto" : {
-
-    },
-    "Comprobando…" : {
-
-    },
-    "Con %@" : {
-
-    },
-    "Conectado con %@" : {
-
-    },
-    "Conectando con %@…" : {
-
-    },
-    "Conectar" : {
-
-    },
-    "Continuar la conversación" : {
-
-    },
-    "Conversación" : {
-
-    },
-    "Conversación %@" : {
-
-    },
-    "Conversación con otro iPhone cercano" : {
-
-    },
-    "Conversaciones" : {
-
-    },
-    "Conversaciones guardadas" : {
-
-    },
-    "Copiar original" : {
-
-    },
-    "Copiar traducción" : {
-
-    },
-    "Corregir el significado en %@ (opcional)" : {
-
-    },
-    "Corregir en %@ (opcional)" : {
-
-    },
-    "Decir la frase en %@" : {
-
-    },
-    "Decirla en voz alta" : {
-
-    },
-    "Deja de escuchar sin terminar la conversación" : {
-
-    },
-    "Desactivado: la traducción se oye" : {
-
-    },
-    "Desactivado: para responder, mantén Responder" : {
-
-    },
-    "Descargado" : {
-
-    },
-    "Descargando el modelo de voz (solo la primera vez)…" : {
-
-    },
-    "Descargando… puede tardar unos minutos" : {
-
-    },
-    "Descargar traducción" : {
-
-    },
-    "Deseleccionar todo" : {
-
-    },
-    "Detalles técnicos" : {
-
-    },
-    "Detalles técnicos · retraso %@" : {
-
-    },
-    "Detectar idioma" : {
-
-    },
-    "Detener" : {
-
-    },
-    "Detener traducción" : {
-
-    },
-    "Detenido" : {
-
-    },
-    "Detiene la escucha y la traducción" : {
-
-    },
-    "Di cada frase en %@: el iPhone te escucha y te dice si está bien. A la primera, el siguiente repaso se aleja (1, 3, 7, 14 y 30 días); si necesitas reintentos o ayuda, vuelve mañana." : {
-
-    },
-    "Dilo en %@" : {
-
-    },
-    "Dos iPhones" : {
-
-    },
-    "Duración de la frase" : {
-
-    },
-    "Editada" : {
-
-    },
-    "Editar frase" : {
-
-    },
-    "Ejecutando pruebas…" : {
-
-    },
-    "El %@ no está descargado del todo. Para descargarlo, detén la conversación y toca %@ → %@ arriba (o %@)." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "El %1$@ no está descargado del todo. Para descargarlo, detén la conversación y toca %2$@ → %3$@ arriba (o %4$@)."
+    "%@ · próximo repaso: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · next review: %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · próximo repaso: %2$@"
           }
         }
       }
     },
-    "el audio" : {
-
-    },
-    "El motor de traducción no está configurado todavía." : {
-
-    },
-    "el reconocimiento de voz" : {
-
-    },
-    "El reconocimiento de voz en %@ no está disponible en este dispositivo." : {
-
-    },
-    "El significado se traduce solo; puedes corregirlo. Se guarda también la frase completa para recordar dónde la oíste (y para «Explicar con IA»)." : {
-
-    },
-    "El tuyo: la app te traduce a él, te explica y te enseña en él." : {
-
-    },
-    "Elige las palabras" : {
-
-    },
-    "Eliminar" : {
-
-    },
-    "Eliminar (%lld)" : {
-
-    },
-    "Empezar una nueva" : {
-
-    },
-    "Empieza a escuchar y traducir en voz alta" : {
-
-    },
-    "En %@" : {
-
-    },
-    "En la frase" : {
-
-    },
-    "En la frase: «%@»" : {
-
-    },
-    "En pausa" : {
-
-    },
-    "Escribe en %@ lo que quieres aprender a decir: te dice cómo se dice en %@." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Escribe en %1$@ lo que quieres aprender a decir: te dice cómo se dice en %2$@."
+    "%@: te traduce, explica y enseña en él": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: translates, explains and teaches you in it"
           }
         }
       }
     },
-    "Escribe en %@ lo que quieres aprender: te dice qué significa." : {
-
-    },
-    "Escríbela, o pulsa el micrófono, dila en voz alta y vuelve a pulsar." : {
-
-    },
-    "Escribo en" : {
-
-    },
-    "Escuchando" : {
-
-    },
-    "Escuchando…" : {
-
-    },
-    "Escuchar" : {
-
-    },
-    "Escuchar «%@»" : {
-
-    },
-    "Escuchar despacio" : {
-
-    },
-    "Escuchar pronunciación" : {
-
-    },
-    "Eso ya está en tu Repaso." : {
-
-    },
-    "Espera a que se deje de hablar" : {
-
-    },
-    "Este iPhone no reconoce el %@." : {
-
-    },
-    "Explicación" : {
-
-    },
-    "Explicando…" : {
-
-    },
-    "Explicar con IA" : {
-
-    },
-    "Exportar conversación" : {
-
-    },
-    "Frase" : {
-
-    },
-    "Frase completa en %@" : {
-
-    },
-    "Glosario" : {
-
-    },
-    "Guardar" : {
-
-    },
-    "Guardar para repasar" : {
-
-    },
-    "Guardar una parte" : {
-
-    },
-    "Guardar una parte…" : {
-
-    },
-    "Habla %@" : {
-
-    },
-    "Habla en %@…" : {
-
-    },
-    "Hablad con normalidad: cada uno oirá al otro traducido en su iPhone." : {
-
-    },
-    "Hablo" : {
-
-    },
-    "Has dicho: «%@»" : {
-
-    },
-    "Hecho" : {
-
-    },
-    "Idioma de la otra persona" : {
-
-    },
-    "Idioma principal" : {
-
-    },
-    "Idioma que aprendes" : {
-
-    },
-    "Idiomas" : {
-
-    },
-    "Idiomas: la otra persona %@, tú %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Idiomas: la otra persona %1$@, tú %2$@"
+    "%lld conversaciones": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld conversations"
           }
         }
       }
     },
-    "Iniciar" : {
-
-    },
-    "Iniciar o detener traducción" : {
-
-    },
-    "Iniciar traducción" : {
-
-    },
-    "Intercambiar idiomas" : {
-
-    },
-    "iPhones cercanos" : {
-
-    },
-    "La otra persona habla" : {
-
-    },
-    "La traducción no ha respondido a tiempo. Si se repite, cierra la app y vuelve a abrirla." : {
-
-    },
-    "Limpiar pantalla" : {
-
-    },
-    "Listo" : {
-
-    },
-    "Lo que dice la otra persona se traduce a tu idioma principal, y lo que dices tú, al suyo. En tu idioma principal te explica también el Repaso." : {
-
-    },
-    "Lo que dijiste tú." : {
-
-    },
-    "Lo que dijo la otra persona." : {
-
-    },
-    "Lo que se dijo" : {
-
-    },
-    "Lo que se dijo (%@)" : {
-
-    },
-    "Los dos habéis elegido el mismo idioma: no hay nada que traducir. Si no es así, salid y cambiad «Tu idioma»." : {
-
-    },
-    "Los dos iPhones tienen que tener la app abierta en este modo y estar cerca (wifi y Bluetooth activados). No hace falta internet." : {
-
-    },
-    "Mantén para responder" : {
-
-    },
-    "Mantén pulsada una frase del chat o de una conversación guardada y elige «Guardar para repasar», o añade a mano con + las palabras que sabes escribir pero no pronunciar. Cada idioma tendrá su sección." : {
-
-    },
-    "Mantén pulsado mientras hablas" : {
-
-    },
-    "Mantén pulsado mientras hablas y suelta para comprobar." : {
-
-    },
-    "Mantén pulsado para hablar" : {
-
-    },
-    "Mantén pulsado para reintentar" : {
-
-    },
-    "Mantén pulsado y dilo" : {
-
-    },
-    "Mantén pulsado, habla en %@ y suelta: sonará en %@ por el altavoz." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Mantén pulsado, habla en %1$@ y suelta: sonará en %2$@ por el altavoz."
+    "%lld de %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld de %2$lld"
           }
         }
       }
     },
-    "Mantener para hablar" : {
-
-    },
-    "Menú" : {
-
-    },
-    "Micro silenciado (sigues oyendo al otro)" : {
-
-    },
-    "Modo de micro" : {
-
-    },
-    "Nada que repasar hoy" : {
-
-    },
-    "Necesita atención" : {
-
-    },
-    "Ninguno de los dos iPhones puede traducir entre el %@ y el %@. Descargadlos tocando %@ → %@ en la pantalla principal." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Ninguno de los dos iPhones puede traducir entre el %1$@ y el %2$@. Descargadlos tocando %3$@ → %4$@ en la pantalla principal."
+    "%lld frases": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld phrases"
           }
         }
       }
     },
-    "Nivel %lld de %lld" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Nivel %1$lld de %2$lld"
+    "%lld frases dichas bien · %lld a la primera": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld phrases said right · %2$lld on the first try"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld frases dichas bien · %2$lld a la primera"
           }
         }
       }
     },
-    "No descargado" : {
-
-    },
-    "No se ha podido descargar desde aquí. Descárgala en Ajustes (abajo)." : {
-
-    },
-    "No se pudo arrancar %@%@: %@ [%@]" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No se pudo arrancar %1$@%2$@: %3$@ [%4$@]"
+    "%lld frases · nada para hoy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld phrases · nothing due today"
           }
         }
       }
     },
-    "No se pudo descargar: %@" : {
-
-    },
-    "No se pudo explicar: %@" : {
-
-    },
-    "No se pudo generar el resumen: %@" : {
-
-    },
-    "No se pudo responder: %@" : {
-
-    },
-    "No se pudo traducir al %@. Escríbelo tú en «Corregir», o descarga el idioma." : {
-
-    },
-    "No se pudo traducir: %@" : {
-
-    },
-    "No se pudo traducir. Escribe tú el significado." : {
-
-    },
-    "No se puede deshacer." : {
-
-    },
-    "No te he oído. Mantén pulsado mientras hablas." : {
-
-    },
-    "No te he oído. Pulsa el micrófono y dilo." : {
-
-    },
-    "Nombre" : {
-
-    },
-    "Nombres de personas, sitios o palabras de tu trabajo que el traductor reconoce mal. Escríbelos como se escriben. Se aplican desde la siguiente frase, también con una conversación en marcha." : {
-
-    },
-    "Nombres y palabras difíciles" : {
-
-    },
-    "Otra persona" : {
-
-    },
-    "Otro iPhone" : {
-
-    },
-    "Palabra o frase en %@" : {
-
-    },
-    "Para cambiar de idioma, detén la conversación." : {
-
-    },
-    "Para conversar traduciendo entre los dos iPhones." : {
-
-    },
-    "Para entender lo que se dice en %@." : {
-
-    },
-    "Para traducir al %@, descárgalo: sal de este modo y toca %@ → %@ en la pantalla principal (o %@). Mientras, traduce el otro iPhone." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Para traducir al %1$@, descárgalo: sal de este modo y toca %2$@ → %3$@ en la pantalla principal (o %4$@). Mientras, traduce el otro iPhone."
+    "%lld hoy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld today"
           }
         }
       }
     },
-    "Para traducir del %@, elígelo como idioma de la otra persona." : {
-
-    },
-    "Pasando tus frases al %@…" : {
-
-    },
-    "Pausa" : {
-
-    },
-    "Pausa hasta cerrar frase" : {
-
-    },
-    "Pausar" : {
-
-    },
-    "Pausar traducción" : {
-
-    },
-    "Peor retraso" : {
-
-    },
-    "Permiso de micrófono denegado. Actívalo en Ajustes → Privacidad → Micrófono." : {
-
-    },
-    "Permiso de reconocimiento de voz denegado. Actívalo en Ajustes → Privacidad." : {
-
-    },
-    "Pista" : {
-
-    },
-    "Pregunta algo (p. ej. ¿qué precio dijo?)" : {
-
-    },
-    "Preguntar" : {
-
-    },
-    "Pronunciación mejorable en las palabras en naranja" : {
-
-    },
-    "Puede que no se haya entendido bien" : {
-
-    },
-    "Pulsa el micrófono para empezar.\nLa conversación irá apareciendo aquí." : {
-
-    },
-    "Quedan %lld" : {
-
-    },
-    "Quita la última conversación de la pantalla. Sigue disponible en Conversaciones guardadas." : {
-
-    },
-    "Reanudar" : {
-
-    },
-    "Reanudar traducción" : {
-
-    },
-    "Rechazar" : {
-
-    },
-    "Reconocimiento de voz" : {
-
-    },
-    "Reintentar" : {
-
-    },
-    "Renombrar" : {
-
-    },
-    "Renombrar conversación" : {
-
-    },
-    "Repasada %lld veces" : {
-
-    },
-    "Repasada 1 vez" : {
-
-    },
-    "Repasar %lld frases" : {
-
-    },
-    "Repasar 1 frase" : {
-
-    },
-    "Repaso" : {
-
-    },
-    "Responder en %@" : {
-
-    },
-    "Resumen" : {
-
-    },
-    "Resumen:" : {
-
-    },
-    "Resumiendo…" : {
-
-    },
-    "Resumir conversación" : {
-
-    },
-    "Retraso (última frase)" : {
-
-    },
-    "Retraso medio" : {
-
-    },
-    "Salir" : {
-
-    },
-    "Saltar" : {
-
-    },
-    "Se aplicará en la próxima conversación (al pulsar Iniciar)." : {
-
-    },
-    "Se perdió la conexión con el servidor de traducción." : {
-
-    },
-    "Se perdió la conexión. Volviendo a buscar…" : {
-
-    },
-    "Se pierde también su progreso de repaso. No se puede deshacer." : {
-
-    },
-    "Se traduce solo; si no te convence, corrígelo. En la frase guardada, «Explicar con IA» te explica cada palabra y cómo se pronuncia." : {
-
-    },
-    "Seleccionar" : {
-
-    },
-    "Seleccionar todo" : {
-
-    },
-    "Si corriges lo que se dijo, pulsa «Volver a traducir», o corrige la traducción a mano." : {
-
-    },
-    "Si empiezas una nueva, la anterior se guarda en Conversaciones guardadas." : {
-
-    },
-    "Si lo usas sin descargar, la primera frase puede tardar o fallar mientras se descarga." : {
-
-    },
-    "Siempre escuchando" : {
-
-    },
-    "Significado" : {
-
-    },
-    "Sigue escuchando la misma conversación" : {
-
-    },
-    "Siguiente" : {
-
-    },
-    "Silenciar micrófono" : {
-
-    },
-    "Sin conversaciones guardadas" : {
-
-    },
-    "Sin descargar" : {
-
-    },
-    "Sin frases" : {
-
-    },
-    "Sin frases para repasar" : {
-
-    },
-    "Síntesis de voz" : {
-
-    },
-    "Solo subtítulos" : {
-
-    },
-    "Solo subtítulos: la traducción no suena" : {
-
-    },
-    "sparkles" : {
-
-    },
-    "Suelta para comprobar" : {
-
-    },
-    "Suelta para traducir" : {
-
-    },
-    "Te escucho" : {
-
-    },
-    "Te escucho en %@… pulsa ⏹ al terminar" : {
-
-    },
-    "Te escucho…" : {
-
-    },
-    "Te escucho… suelta al terminar" : {
-
-    },
-    "Terminar" : {
-
-    },
-    "Terminar de dictar" : {
-
-    },
-    "Toca para cambiarlo" : {
-
-    },
-    "Toca una palabra, o la primera y la última de un trozo de la frase." : {
-
-    },
-    "Todas (%lld)" : {
-
-    },
-    "Todavía no hay ninguna" : {
-
-    },
-    "Traducción" : {
-
-    },
-    "Traducción (%@)" : {
-
-    },
-    "Traducido con Traductor" : {
-
-    },
-    "Traduciendo tu respuesta…" : {
-
-    },
-    "Traduciendo…" : {
-
-    },
-    "Traducir" : {
-
-    },
-    "Traductor · %@ ⇄ %@ en el iPhone, sin conexión" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Traductor · %1$@ ⇄ %2$@ en el iPhone, sin conexión"
+    "%lld palabras": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld words"
           }
         }
       }
     },
-    "Tu idioma" : {
-
-    },
-    "Tu idioma principal" : {
-
-    },
-    "Tu iPhone no tiene descargado el %@: lo traduce el otro iPhone." : {
-
-    },
-    "Tu nombre (lo verá el otro iPhone)" : {
-
-    },
-    "Tú: %@" : {
-
-    },
-    "Tú: %@ · %@: %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Tú: %1$@ · %2$@: %3$@"
+    "%lld para repasar hoy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld due today"
           }
         }
       }
     },
-    "Una sección por idioma: cada frase va a la de su idioma al guardarla." : {
-
+    "(sin traducir)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(not translated)"
+          }
+        }
+      }
     },
-    "Usar aunque no esté descargado" : {
-
+    "1 conversación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 conversation"
+          }
+        }
+      }
     },
-    "Vas a aprender" : {
-
+    "1 frase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 phrase"
+          }
+        }
+      }
     },
-    "Vas a guardar" : {
-
+    "Abre el traductor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the translator."
+          }
+        }
+      }
     },
-    "Volver a explicar" : {
-
+    "Abre «Dos iPhones» en el otro iPhone y pulsa «Buscar».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open “Two iPhones” on the other iPhone and tap “Search”."
+          }
+        }
+      }
     },
-    "Volver a resumir" : {
-
+    "Abrir Traductor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Translator"
+          }
+        }
+      }
     },
-    "Volver a traducir" : {
-
+    "Aceptar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accept"
+          }
+        }
+      }
     },
-    "Ya está en Repaso" : {
-
+    "Activado: habla en %@ sin pulsar nada": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On: speak %@ without tapping anything"
+          }
+        }
+      }
     },
-    "Ya hay una conversación en pantalla" : {
-
+    "Activado: solo texto, sin voz (Responder sí suena)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On: text only, no voice (Reply still speaks)"
+          }
+        }
+      }
     },
-    "Yo" : {
-
+    "Activar micrófono": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on microphone"
+          }
+        }
+      }
+    },
+    "Ajustes → Apps → Traducir → Idiomas descargados": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings → Apps → Translate → Downloaded Languages"
+          }
+        }
+      }
+    },
+    "Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en %@ → %@, y vuelve aquí.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When downloading, the iPhone asks for permission with a prompt. If it doesn’t appear or doesn’t finish, download it yourself in %1$@ → %2$@ and come back here."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en %1$@ → %2$@, y vuelve aquí."
+          }
+        }
+      }
+    },
+    "Al elegir un idioma sin descargar, se descarga aquí mismo; después funciona sin conexión. La traducción también se puede descargar en %@. Para una voz mejor: Ajustes → Accesibilidad → Contenido leído → Voces.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you choose a language that isn’t downloaded, it downloads right here; after that it works offline. Translation can also be downloaded in %@. For a better voice: Settings → Accessibility → Spoken Content → Voices."
+          }
+        }
+      }
+    },
+    "Aprende idiomas con tus frases": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn languages with your phrases"
+          }
+        }
+      }
+    },
+    "Aquí saldrá la última frase traducida.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last translated phrase will appear here."
+          }
+        }
+      }
+    },
+    "Asistente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant"
+          }
+        }
+      }
+    },
+    "Añadir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        }
+      }
+    },
+    "Añadir palabra": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add word"
+          }
+        }
+      }
+    },
+    "Añadir palabra o frase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add word or phrase"
+          }
+        }
+      }
+    },
+    "Añadir palabra o frase en %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add word or phrase in %@"
+          }
+        }
+      }
+    },
+    "Añadir palabra o nombre en inglés": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add word or name"
+          }
+        }
+      }
+    },
+    "Buscando iPhones cercanos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for nearby iPhones…"
+          }
+        }
+      }
+    },
+    "Buscando idiomas…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for languages…"
+          }
+        }
+      }
+    },
+    "Buscar el otro iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find the other iPhone"
+          }
+        }
+      }
+    },
+    "Buscar idioma": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search language"
+          }
+        }
+      }
+    },
+    "Buscar palabras o frases": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search words or phrases"
+          }
+        }
+      }
+    },
+    "Cada sesión se guarda sola al pulsar Detener.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each session is saved automatically when you tap Stop."
+          }
+        }
+      }
+    },
+    "Cada uno habla el suyo, el que sea: al conectar, cada iPhone se entera del idioma del otro.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each person speaks their own language, whichever it is: when connecting, each iPhone learns the other’s language."
+          }
+        }
+      }
+    },
+    "Cancelar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Casi. Revisa las palabras en rojo e inténtalo otra vez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Almost. Check the words in red and try again."
+          }
+        }
+      }
+    },
+    "Cerrar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "Cerrar menú": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close menu"
+          }
+        }
+      }
+    },
+    "Cola + salida de audio": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queue + audio output"
+          }
+        }
+      }
+    },
+    "Compartir como PDF": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share as PDF"
+          }
+        }
+      }
+    },
+    "Compartir como texto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share as text"
+          }
+        }
+      }
+    },
+    "Comprobando…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        }
+      }
+    },
+    "Con %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With %@"
+          }
+        }
+      }
+    },
+    "Conectado con %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected to %@"
+          }
+        }
+      }
+    },
+    "Conectando con %@…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to %@…"
+          }
+        }
+      }
+    },
+    "Conectar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        }
+      }
+    },
+    "Continuar la conversación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue the conversation"
+          }
+        }
+      }
+    },
+    "Conversaciones": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversations"
+          }
+        }
+      }
+    },
+    "Conversaciones guardadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved conversations"
+          }
+        }
+      }
+    },
+    "Conversación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversation"
+          }
+        }
+      }
+    },
+    "Conversación %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversation %@"
+          }
+        }
+      }
+    },
+    "Conversación con otro iPhone cercano": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversation with another nearby iPhone"
+          }
+        }
+      }
+    },
+    "Copiar original": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy original"
+          }
+        }
+      }
+    },
+    "Copiar traducción": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy translation"
+          }
+        }
+      }
+    },
+    "Corregir el significado en %@ (opcional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correct the meaning in %@ (optional)"
+          }
+        }
+      }
+    },
+    "Corregir en %@ (opcional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correct in %@ (optional)"
+          }
+        }
+      }
+    },
+    "Decir la frase en %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say the phrase in %@"
+          }
+        }
+      }
+    },
+    "Decirla en voz alta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say it out loud"
+          }
+        }
+      }
+    },
+    "Deja de escuchar sin terminar la conversación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops listening without ending the conversation"
+          }
+        }
+      }
+    },
+    "Desactivado: la traducción se oye": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off: you hear the translation"
+          }
+        }
+      }
+    },
+    "Desactivado: para responder, mantén Responder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off: to reply, hold Reply"
+          }
+        }
+      }
+    },
+    "Descargado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloaded"
+          }
+        }
+      }
+    },
+    "Descargando el modelo de voz (solo la primera vez)…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading the speech model (first time only)…"
+          }
+        }
+      }
+    },
+    "Descargando… puede tardar unos minutos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading… it may take a few minutes"
+          }
+        }
+      }
+    },
+    "Descargar traducción": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download translation"
+          }
+        }
+      }
+    },
+    "Deseleccionar todo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deselect all"
+          }
+        }
+      }
+    },
+    "Detalles técnicos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Technical details"
+          }
+        }
+      }
+    },
+    "Detalles técnicos · retraso %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Technical details · delay %@"
+          }
+        }
+      }
+    },
+    "Detectar idioma": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detect language"
+          }
+        }
+      }
+    },
+    "Detener": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "Detener traducción": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop translation"
+          }
+        }
+      }
+    },
+    "Detenido": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        }
+      }
+    },
+    "Detiene la escucha y la traducción": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops listening and translating"
+          }
+        }
+      }
+    },
+    "Di cada frase en %@: el iPhone te escucha y te dice si está bien. A la primera, el siguiente repaso se aleja (1, 3, 7, 14 y 30 días); si necesitas reintentos o ayuda, vuelve mañana.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say each phrase in %@: the iPhone listens and tells you if it’s right. Right on the first try, the next review moves further away (1, 3, 7, 14 and 30 days); if you need retries or help, it comes back tomorrow."
+          }
+        }
+      }
+    },
+    "Dilo en %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say it in %@"
+          }
+        }
+      }
+    },
+    "Dos iPhones": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two iPhones"
+          }
+        }
+      }
+    },
+    "Duración de la frase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phrase duration"
+          }
+        }
+      }
+    },
+    "Editada": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edited"
+          }
+        }
+      }
+    },
+    "Editar frase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit phrase"
+          }
+        }
+      }
+    },
+    "Ejecutando pruebas…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running tests…"
+          }
+        }
+      }
+    },
+    "El %@ no está descargado del todo. Para descargarlo, detén la conversación y toca %@ → %@ arriba (o %@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ isn’t fully downloaded. To download it, stop the conversation and tap %2$@ → %3$@ at the top (or %4$@)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "El %1$@ no está descargado del todo. Para descargarlo, detén la conversación y toca %2$@ → %3$@ arriba (o %4$@)."
+          }
+        }
+      }
+    },
+    "El motor de traducción no está configurado todavía.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The translation engine isn’t set up yet."
+          }
+        }
+      }
+    },
+    "El reconocimiento de voz en %@ no está disponible en este dispositivo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech recognition in %@ isn’t available on this device."
+          }
+        }
+      }
+    },
+    "El significado se traduce solo; puedes corregirlo. Se guarda también la frase completa para recordar dónde la oíste (y para «Explicar con IA»).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The meaning is translated automatically; you can correct it. The full sentence is saved too, to remember where you heard it (and for “Explain with AI”)."
+          }
+        }
+      }
+    },
+    "El tuyo: la app te traduce a él, te explica y te enseña en él.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yours: the app translates into it, explains and teaches you in it."
+          }
+        }
+      }
+    },
+    "Elige las palabras": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the words"
+          }
+        }
+      }
+    },
+    "Eliminar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "Eliminar (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete (%lld)"
+          }
+        }
+      }
+    },
+    "Empezar una nueva": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start a new one"
+          }
+        }
+      }
+    },
+    "Empieza a escuchar y traducir en voz alta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts listening and translating out loud"
+          }
+        }
+      }
+    },
+    "En %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In %@"
+          }
+        }
+      }
+    },
+    "En la frase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the sentence"
+          }
+        }
+      }
+    },
+    "En la frase: «%@»": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the sentence: “%@”"
+          }
+        }
+      }
+    },
+    "En pausa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused"
+          }
+        }
+      }
+    },
+    "Escribe en %@ lo que quieres aprender a decir: te dice cómo se dice en %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write in %1$@ what you want to learn to say: it tells you how to say it in %2$@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Escribe en %1$@ lo que quieres aprender a decir: te dice cómo se dice en %2$@."
+          }
+        }
+      }
+    },
+    "Escribe en %@ lo que quieres aprender: te dice qué significa.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write in %@ what you want to learn: it tells you what it means."
+          }
+        }
+      }
+    },
+    "Escribo en": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I write in"
+          }
+        }
+      }
+    },
+    "Escríbela, o pulsa el micrófono, dila en voz alta y vuelve a pulsar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type it, or tap the microphone, say it out loud and tap again."
+          }
+        }
+      }
+    },
+    "Escuchando": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening"
+          }
+        }
+      }
+    },
+    "Escuchando…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening…"
+          }
+        }
+      }
+    },
+    "Escuchar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listen"
+          }
+        }
+      }
+    },
+    "Escuchar despacio": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listen slowly"
+          }
+        }
+      }
+    },
+    "Escuchar pronunciación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listen to pronunciation"
+          }
+        }
+      }
+    },
+    "Escuchar «%@»": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listen to “%@”"
+          }
+        }
+      }
+    },
+    "Eso ya está en tu Repaso.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s already in your Review."
+          }
+        }
+      }
+    },
+    "Espera a que se deje de hablar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait until speaking stops"
+          }
+        }
+      }
+    },
+    "Este iPhone no reconoce el %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPhone can’t recognize %@."
+          }
+        }
+      }
+    },
+    "Explicación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explanation"
+          }
+        }
+      }
+    },
+    "Explicando…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explaining…"
+          }
+        }
+      }
+    },
+    "Explicar con IA": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explain with AI"
+          }
+        }
+      }
+    },
+    "Exportar conversación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export conversation"
+          }
+        }
+      }
+    },
+    "Frase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phrase"
+          }
+        }
+      }
+    },
+    "Frase completa en %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full sentence in %@"
+          }
+        }
+      }
+    },
+    "Glosario": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glossary"
+          }
+        }
+      }
+    },
+    "Guardar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "Guardar para repasar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save for review"
+          }
+        }
+      }
+    },
+    "Guardar una parte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save a part"
+          }
+        }
+      }
+    },
+    "Guardar una parte…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save a part…"
+          }
+        }
+      }
+    },
+    "Habla %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speaks %@"
+          }
+        }
+      }
+    },
+    "Habla en %@…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speak in %@…"
+          }
+        }
+      }
+    },
+    "Hablad con normalidad: cada uno oirá al otro traducido en su iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Talk normally: each of you will hear the other translated on your iPhone."
+          }
+        }
+      }
+    },
+    "Hablo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I speak"
+          }
+        }
+      }
+    },
+    "Has dicho: «%@»": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You said: “%@”"
+          }
+        }
+      }
+    },
+    "Hecho": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "Idioma de la otra persona": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other person’s language"
+          }
+        }
+      }
+    },
+    "Idioma principal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main language"
+          }
+        }
+      }
+    },
+    "Idioma que aprendes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language you’re learning"
+          }
+        }
+      }
+    },
+    "Idiomas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Languages"
+          }
+        }
+      }
+    },
+    "Idiomas: la otra persona %@, tú %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Languages: the other person %1$@, you %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Idiomas: la otra persona %1$@, tú %2$@"
+          }
+        }
+      }
+    },
+    "Iniciar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "Iniciar o detener traducción": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start or stop translation"
+          }
+        }
+      }
+    },
+    "Iniciar traducción": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start translation"
+          }
+        }
+      }
+    },
+    "Intercambiar idiomas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swap languages"
+          }
+        }
+      }
+    },
+    "La otra persona habla": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The other person speaks"
+          }
+        }
+      }
+    },
+    "La traducción no ha respondido a tiempo. Si se repite, cierra la app y vuelve a abrirla.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The translation didn’t respond in time. If it happens again, close the app and open it again."
+          }
+        }
+      }
+    },
+    "Limpiar pantalla": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear screen"
+          }
+        }
+      }
+    },
+    "Listo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "Lo que dice la otra persona se traduce a tu idioma principal, y lo que dices tú, al suyo. En tu idioma principal te explica también el Repaso.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the other person says is translated into your main language, and what you say, into theirs. Review also explains things in your main language."
+          }
+        }
+      }
+    },
+    "Lo que dijiste tú.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you said."
+          }
+        }
+      }
+    },
+    "Lo que dijo la otra persona.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the other person said."
+          }
+        }
+      }
+    },
+    "Lo que se dijo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What was said"
+          }
+        }
+      }
+    },
+    "Lo que se dijo (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What was said (%@)"
+          }
+        }
+      }
+    },
+    "Los dos habéis elegido el mismo idioma: no hay nada que traducir. Si no es así, salid y cambiad «Tu idioma».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ve both chosen the same language: there’s nothing to translate. If that’s not right, exit and change “Your language”."
+          }
+        }
+      }
+    },
+    "Los dos iPhones tienen que tener la app abierta en este modo y estar cerca (wifi y Bluetooth activados). No hace falta internet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both iPhones need the app open in this mode and to be close by (Wi‑Fi and Bluetooth on). No internet needed."
+          }
+        }
+      }
+    },
+    "Mantener para hablar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to talk"
+          }
+        }
+      }
+    },
+    "Mantén para responder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to reply"
+          }
+        }
+      }
+    },
+    "Mantén pulsada una frase del chat o de una conversación guardada y elige «Guardar para repasar», o añade a mano con + las palabras que sabes escribir pero no pronunciar. Cada idioma tendrá su sección.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch and hold a phrase in the chat or in a saved conversation and choose “Save for review”, or add words by hand with +. Each language gets its own section."
+          }
+        }
+      }
+    },
+    "Mantén pulsado mientras hablas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold while you speak"
+          }
+        }
+      }
+    },
+    "Mantén pulsado mientras hablas y suelta para comprobar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold while you speak and release to check."
+          }
+        }
+      }
+    },
+    "Mantén pulsado para hablar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to talk"
+          }
+        }
+      }
+    },
+    "Mantén pulsado para reintentar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to try again"
+          }
+        }
+      }
+    },
+    "Mantén pulsado y dilo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold and say it"
+          }
+        }
+      }
+    },
+    "Mantén pulsado, habla en %@ y suelta: sonará en %@ por el altavoz.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold, speak in %1$@ and release: it will play in %2$@ through the speaker."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Mantén pulsado, habla en %1$@ y suelta: sonará en %2$@ por el altavoz."
+          }
+        }
+      }
+    },
+    "Menú": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu"
+          }
+        }
+      }
+    },
+    "Micro silenciado (sigues oyendo al otro)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mic muted (you still hear the other person)"
+          }
+        }
+      }
+    },
+    "Modo de micro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mic mode"
+          }
+        }
+      }
+    },
+    "Nada que repasar hoy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to review today"
+          }
+        }
+      }
+    },
+    "Necesita atención": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs attention"
+          }
+        }
+      }
+    },
+    "Ninguno de los dos iPhones puede traducir entre el %@ y el %@. Descargadlos tocando %@ → %@ en la pantalla principal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neither iPhone can translate between %1$@ and %2$@. Download them by tapping %3$@ → %4$@ on the main screen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Ninguno de los dos iPhones puede traducir entre el %1$@ y el %2$@. Descargadlos tocando %3$@ → %4$@ en la pantalla principal."
+          }
+        }
+      }
+    },
+    "Nivel %lld de %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Level %1$lld of %2$lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Nivel %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "No descargado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not downloaded"
+          }
+        }
+      }
+    },
+    "No se ha podido descargar desde aquí. Descárgala en Ajustes (abajo).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It couldn’t be downloaded from here. Download it in Settings (below)."
+          }
+        }
+      }
+    },
+    "No se pudo arrancar %@%@: %@ [%@]": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t start %1$@%2$@: %3$@ [%4$@]"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "No se pudo arrancar %1$@%2$@: %3$@ [%4$@]"
+          }
+        }
+      }
+    },
+    "No se pudo descargar: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t download: %@"
+          }
+        }
+      }
+    },
+    "No se pudo explicar: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t explain: %@"
+          }
+        }
+      }
+    },
+    "No se pudo generar el resumen: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t generate the summary: %@"
+          }
+        }
+      }
+    },
+    "No se pudo responder: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t answer: %@"
+          }
+        }
+      }
+    },
+    "No se pudo traducir al %@. Escríbelo tú en «Corregir», o descarga el idioma.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t translate into %@. Type it yourself in “Correct”, or download the language."
+          }
+        }
+      }
+    },
+    "No se pudo traducir. Escribe tú el significado.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t translate. Type the meaning yourself."
+          }
+        }
+      }
+    },
+    "No se pudo traducir: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t translate: %@"
+          }
+        }
+      }
+    },
+    "No se puede deshacer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can’t be undone."
+          }
+        }
+      }
+    },
+    "No te he oído. Mantén pulsado mientras hablas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I didn’t hear you. Hold while you speak."
+          }
+        }
+      }
+    },
+    "No te he oído. Pulsa el micrófono y dilo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I didn’t hear you. Tap the microphone and say it."
+          }
+        }
+      }
+    },
+    "Nombre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "Nombres de personas, sitios o palabras de tu trabajo que el traductor reconoce mal. Escríbelos como se escriben. Se aplican desde la siguiente frase, también con una conversación en marcha.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Names of people, places or work terms the translator gets wrong. Type them as they are spelled. They apply from the next phrase, even during a conversation."
+          }
+        }
+      }
+    },
+    "Nombres y palabras difíciles": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Names and tricky words"
+          }
+        }
+      }
+    },
+    "Otra persona": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other person"
+          }
+        }
+      }
+    },
+    "Otro iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another iPhone"
+          }
+        }
+      }
+    },
+    "Palabra o frase en %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Word or phrase in %@"
+          }
+        }
+      }
+    },
+    "Para cambiar de idioma, detén la conversación.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To change languages, stop the conversation."
+          }
+        }
+      }
+    },
+    "Para conversar traduciendo entre los dos iPhones.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To talk with translation between both iPhones."
+          }
+        }
+      }
+    },
+    "Para entender lo que se dice en %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To understand what’s said in %@."
+          }
+        }
+      }
+    },
+    "Para traducir al %@, descárgalo: sal de este modo y toca %@ → %@ en la pantalla principal (o %@). Mientras, traduce el otro iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To translate into %1$@, download it: exit this mode and tap %2$@ → %3$@ on the main screen (or %4$@). Meanwhile, the other iPhone translates."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Para traducir al %1$@, descárgalo: sal de este modo y toca %2$@ → %3$@ en la pantalla principal (o %4$@). Mientras, traduce el otro iPhone."
+          }
+        }
+      }
+    },
+    "Para traducir del %@, elígelo como idioma de la otra persona.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To translate from %@, choose it as the other person’s language."
+          }
+        }
+      }
+    },
+    "Pasando tus frases al %@…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moving your phrases to %@…"
+          }
+        }
+      }
+    },
+    "Pausa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        }
+      }
+    },
+    "Pausa hasta cerrar frase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause before closing phrase"
+          }
+        }
+      }
+    },
+    "Pausar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        }
+      }
+    },
+    "Pausar traducción": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause translation"
+          }
+        }
+      }
+    },
+    "Peor retraso": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worst delay"
+          }
+        }
+      }
+    },
+    "Permiso de micrófono denegado. Actívalo en Ajustes → Privacidad → Micrófono.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone access denied. Turn it on in Settings → Privacy → Microphone."
+          }
+        }
+      }
+    },
+    "Permiso de reconocimiento de voz denegado. Actívalo en Ajustes → Privacidad.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech recognition access denied. Turn it on in Settings → Privacy."
+          }
+        }
+      }
+    },
+    "Pista": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hint"
+          }
+        }
+      }
+    },
+    "Pregunta algo (p. ej. ¿qué precio dijo?)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask something (e.g. what price did they say?)"
+          }
+        }
+      }
+    },
+    "Preguntar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask"
+          }
+        }
+      }
+    },
+    "Pronunciación mejorable en las palabras en naranja": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronunciation could be better on the words in orange"
+          }
+        }
+      }
+    },
+    "Puede que no se haya entendido bien": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It may not have been understood correctly"
+          }
+        }
+      }
+    },
+    "Pulsa el micrófono para empezar.\nLa conversación irá apareciendo aquí.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the microphone to start.\nThe conversation will appear here."
+          }
+        }
+      }
+    },
+    "Quedan %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld left"
+          }
+        }
+      }
+    },
+    "Quita la última conversación de la pantalla. Sigue disponible en Conversaciones guardadas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes the last conversation from the screen. It’s still in Saved conversations."
+          }
+        }
+      }
+    },
+    "Reanudar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume"
+          }
+        }
+      }
+    },
+    "Reanudar traducción": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume translation"
+          }
+        }
+      }
+    },
+    "Rechazar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline"
+          }
+        }
+      }
+    },
+    "Reconocimiento de voz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech recognition"
+          }
+        }
+      }
+    },
+    "Reintentar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        }
+      }
+    },
+    "Renombrar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        }
+      }
+    },
+    "Renombrar conversación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename conversation"
+          }
+        }
+      }
+    },
+    "Repasada %lld veces": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviewed %lld times"
+          }
+        }
+      }
+    },
+    "Repasada 1 vez": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviewed once"
+          }
+        }
+      }
+    },
+    "Repasar %lld frases": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review %lld phrases"
+          }
+        }
+      }
+    },
+    "Repasar 1 frase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review 1 phrase"
+          }
+        }
+      }
+    },
+    "Repaso": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        }
+      }
+    },
+    "Responder en %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply in %@"
+          }
+        }
+      }
+    },
+    "Resumen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary"
+          }
+        }
+      }
+    },
+    "Resumen:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary:"
+          }
+        }
+      }
+    },
+    "Resumiendo…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarizing…"
+          }
+        }
+      }
+    },
+    "Resumir conversación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarize conversation"
+          }
+        }
+      }
+    },
+    "Retraso (última frase)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delay (last phrase)"
+          }
+        }
+      }
+    },
+    "Retraso medio": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average delay"
+          }
+        }
+      }
+    },
+    "Salir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exit"
+          }
+        }
+      }
+    },
+    "Saltar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip"
+          }
+        }
+      }
+    },
+    "Se aplicará en la próxima conversación (al pulsar Iniciar).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It will apply to the next conversation (when you tap Start)."
+          }
+        }
+      }
+    },
+    "Se perdió la conexión con el servidor de traducción.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection to the translation server was lost."
+          }
+        }
+      }
+    },
+    "Se perdió la conexión. Volviendo a buscar…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection lost. Searching again…"
+          }
+        }
+      }
+    },
+    "Se pierde también su progreso de repaso. No se puede deshacer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Their review progress is lost too. This can’t be undone."
+          }
+        }
+      }
+    },
+    "Se traduce solo; si no te convence, corrígelo. En la frase guardada, «Explicar con IA» te explica cada palabra y cómo se pronuncia.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It’s translated automatically; if you don’t like it, correct it. In the saved phrase, “Explain with AI” explains each word and how it’s pronounced."
+          }
+        }
+      }
+    },
+    "Seleccionar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select"
+          }
+        }
+      }
+    },
+    "Seleccionar todo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select all"
+          }
+        }
+      }
+    },
+    "Si corriges lo que se dijo, pulsa «Volver a traducir», o corrige la traducción a mano.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you correct what was said, tap “Translate again”, or correct the translation by hand."
+          }
+        }
+      }
+    },
+    "Si empiezas una nueva, la anterior se guarda en Conversaciones guardadas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you start a new one, the previous one is saved in Saved conversations."
+          }
+        }
+      }
+    },
+    "Si lo usas sin descargar, la primera frase puede tardar o fallar mientras se descarga.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you use it without downloading, the first phrase may be slow or fail while it downloads."
+          }
+        }
+      }
+    },
+    "Siempre escuchando": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always listening"
+          }
+        }
+      }
+    },
+    "Significado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meaning"
+          }
+        }
+      }
+    },
+    "Sigue escuchando la misma conversación": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keeps listening to the same conversation"
+          }
+        }
+      }
+    },
+    "Siguiente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
+          }
+        }
+      }
+    },
+    "Silenciar micrófono": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute microphone"
+          }
+        }
+      }
+    },
+    "Sin conversaciones guardadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved conversations"
+          }
+        }
+      }
+    },
+    "Sin descargar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not downloaded"
+          }
+        }
+      }
+    },
+    "Sin frases": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No phrases"
+          }
+        }
+      }
+    },
+    "Sin frases para repasar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No phrases to review"
+          }
+        }
+      }
+    },
+    "Solo subtítulos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitles only"
+          }
+        }
+      }
+    },
+    "Solo subtítulos: la traducción no suena": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtitles only: the translation isn’t spoken"
+          }
+        }
+      }
+    },
+    "Suelta para comprobar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Release to check"
+          }
+        }
+      }
+    },
+    "Suelta para traducir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Release to translate"
+          }
+        }
+      }
+    },
+    "Síntesis de voz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech synthesis"
+          }
+        }
+      }
+    },
+    "Te escucho": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening"
+          }
+        }
+      }
+    },
+    "Te escucho en %@… pulsa ⏹ al terminar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening in %@… tap ⏹ when you’re done"
+          }
+        }
+      }
+    },
+    "Te escucho…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening…"
+          }
+        }
+      }
+    },
+    "Te escucho… suelta al terminar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listening… release when you’re done"
+          }
+        }
+      }
+    },
+    "Terminar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End"
+          }
+        }
+      }
+    },
+    "Terminar de dictar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop dictating"
+          }
+        }
+      }
+    },
+    "Toca para cambiarlo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to change it"
+          }
+        }
+      }
+    },
+    "Toca una palabra, o la primera y la última de un trozo de la frase.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a word, or the first and last word of a part of the sentence."
+          }
+        }
+      }
+    },
+    "Todas (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All (%lld)"
+          }
+        }
+      }
+    },
+    "Todavía no hay ninguna": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None yet"
+          }
+        }
+      }
+    },
+    "Traducción": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation"
+          }
+        }
+      }
+    },
+    "Traducción (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translation (%@)"
+          }
+        }
+      }
+    },
+    "Traducido con Traductor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translated with Translator"
+          }
+        }
+      }
+    },
+    "Traduciendo tu respuesta…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translating your reply…"
+          }
+        }
+      }
+    },
+    "Traduciendo…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translating…"
+          }
+        }
+      }
+    },
+    "Traducir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate"
+          }
+        }
+      }
+    },
+    "Traductor · %@ ⇄ %@ en el iPhone, sin conexión": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translator · %1$@ ⇄ %2$@ on the iPhone, offline"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Traductor · %1$@ ⇄ %2$@ en el iPhone, sin conexión"
+          }
+        }
+      }
+    },
+    "Tu iPhone no tiene descargado el %@: lo traduce el otro iPhone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iPhone doesn’t have %@ downloaded: the other iPhone translates it."
+          }
+        }
+      }
+    },
+    "Tu idioma": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your language"
+          }
+        }
+      }
+    },
+    "Tu idioma principal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your main language"
+          }
+        }
+      }
+    },
+    "Tu nombre (lo verá el otro iPhone)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your name (the other iPhone will see it)"
+          }
+        }
+      }
+    },
+    "Tú: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You: %@"
+          }
+        }
+      }
+    },
+    "Tú: %@ · %@: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You: %1$@ · %2$@: %3$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Tú: %1$@ · %2$@: %3$@"
+          }
+        }
+      }
+    },
+    "Una sección por idioma: cada frase va a la de su idioma al guardarla.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One section per language: each phrase goes to its language’s section when saved."
+          }
+        }
+      }
+    },
+    "Usar aunque no esté descargado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use it even if not downloaded"
+          }
+        }
+      }
+    },
+    "Vas a aprender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll learn"
+          }
+        }
+      }
+    },
+    "Vas a guardar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll save"
+          }
+        }
+      }
+    },
+    "Volver a explicar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explain again"
+          }
+        }
+      }
+    },
+    "Volver a resumir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarize again"
+          }
+        }
+      }
+    },
+    "Volver a traducir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate again"
+          }
+        }
+      }
+    },
+    "Ya está en Repaso": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already in Review"
+          }
+        }
+      }
+    },
+    "Ya hay una conversación en pantalla": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There’s already a conversation on screen"
+          }
+        }
+      }
+    },
+    "Yo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me"
+          }
+        }
+      }
+    },
+    "el audio": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the audio"
+          }
+        }
+      }
+    },
+    "el reconocimiento de voz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "speech recognition"
+          }
+        }
+      }
+    },
+    "iPhones cercanos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nearby iPhones"
+          }
+        }
+      }
+    },
+    "sparkles": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sparkles"
+          }
+        }
+      }
+    },
+    "¡Muy bien!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Well done!"
+          }
+        }
+      }
+    },
+    "¡Repaso terminado!": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review finished!"
+          }
+        }
+      }
+    },
+    "¿Eliminar %lld conversaciones?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %lld conversations?"
+          }
+        }
+      }
+    },
+    "¿Eliminar %lld frases?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %lld phrases?"
+          }
+        }
+      }
+    },
+    "¿Eliminar 1 conversación?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete 1 conversation?"
+          }
+        }
+      }
+    },
+    "¿Eliminar 1 frase?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete 1 phrase?"
+          }
+        }
+      }
+    },
+    "→": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "→"
+          }
+        }
+      }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

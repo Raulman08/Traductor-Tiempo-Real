@@ -3214,3 +3214,9 @@ traducciones, Repaso e IA.
 **Paso 2 (usuario):** regenerar el proyecto y compilar una vez: Xcode rellena
 `Localizable.xcstrings` con todos los textos; subirlo a GitHub.
 **Paso 3:** traducir el catálogo al inglés. **Paso 4:** probar con el iPhone (o la app) en inglés.
+
+**Paso 2 y 3 hechos (01/11/2026):** Xcode extrajo 297 textos al catálogo (subido por el usuario) y
+se han traducido todos al inglés (con los huecos `%1$@`… en el orden del inglés cuando cambia;
+comprobado que cada traducción tiene los mismos huecos que el original). Al añadir textos nuevos
+en el código, Xcode los añade al compilar como "New": hay que traducirlos (se traducen en el propio
+catálogo).
