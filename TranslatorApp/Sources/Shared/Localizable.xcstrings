@@ -1,5 +1,995 @@
 {
-  "sourceLanguage": "es",
-  "strings": {},
-  "version": "1.0"
+  "sourceLanguage" : "es",
+  "strings" : {
+    " (app en segundo plano)" : {
+
+    },
+    "¡Muy bien!" : {
+
+    },
+    "¡Repaso terminado!" : {
+
+    },
+    "¿Eliminar %lld conversaciones?" : {
+
+    },
+    "¿Eliminar %lld frases?" : {
+
+    },
+    "¿Eliminar 1 conversación?" : {
+
+    },
+    "¿Eliminar 1 frase?" : {
+
+    },
+    "(sin traducir)" : {
+
+    },
+    "%@ · para repasar hoy" : {
+
+    },
+    "%@ · próximo repaso: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · próximo repaso: %2$@"
+          }
+        }
+      }
+    },
+    "%@ ha terminado la conversación." : {
+
+    },
+    "%@ quiere conectarse" : {
+
+    },
+    "%@: te traduce, explica y enseña en él" : {
+
+    },
+    "%lld conversaciones" : {
+
+    },
+    "%lld de %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "%lld frases" : {
+
+    },
+    "%lld frases · nada para hoy" : {
+
+    },
+    "%lld frases dichas bien · %lld a la primera" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld frases dichas bien · %2$lld a la primera"
+          }
+        }
+      }
+    },
+    "%lld hoy" : {
+
+    },
+    "%lld palabras" : {
+
+    },
+    "%lld para repasar hoy" : {
+
+    },
+    "→" : {
+
+    },
+    "1 conversación" : {
+
+    },
+    "1 frase" : {
+
+    },
+    "Abre «Dos iPhones» en el otro iPhone y pulsa «Buscar»." : {
+
+    },
+    "Abre el traductor." : {
+
+    },
+    "Abrir Traductor" : {
+
+    },
+    "Aceptar" : {
+
+    },
+    "Activado: habla en %@ sin pulsar nada" : {
+
+    },
+    "Activado: solo texto, sin voz (Responder sí suena)" : {
+
+    },
+    "Activar micrófono" : {
+
+    },
+    "Ajustes → Apps → Traducir → Idiomas descargados" : {
+
+    },
+    "Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en %@ → %@, y vuelve aquí." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en %1$@ → %2$@, y vuelve aquí."
+          }
+        }
+      }
+    },
+    "Al elegir un idioma sin descargar, se descarga aquí mismo; después funciona sin conexión. La traducción también se puede descargar en %@. Para una voz mejor: Ajustes → Accesibilidad → Contenido leído → Voces." : {
+
+    },
+    "Añadir" : {
+
+    },
+    "Añadir palabra" : {
+
+    },
+    "Añadir palabra o frase" : {
+
+    },
+    "Añadir palabra o frase en %@" : {
+
+    },
+    "Añadir palabra o nombre en inglés" : {
+
+    },
+    "Aprende idiomas con tus frases" : {
+
+    },
+    "Aquí saldrá la última frase traducida." : {
+
+    },
+    "Asistente" : {
+
+    },
+    "Buscando idiomas…" : {
+
+    },
+    "Buscando iPhones cercanos…" : {
+
+    },
+    "Buscar el otro iPhone" : {
+
+    },
+    "Buscar idioma" : {
+
+    },
+    "Buscar palabras o frases" : {
+
+    },
+    "Cada sesión se guarda sola al pulsar Detener." : {
+
+    },
+    "Cada uno habla el suyo, el que sea: al conectar, cada iPhone se entera del idioma del otro." : {
+
+    },
+    "Cancelar" : {
+
+    },
+    "Casi. Revisa las palabras en rojo e inténtalo otra vez." : {
+
+    },
+    "Cerrar" : {
+
+    },
+    "Cerrar menú" : {
+
+    },
+    "Cola + salida de audio" : {
+
+    },
+    "Compartir como PDF" : {
+
+    },
+    "Compartir como texto" : {
+
+    },
+    "Comprobando…" : {
+
+    },
+    "Con %@" : {
+
+    },
+    "Conectado con %@" : {
+
+    },
+    "Conectando con %@…" : {
+
+    },
+    "Conectar" : {
+
+    },
+    "Continuar la conversación" : {
+
+    },
+    "Conversación" : {
+
+    },
+    "Conversación %@" : {
+
+    },
+    "Conversación con otro iPhone cercano" : {
+
+    },
+    "Conversaciones" : {
+
+    },
+    "Conversaciones guardadas" : {
+
+    },
+    "Copiar original" : {
+
+    },
+    "Copiar traducción" : {
+
+    },
+    "Corregir el significado en %@ (opcional)" : {
+
+    },
+    "Corregir en %@ (opcional)" : {
+
+    },
+    "Decir la frase en %@" : {
+
+    },
+    "Decirla en voz alta" : {
+
+    },
+    "Deja de escuchar sin terminar la conversación" : {
+
+    },
+    "Desactivado: la traducción se oye" : {
+
+    },
+    "Desactivado: para responder, mantén Responder" : {
+
+    },
+    "Descargado" : {
+
+    },
+    "Descargando el modelo de voz (solo la primera vez)…" : {
+
+    },
+    "Descargando… puede tardar unos minutos" : {
+
+    },
+    "Descargar traducción" : {
+
+    },
+    "Deseleccionar todo" : {
+
+    },
+    "Detalles técnicos" : {
+
+    },
+    "Detalles técnicos · retraso %@" : {
+
+    },
+    "Detectar idioma" : {
+
+    },
+    "Detener" : {
+
+    },
+    "Detener traducción" : {
+
+    },
+    "Detenido" : {
+
+    },
+    "Detiene la escucha y la traducción" : {
+
+    },
+    "Di cada frase en %@: el iPhone te escucha y te dice si está bien. A la primera, el siguiente repaso se aleja (1, 3, 7, 14 y 30 días); si necesitas reintentos o ayuda, vuelve mañana." : {
+
+    },
+    "Dilo en %@" : {
+
+    },
+    "Dos iPhones" : {
+
+    },
+    "Duración de la frase" : {
+
+    },
+    "Editada" : {
+
+    },
+    "Editar frase" : {
+
+    },
+    "Ejecutando pruebas…" : {
+
+    },
+    "El %@ no está descargado del todo. Para descargarlo, detén la conversación y toca %@ → %@ arriba (o %@)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "El %1$@ no está descargado del todo. Para descargarlo, detén la conversación y toca %2$@ → %3$@ arriba (o %4$@)."
+          }
+        }
+      }
+    },
+    "el audio" : {
+
+    },
+    "El motor de traducción no está configurado todavía." : {
+
+    },
+    "el reconocimiento de voz" : {
+
+    },
+    "El reconocimiento de voz en %@ no está disponible en este dispositivo." : {
+
+    },
+    "El significado se traduce solo; puedes corregirlo. Se guarda también la frase completa para recordar dónde la oíste (y para «Explicar con IA»)." : {
+
+    },
+    "El tuyo: la app te traduce a él, te explica y te enseña en él." : {
+
+    },
+    "Elige las palabras" : {
+
+    },
+    "Eliminar" : {
+
+    },
+    "Eliminar (%lld)" : {
+
+    },
+    "Empezar una nueva" : {
+
+    },
+    "Empieza a escuchar y traducir en voz alta" : {
+
+    },
+    "En %@" : {
+
+    },
+    "En la frase" : {
+
+    },
+    "En la frase: «%@»" : {
+
+    },
+    "En pausa" : {
+
+    },
+    "Escribe en %@ lo que quieres aprender a decir: te dice cómo se dice en %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Escribe en %1$@ lo que quieres aprender a decir: te dice cómo se dice en %2$@."
+          }
+        }
+      }
+    },
+    "Escribe en %@ lo que quieres aprender: te dice qué significa." : {
+
+    },
+    "Escríbela, o pulsa el micrófono, dila en voz alta y vuelve a pulsar." : {
+
+    },
+    "Escribo en" : {
+
+    },
+    "Escuchando" : {
+
+    },
+    "Escuchando…" : {
+
+    },
+    "Escuchar" : {
+
+    },
+    "Escuchar «%@»" : {
+
+    },
+    "Escuchar despacio" : {
+
+    },
+    "Escuchar pronunciación" : {
+
+    },
+    "Eso ya está en tu Repaso." : {
+
+    },
+    "Espera a que se deje de hablar" : {
+
+    },
+    "Este iPhone no reconoce el %@." : {
+
+    },
+    "Explicación" : {
+
+    },
+    "Explicando…" : {
+
+    },
+    "Explicar con IA" : {
+
+    },
+    "Exportar conversación" : {
+
+    },
+    "Frase" : {
+
+    },
+    "Frase completa en %@" : {
+
+    },
+    "Glosario" : {
+
+    },
+    "Guardar" : {
+
+    },
+    "Guardar para repasar" : {
+
+    },
+    "Guardar una parte" : {
+
+    },
+    "Guardar una parte…" : {
+
+    },
+    "Habla %@" : {
+
+    },
+    "Habla en %@…" : {
+
+    },
+    "Hablad con normalidad: cada uno oirá al otro traducido en su iPhone." : {
+
+    },
+    "Hablo" : {
+
+    },
+    "Has dicho: «%@»" : {
+
+    },
+    "Hecho" : {
+
+    },
+    "Idioma de la otra persona" : {
+
+    },
+    "Idioma principal" : {
+
+    },
+    "Idioma que aprendes" : {
+
+    },
+    "Idiomas" : {
+
+    },
+    "Idiomas: la otra persona %@, tú %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Idiomas: la otra persona %1$@, tú %2$@"
+          }
+        }
+      }
+    },
+    "Iniciar" : {
+
+    },
+    "Iniciar o detener traducción" : {
+
+    },
+    "Iniciar traducción" : {
+
+    },
+    "Intercambiar idiomas" : {
+
+    },
+    "iPhones cercanos" : {
+
+    },
+    "La otra persona habla" : {
+
+    },
+    "La traducción no ha respondido a tiempo. Si se repite, cierra la app y vuelve a abrirla." : {
+
+    },
+    "Limpiar pantalla" : {
+
+    },
+    "Listo" : {
+
+    },
+    "Lo que dice la otra persona se traduce a tu idioma principal, y lo que dices tú, al suyo. En tu idioma principal te explica también el Repaso." : {
+
+    },
+    "Lo que dijiste tú." : {
+
+    },
+    "Lo que dijo la otra persona." : {
+
+    },
+    "Lo que se dijo" : {
+
+    },
+    "Lo que se dijo (%@)" : {
+
+    },
+    "Los dos habéis elegido el mismo idioma: no hay nada que traducir. Si no es así, salid y cambiad «Tu idioma»." : {
+
+    },
+    "Los dos iPhones tienen que tener la app abierta en este modo y estar cerca (wifi y Bluetooth activados). No hace falta internet." : {
+
+    },
+    "Mantén para responder" : {
+
+    },
+    "Mantén pulsada una frase del chat o de una conversación guardada y elige «Guardar para repasar», o añade a mano con + las palabras que sabes escribir pero no pronunciar. Cada idioma tendrá su sección." : {
+
+    },
+    "Mantén pulsado mientras hablas" : {
+
+    },
+    "Mantén pulsado mientras hablas y suelta para comprobar." : {
+
+    },
+    "Mantén pulsado para hablar" : {
+
+    },
+    "Mantén pulsado para reintentar" : {
+
+    },
+    "Mantén pulsado y dilo" : {
+
+    },
+    "Mantén pulsado, habla en %@ y suelta: sonará en %@ por el altavoz." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Mantén pulsado, habla en %1$@ y suelta: sonará en %2$@ por el altavoz."
+          }
+        }
+      }
+    },
+    "Mantener para hablar" : {
+
+    },
+    "Menú" : {
+
+    },
+    "Micro silenciado (sigues oyendo al otro)" : {
+
+    },
+    "Modo de micro" : {
+
+    },
+    "Nada que repasar hoy" : {
+
+    },
+    "Necesita atención" : {
+
+    },
+    "Ninguno de los dos iPhones puede traducir entre el %@ y el %@. Descargadlos tocando %@ → %@ en la pantalla principal." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ninguno de los dos iPhones puede traducir entre el %1$@ y el %2$@. Descargadlos tocando %3$@ → %4$@ en la pantalla principal."
+          }
+        }
+      }
+    },
+    "Nivel %lld de %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nivel %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "No descargado" : {
+
+    },
+    "No se ha podido descargar desde aquí. Descárgala en Ajustes (abajo)." : {
+
+    },
+    "No se pudo arrancar %@%@: %@ [%@]" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No se pudo arrancar %1$@%2$@: %3$@ [%4$@]"
+          }
+        }
+      }
+    },
+    "No se pudo descargar: %@" : {
+
+    },
+    "No se pudo explicar: %@" : {
+
+    },
+    "No se pudo generar el resumen: %@" : {
+
+    },
+    "No se pudo responder: %@" : {
+
+    },
+    "No se pudo traducir al %@. Escríbelo tú en «Corregir», o descarga el idioma." : {
+
+    },
+    "No se pudo traducir: %@" : {
+
+    },
+    "No se pudo traducir. Escribe tú el significado." : {
+
+    },
+    "No se puede deshacer." : {
+
+    },
+    "No te he oído. Mantén pulsado mientras hablas." : {
+
+    },
+    "No te he oído. Pulsa el micrófono y dilo." : {
+
+    },
+    "Nombre" : {
+
+    },
+    "Nombres de personas, sitios o palabras de tu trabajo que el traductor reconoce mal. Escríbelos como se escriben. Se aplican desde la siguiente frase, también con una conversación en marcha." : {
+
+    },
+    "Nombres y palabras difíciles" : {
+
+    },
+    "Otra persona" : {
+
+    },
+    "Otro iPhone" : {
+
+    },
+    "Palabra o frase en %@" : {
+
+    },
+    "Para cambiar de idioma, detén la conversación." : {
+
+    },
+    "Para conversar traduciendo entre los dos iPhones." : {
+
+    },
+    "Para entender lo que se dice en %@." : {
+
+    },
+    "Para traducir al %@, descárgalo: sal de este modo y toca %@ → %@ en la pantalla principal (o %@). Mientras, traduce el otro iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Para traducir al %1$@, descárgalo: sal de este modo y toca %2$@ → %3$@ en la pantalla principal (o %4$@). Mientras, traduce el otro iPhone."
+          }
+        }
+      }
+    },
+    "Para traducir del %@, elígelo como idioma de la otra persona." : {
+
+    },
+    "Pasando tus frases al %@…" : {
+
+    },
+    "Pausa" : {
+
+    },
+    "Pausa hasta cerrar frase" : {
+
+    },
+    "Pausar" : {
+
+    },
+    "Pausar traducción" : {
+
+    },
+    "Peor retraso" : {
+
+    },
+    "Permiso de micrófono denegado. Actívalo en Ajustes → Privacidad → Micrófono." : {
+
+    },
+    "Permiso de reconocimiento de voz denegado. Actívalo en Ajustes → Privacidad." : {
+
+    },
+    "Pista" : {
+
+    },
+    "Pregunta algo (p. ej. ¿qué precio dijo?)" : {
+
+    },
+    "Preguntar" : {
+
+    },
+    "Pronunciación mejorable en las palabras en naranja" : {
+
+    },
+    "Puede que no se haya entendido bien" : {
+
+    },
+    "Pulsa el micrófono para empezar.\nLa conversación irá apareciendo aquí." : {
+
+    },
+    "Quedan %lld" : {
+
+    },
+    "Quita la última conversación de la pantalla. Sigue disponible en Conversaciones guardadas." : {
+
+    },
+    "Reanudar" : {
+
+    },
+    "Reanudar traducción" : {
+
+    },
+    "Rechazar" : {
+
+    },
+    "Reconocimiento de voz" : {
+
+    },
+    "Reintentar" : {
+
+    },
+    "Renombrar" : {
+
+    },
+    "Renombrar conversación" : {
+
+    },
+    "Repasada %lld veces" : {
+
+    },
+    "Repasada 1 vez" : {
+
+    },
+    "Repasar %lld frases" : {
+
+    },
+    "Repasar 1 frase" : {
+
+    },
+    "Repaso" : {
+
+    },
+    "Responder en %@" : {
+
+    },
+    "Resumen" : {
+
+    },
+    "Resumen:" : {
+
+    },
+    "Resumiendo…" : {
+
+    },
+    "Resumir conversación" : {
+
+    },
+    "Retraso (última frase)" : {
+
+    },
+    "Retraso medio" : {
+
+    },
+    "Salir" : {
+
+    },
+    "Saltar" : {
+
+    },
+    "Se aplicará en la próxima conversación (al pulsar Iniciar)." : {
+
+    },
+    "Se perdió la conexión con el servidor de traducción." : {
+
+    },
+    "Se perdió la conexión. Volviendo a buscar…" : {
+
+    },
+    "Se pierde también su progreso de repaso. No se puede deshacer." : {
+
+    },
+    "Se traduce solo; si no te convence, corrígelo. En la frase guardada, «Explicar con IA» te explica cada palabra y cómo se pronuncia." : {
+
+    },
+    "Seleccionar" : {
+
+    },
+    "Seleccionar todo" : {
+
+    },
+    "Si corriges lo que se dijo, pulsa «Volver a traducir», o corrige la traducción a mano." : {
+
+    },
+    "Si empiezas una nueva, la anterior se guarda en Conversaciones guardadas." : {
+
+    },
+    "Si lo usas sin descargar, la primera frase puede tardar o fallar mientras se descarga." : {
+
+    },
+    "Siempre escuchando" : {
+
+    },
+    "Significado" : {
+
+    },
+    "Sigue escuchando la misma conversación" : {
+
+    },
+    "Siguiente" : {
+
+    },
+    "Silenciar micrófono" : {
+
+    },
+    "Sin conversaciones guardadas" : {
+
+    },
+    "Sin descargar" : {
+
+    },
+    "Sin frases" : {
+
+    },
+    "Sin frases para repasar" : {
+
+    },
+    "Síntesis de voz" : {
+
+    },
+    "Solo subtítulos" : {
+
+    },
+    "Solo subtítulos: la traducción no suena" : {
+
+    },
+    "sparkles" : {
+
+    },
+    "Suelta para comprobar" : {
+
+    },
+    "Suelta para traducir" : {
+
+    },
+    "Te escucho" : {
+
+    },
+    "Te escucho en %@… pulsa ⏹ al terminar" : {
+
+    },
+    "Te escucho…" : {
+
+    },
+    "Te escucho… suelta al terminar" : {
+
+    },
+    "Terminar" : {
+
+    },
+    "Terminar de dictar" : {
+
+    },
+    "Toca para cambiarlo" : {
+
+    },
+    "Toca una palabra, o la primera y la última de un trozo de la frase." : {
+
+    },
+    "Todas (%lld)" : {
+
+    },
+    "Todavía no hay ninguna" : {
+
+    },
+    "Traducción" : {
+
+    },
+    "Traducción (%@)" : {
+
+    },
+    "Traducido con Traductor" : {
+
+    },
+    "Traduciendo tu respuesta…" : {
+
+    },
+    "Traduciendo…" : {
+
+    },
+    "Traducir" : {
+
+    },
+    "Traductor · %@ ⇄ %@ en el iPhone, sin conexión" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Traductor · %1$@ ⇄ %2$@ en el iPhone, sin conexión"
+          }
+        }
+      }
+    },
+    "Tu idioma" : {
+
+    },
+    "Tu idioma principal" : {
+
+    },
+    "Tu iPhone no tiene descargado el %@: lo traduce el otro iPhone." : {
+
+    },
+    "Tu nombre (lo verá el otro iPhone)" : {
+
+    },
+    "Tú: %@" : {
+
+    },
+    "Tú: %@ · %@: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tú: %1$@ · %2$@: %3$@"
+          }
+        }
+      }
+    },
+    "Una sección por idioma: cada frase va a la de su idioma al guardarla." : {
+
+    },
+    "Usar aunque no esté descargado" : {
+
+    },
+    "Vas a aprender" : {
+
+    },
+    "Vas a guardar" : {
+
+    },
+    "Volver a explicar" : {
+
+    },
+    "Volver a resumir" : {
+
+    },
+    "Volver a traducir" : {
+
+    },
+    "Ya está en Repaso" : {
+
+    },
+    "Ya hay una conversación en pantalla" : {
+
+    },
+    "Yo" : {
+
+    }
+  },
+  "version" : "1.0"
 }
