@@ -34,6 +34,8 @@ struct ContentView: View {
     /// Idioma del usuario (`ConversationLanguage.mine`); vacío = español.
     @AppStorage(ConversationLanguage.mineStorageKey) private var myLanguageID = ""
     @State private var showLanguagePicker = false
+    /// "Idioma principal" del menú lateral (el del usuario).
+    @State private var showMainLanguagePicker = false
     /// Desplazamiento del dedo mientras se arrastra el menú (abriéndolo desde el borde o
     /// cerrándolo); 0 cuando no se arrastra.
     @State private var menuDrag: CGFloat = 0
@@ -106,6 +108,16 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showSavedConversations) {
             SavedConversationsView(store: conversationStore, studyStore: studyStore)
+        }
+        .sheet(isPresented: $showMainLanguagePicker) {
+            NavigationStack {
+                LanguagePickerView(role: .mine)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Listo") { showMainLanguagePicker = false }
+                        }
+                    }
+            }
         }
         .sheet(isPresented: $showLanguagePicker) {
             LanguagesView()
@@ -310,6 +322,22 @@ struct ContentView: View {
             .padding(.bottom, 24)
 
             VStack(spacing: 10) {
+                // El idioma en que se basa la app: a él se traduce lo que dicen, en él explica el
+                // Repaso y responde la IA. Antes solo estaba como "Tú hablas" dentro de Idiomas
+                // y parecía algo de la conversación (01/11/2026).
+                menuRow(
+                    icon: "person.crop.circle.badge.checkmark",
+                    title: "Idioma principal",
+                    subtitle: "\(myLanguage.displayName): te traduce, explica y enseña en él"
+                ) {
+                    openFromMenu {
+                        if viewModel.isInSession {
+                            viewModel.reportLanguageChangeNeedsStop()
+                        } else {
+                            showMainLanguagePicker = true
+                        }
+                    }
+                }
                 menuRow(
                     icon: "clock.arrow.circlepath",
                     title: "Conversaciones guardadas",

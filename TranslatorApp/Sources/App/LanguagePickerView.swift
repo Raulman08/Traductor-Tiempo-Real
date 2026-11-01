@@ -24,7 +24,7 @@ struct LanguagesView: View {
                     NavigationLink {
                         LanguagePickerView(role: .mine)
                     } label: {
-                        LabeledContent("Tú hablas", value: mine.displayName)
+                        LabeledContent("Tu idioma principal", value: mine.displayName)
                     }
                     NavigationLink {
                         LanguagePickerView(role: .other)
@@ -32,7 +32,7 @@ struct LanguagesView: View {
                         LabeledContent("La otra persona habla", value: other.displayName)
                     }
                 } footer: {
-                    Text("Lo que dice la otra persona se traduce a tu idioma, y lo que dices tú, al suyo.")
+                    Text("Lo que dice la otra persona se traduce a tu idioma principal, y lo que dices tú, al suyo. En tu idioma principal te explica también el Repaso.")
                 }
                 Section {
                     Button {
@@ -106,6 +106,10 @@ struct LanguagePickerView: View {
                         ForEach(filtered) { language in
                             row(language)
                         }
+                    } header: {
+                        if role == .mine {
+                            Text("El tuyo: la app te traduce a él, te explica y te enseña en él.")
+                        }
                     } footer: {
                         Text("Al elegir un idioma sin descargar, se descarga aquí mismo; después funciona sin conexión. La traducción también se puede descargar en \(ConversationLanguage.translationSettingsPath). Para una voz mejor: Ajustes → Accesibilidad → Contenido leído → Voces.")
                     }
@@ -113,7 +117,7 @@ struct LanguagePickerView: View {
                 .searchable(text: $query, prompt: "Buscar idioma")
             }
         }
-        .navigationTitle(role == .mine ? "Tu idioma" : "Idioma de la otra persona")
+        .navigationTitle(role == .mine ? "Idioma principal" : "Idioma de la otra persona")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $settingUp) { language in
             LanguageSetupView(language: language, partner: partner) { dismiss() }

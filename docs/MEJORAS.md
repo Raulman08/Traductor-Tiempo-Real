@@ -3157,3 +3157,15 @@ debajo: lo que vas a aprender en grande con su altavoz, y el significado. Campo 
 opcional por si la traducción no convence. Al guardar, la tarjeta es siempre "texto en el idioma
 que aprendes + significado en el tuyo", sea cual sea el lado en que se escribió. Si escribiendo en
 tu idioma no hay traducción (idioma sin descargar), lo dice.
+
+## "Idioma principal" en el menú (01/11/2026)
+
+El usuario veía "Escribo en: Chino / Español" y pensaba que el español estaba fijo. No lo está: es
+`ConversationLanguage.mine`, pero solo se cambiaba como "Tú hablas" dentro de Idiomas y parecía
+algo de la conversación. **Cambio:** fila **"Idioma principal"** en el menú lateral ("te traduce,
+explica y enseña en él") que abre `LanguagePickerView(role: .mine)`; en Idiomas, "Tu idioma
+principal". Todo se basa en él: traducción hacia el usuario, Repaso (significados, "Escribo en",
+explicaciones con IA), resumen y preguntas de las conversaciones, dos iPhones.
+
+**Pendiente (siguiente paso propuesto):** la **interfaz** (botones, menús, avisos) sigue en
+español aunque el idioma principal sea otro: traducir la app (String Catalog), al menos al inglés.
