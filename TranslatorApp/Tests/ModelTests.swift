@@ -119,7 +119,8 @@ struct ConversationLanguageTests {
         #expect(english.translationLanguage == Locale.Language(identifier: "en"))
         #expect(english.shortName == "EN")
         #expect(english.isEnglish)
-        #expect(english.name == "inglés")
+        // En el idioma de la interfaz (el del iPhone o simulador de pruebas).
+        #expect(english.name == Locale.current.localizedString(forLanguageCode: "en"))
     }
 
     @Test("Chino: simplificado en China, tradicional en Taiwán y Hong Kong")
@@ -135,10 +136,11 @@ struct ConversationLanguageTests {
         #expect(mainland.shortName == "ZH")
     }
 
-    @Test("Nombre en español para la pantalla")
+    @Test("Nombre para la pantalla, en el idioma de la interfaz")
     func displayName() {
-        #expect(ConversationLanguage(identifier: "fr-FR").displayName.hasPrefix("Francés"))
-        #expect(ConversationLanguage(identifier: "fr-FR").name == "francés")
+        let french = ConversationLanguage(identifier: "fr-FR")
+        #expect(french.name == Locale.current.localizedString(forLanguageCode: "fr"))
+        #expect(french.displayName.first?.isUppercase == true)
     }
 }
 
@@ -182,7 +184,7 @@ struct FreeLanguagesTests {
         #expect(json.contains("\"spanish\":\"Hallo\""))
         let decoded = try JSONDecoder().decode(ConversationExchange.self, from: data)
         #expect(decoded.myLanguage.identifier == "de-DE")
-        #expect(decoded.originalLanguageName == "francés")
-        #expect(decoded.translationLanguageName == "alemán")
+        #expect(decoded.originalLanguageName == ConversationLanguage(identifier: "fr-FR").name)
+        #expect(decoded.translationLanguageName == ConversationLanguage(identifier: "de-DE").name)
     }
 }

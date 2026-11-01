@@ -132,7 +132,7 @@ final class SessionViewModel {
     /// menos clara al pulsar "Iniciar".
     func reportMicrophonePermissionDenied() {
         guard case .idle = state else { return }
-        state = .error("Permiso de micrófono denegado. Actívalo en Ajustes → Privacidad → Micrófono.")
+        state = .error(String(localized: "Permiso de micrófono denegado. Actívalo en Ajustes → Privacidad → Micrófono."))
     }
 
     /// Un ajuste que solo se aplica al pulsar Iniciar ("Detectar idioma") cambiado a mitad de
@@ -143,18 +143,18 @@ final class SessionViewModel {
         let language = ConversationLanguage.current
         Task {
             guard !(await language.isReady()), state == .listening else { return }
-            lastError = "El \(language.name) no está descargado del todo. Para descargarlo, detén la conversación y toca \(language.shortName) → \(ConversationLanguage.mine.shortName) arriba (o \(ConversationLanguage.translationSettingsPath))."
+            lastError = String(localized: "El \(language.name) no está descargado del todo. Para descargarlo, detén la conversación y toca \(language.shortName) → \(ConversationLanguage.mine.shortName) arriba (o \(ConversationLanguage.translationSettingsPath)).")
         }
     }
 
     /// El idioma de la otra persona no se cambia a mitad de conversación: reconocedor, traducción
     /// y voz tienen que ir con el mismo.
     func reportLanguageChangeNeedsStop() {
-        lastError = "Para cambiar de idioma, detén la conversación."
+        lastError = String(localized: "Para cambiar de idioma, detén la conversación.")
     }
 
     func reportSettingAppliesNextSession() {
-        lastError = "Se aplicará en la próxima conversación (al pulsar Iniciar)."
+        lastError = String(localized: "Se aplicará en la próxima conversación (al pulsar Iniciar).")
     }
 
     /// Si hay algo de la última conversación todavía en pantalla — decide si se muestra el botón
@@ -374,7 +374,7 @@ final class SessionViewModel {
                 guard self.audio === audio else { return }
                 print("[Traductor] No se pudo arrancar el audio: \(error)")
                 tearDownPipeline()
-                state = .error(Self.startFailure("el audio", error))
+                state = .error(Self.startFailure(String(localized: "el audio"), error))
                 return
             }
             eventsTask = Task {
@@ -399,7 +399,7 @@ final class SessionViewModel {
                 guard self.engine === engine else { return }
                 print("[Traductor] No se pudo arrancar el reconocimiento: \(error)")
                 tearDownPipeline()
-                state = .error(Self.startFailure("el reconocimiento de voz", error))
+                state = .error(Self.startFailure(String(localized: "el reconocimiento de voz"), error))
             }
         }
     }
@@ -426,8 +426,8 @@ final class SessionViewModel {
     /// Mensaje de error que dice en qué paso falló (y si la app estaba en segundo plano, como al
     /// iniciar desde el Centro de Control).
     private static func startFailure(_ step: String, _ error: Error) -> String {
-        let background = UIApplication.shared.applicationState == .active ? "" : " (app en segundo plano)"
-        return "No se pudo arrancar \(step)\(background): \(error.localizedDescription) [\(String(describing: error))]"
+        let background = UIApplication.shared.applicationState == .active ? "" : String(localized: " (app en segundo plano)")
+        return String(localized: "No se pudo arrancar \(step)\(background): \(error.localizedDescription) [\(String(describing: error))]")
     }
 
     /// Llamado cuando una llamada/Siri interrumpe el audio y el sistema avisa de que se puede

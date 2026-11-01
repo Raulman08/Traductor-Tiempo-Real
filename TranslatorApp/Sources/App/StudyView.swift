@@ -77,7 +77,7 @@ struct StudyView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(section.language.name.prefix(1).uppercased() + section.language.name.dropFirst())
                     .font(.system(size: 17, weight: .semibold))
-                Text("\(section.cards.count) \(section.cards.count == 1 ? "frase" : "frases")")
+                Text(section.cards.count == 1 ? String(localized: "1 frase") : String(localized: "\(section.cards.count) frases"))
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
@@ -92,11 +92,11 @@ struct StudyView: View {
     }
 
     static func progressText(for card: StudyCard) -> String {
-        let level = "Nivel \(card.level) de \(StudyStore.intervals.count - 1)"
+        let level = String(localized: "Nivel \(card.level) de \(StudyStore.intervals.count - 1)")
         if card.dueAt <= .now {
-            return "\(level) · para repasar hoy"
+            return String(localized: "\(level) · para repasar hoy")
         }
-        return "\(level) · próximo repaso: \(card.dueAt.formatted(.dateTime.day().month(.abbreviated)))"
+        return String(localized: "\(level) · próximo repaso: \(card.dueAt.formatted(.dateTime.day().month(.abbreviated)))")
     }
 }
 
@@ -170,7 +170,7 @@ private struct StudyLanguageView: View {
                             }
                             .accessibilityLabel("Añadir palabra o frase en \(section.language.name)")
                         }
-                        Button(isSelecting ? "Cancelar" : "Seleccionar") {
+                        Button(isSelecting ? String(localized: "Cancelar") : String(localized: "Seleccionar")) {
                             withAnimation {
                                 editMode = isSelecting ? .inactive : .active
                                 selection.removeAll()
@@ -181,14 +181,14 @@ private struct StudyLanguageView: View {
                         ToolbarItemGroup(placement: .bottomBar) {
                             let allIDs = Set(section.cards.map(\.id))
                             let allSelected = !allIDs.isEmpty && allIDs.isSubset(of: selection)
-                            Button(allSelected ? "Deseleccionar todo" : "Seleccionar todo") {
+                            Button(allSelected ? String(localized: "Deseleccionar todo") : String(localized: "Seleccionar todo")) {
                                 selection = allSelected ? [] : allIDs
                             }
                             Spacer()
                             Button(role: .destructive) {
                                 confirmingBulkDelete = true
                             } label: {
-                                Text(selection.isEmpty ? "Eliminar" : "Eliminar (\(selection.count))")
+                                Text(selection.isEmpty ? String(localized: "Eliminar") : String(localized: "Eliminar (\(selection.count))"))
                             }
                             .disabled(selection.isEmpty)
                         }
@@ -196,7 +196,7 @@ private struct StudyLanguageView: View {
                 }
                 // Confirmación: se pierde también su progreso y su explicación, sin deshacer.
                 .confirmationDialog(
-                    selection.count == 1 ? "¿Eliminar 1 frase?" : "¿Eliminar \(selection.count) frases?",
+                    selection.count == 1 ? String(localized: "¿Eliminar 1 frase?") : String(localized: "¿Eliminar \(selection.count) frases?"),
                     isPresented: $confirmingBulkDelete,
                     titleVisibility: .visible
                 ) {
@@ -226,9 +226,9 @@ private struct StudyLanguageView: View {
 
     private static func reviewButtonTitle(_ dueCount: Int) -> String {
         switch dueCount {
-        case 0: "Nada que repasar hoy"
-        case 1: "Repasar 1 frase"
-        case let count: "Repasar \(count) frases"
+        case 0: String(localized: "Nada que repasar hoy")
+        case 1: String(localized: "Repasar 1 frase")
+        case let count: String(localized: "Repasar \(count) frases")
         }
     }
 
@@ -286,7 +286,7 @@ private struct StudyCardDetailView: View {
                 Section {
                     Text(StudyView.progressText(for: card))
                         .foregroundStyle(.secondary)
-                    Text("Repasada \(card.timesReviewed) \(card.timesReviewed == 1 ? "vez" : "veces")")
+                    Text(card.timesReviewed == 1 ? String(localized: "Repasada 1 vez") : String(localized: "Repasada \(card.timesReviewed) veces"))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -323,7 +323,7 @@ private struct StudyExplanationSection: View {
                             Text("Explicando…")
                         }
                     } else {
-                        Label(card.explanation == nil ? "Explicar con IA" : "Volver a explicar", systemImage: "sparkles")
+                        Label(card.explanation == nil ? String(localized: "Explicar con IA") : String(localized: "Volver a explicar"), systemImage: String(localized: "sparkles"))
                     }
                 }
                 .disabled(isExplaining)
@@ -351,7 +351,7 @@ private struct StudyExplanationSection: View {
             )
             store.setExplanation(explanation, for: card.id)
         } catch {
-            errorMessage = "No se pudo explicar: \(error.localizedDescription)"
+            errorMessage = String(localized: "No se pudo explicar: \(error.localizedDescription)")
         }
     }
 }
@@ -394,7 +394,7 @@ private struct StudyReviewView: View {
                 }
             }
             .padding(24)
-            .navigationTitle(queue.isEmpty ? "Repaso" : "Quedan \(queue.count)")
+            .navigationTitle(queue.isEmpty ? String(localized: "Repaso") : String(localized: "Quedan \(queue.count)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -454,7 +454,7 @@ private struct StudyReviewView: View {
     private func feedback(for card: StudyCard) -> some View {
         VStack(spacing: 14) {
             if practice.isListening {
-                Text(practice.heardText.isEmpty ? "Te escucho…" : practice.heardText)
+                Text(practice.heardText.isEmpty ? String(localized: "Te escucho…") : practice.heardText)
                     .font(.system(size: 18))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -465,7 +465,7 @@ private struct StudyReviewView: View {
                     .font(.system(size: 22, weight: .semibold))
                     .multilineTextAlignment(.center)
                 Label(
-                    score.isCorrect ? "¡Muy bien!" : "Casi. Revisa las palabras en rojo e inténtalo otra vez.",
+                    score.isCorrect ? String(localized: "¡Muy bien!") : String(localized: "Casi. Revisa las palabras en rojo e inténtalo otra vez."),
                     systemImage: score.isCorrect ? "checkmark.circle.fill" : "arrow.clockwise.circle"
                 )
                 .font(.system(size: 15, weight: .semibold))
@@ -571,7 +571,7 @@ private struct StudyReviewView: View {
             .accessibilityLabel("Decir la frase en \(card.language.name)")
             .accessibilityHint("Mantén pulsado mientras hablas y suelta para comprobar.")
 
-            Text(isHolding ? "Suelta para comprobar" : (attempts == 0 ? "Mantén pulsado y dilo" : "Mantén pulsado para reintentar"))
+            Text(isHolding ? String(localized: "Suelta para comprobar") : (attempts == 0 ? String(localized: "Mantén pulsado y dilo") : String(localized: "Mantén pulsado para reintentar")))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
@@ -623,7 +623,7 @@ private struct StudyReviewView: View {
         let heard = await practice.finish()
         let said = heard.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !said.isEmpty else {
-            errorMessage = "No te he oído. Mantén pulsado mientras hablas."
+            errorMessage = String(localized: "No te he oído. Mantén pulsado mientras hablas.")
             return
         }
         attempts += 1
@@ -862,8 +862,8 @@ private struct AddStudyCardView: View {
                     Text("Escribo en")
                 } footer: {
                     Text(writesInMine
-                         ? "Escribe en \(mine.name) lo que quieres aprender a decir: te dice cómo se dice en \(language.name)."
-                         : "Escribe en \(language.name) lo que quieres aprender: te dice qué significa.")
+                         ? String(localized: "Escribe en \(mine.name) lo que quieres aprender a decir: te dice cómo se dice en \(language.name).")
+                         : String(localized: "Escribe en \(language.name) lo que quieres aprender: te dice qué significa."))
                 }
                 Section {
                     HStack {
@@ -878,7 +878,7 @@ private struct AddStudyCardView: View {
                                 .foregroundStyle(isDictating ? Color.red : Color.accentColor)
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(isDictating ? "Terminar de dictar" : "Decirla en voz alta")
+                        .accessibilityLabel(isDictating ? String(localized: "Terminar de dictar") : String(localized: "Decirla en voz alta"))
                     }
                     if isDictating {
                         Label("Te escucho en \(inputLanguage.name)… pulsa ⏹ al terminar", systemImage: "waveform")
@@ -905,17 +905,17 @@ private struct AddStudyCardView: View {
                             }
                         }
                         if !writesInMine {
-                            Text(meaningText.isEmpty ? (isTranslating ? "Traduciendo…" : "—") : meaningText)
+                            Text(meaningText.isEmpty ? (isTranslating ? String(localized: "Traduciendo…") : "—") : meaningText)
                                 .foregroundStyle(.secondary)
                         }
                         TextField(
                             writesInMine
-                                ? "Corregir en \(language.name) (opcional)"
-                                : "Corregir el significado en \(mine.name) (opcional)",
+                                ? String(localized: "Corregir en \(language.name) (opcional)")
+                                : String(localized: "Corregir el significado en \(mine.name) (opcional)"),
                             text: $other
                         )
                     } header: {
-                        Text(writesInMine ? "En \(language.name)" : "Vas a aprender")
+                        Text(writesInMine ? String(localized: "En \(language.name)") : String(localized: "Vas a aprender"))
                     } footer: {
                         Text("Se traduce solo; si no te convence, corrígelo. En la frase guardada, «Explicar con IA» te explica cada palabra y cómo se pronuncia.")
                     }
@@ -1009,7 +1009,7 @@ private struct AddStudyCardView: View {
                 AudioSessionConfigurator.deactivate()
                 let said = heard.text.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".。")))
                 if said.isEmpty {
-                    errorMessage = "No te he oído. Pulsa el micrófono y dilo."
+                    errorMessage = String(localized: "No te he oído. Pulsa el micrófono y dilo.")
                 } else {
                     text = said
                 }
@@ -1027,7 +1027,7 @@ private struct AddStudyCardView: View {
             await translateInputNow()
         }
         guard !foreignText.isEmpty else {
-            errorMessage = "No se pudo traducir al \(language.name). Escríbelo tú en «Corregir», o descarga el idioma."
+            errorMessage = String(localized: "No se pudo traducir al \(language.name). Escríbelo tú en «Corregir», o descarga el idioma.")
             return
         }
         if let error = await StudyCardSaver.save(
@@ -1076,10 +1076,10 @@ enum StudyCardSaver {
             meaning = (try? await TranslationBridge.translate(text, direction: .otherToMine, language: language)) ?? ""
         }
         guard !meaning.isEmpty else {
-            return "No se pudo traducir. Escribe tú el significado."
+            return String(localized: "No se pudo traducir. Escribe tú el significado.")
         }
         guard store.addManual(foreign: text, meaning: meaning, language: language, context: context) != nil else {
-            return "Eso ya está en tu Repaso."
+            return String(localized: "Eso ya está en tu Repaso.")
         }
         return nil
     }

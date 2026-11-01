@@ -236,7 +236,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         for locale in locales {
             guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
                 throw TranslationEngineError.recognitionFailed(
-                    "El reconocimiento de voz en \(locale.identifier) no está disponible en este dispositivo."
+                    String(localized: "El reconocimiento de voz en \(locale.identifier) no está disponible en este dispositivo.")
                 )
             }
             supportedLocales.append(supported)
@@ -254,7 +254,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
         // el tope de 5 idiomas por app, primero se hace sitio (ver `ConversationLanguage`).
         await ConversationLanguage.makeRoomForSpeechModels(keeping: supportedLocales + [ConversationLanguage.mine.locale])
         if let installation = try await AssetInventory.assetInstallationRequest(supporting: transcribers) {
-            continuation.yield(.failure(.recognitionFailed("Descargando el modelo de voz (solo la primera vez)…")))
+            continuation.yield(.failure(.recognitionFailed(String(localized: "Descargando el modelo de voz (solo la primera vez)…"))))
             try await installation.downloadAndInstall()
             logStep("modelo descargado")
         }

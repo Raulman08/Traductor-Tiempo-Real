@@ -23,11 +23,8 @@ struct GlossaryView: View {
                             .disabled(newTerm.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 } footer: {
-                    Text(
-                        "Nombres de personas, sitios o palabras de tu trabajo que el traductor "
-                            + "reconoce mal. Escríbelos como se escriben en inglés. Se aplican "
-                            + "desde la siguiente frase, también con una sesión en marcha."
-                    )
+                    // Un solo texto (no concatenado): así se traduce con el catálogo.
+                    Text("Nombres de personas, sitios o palabras de tu trabajo que el traductor reconoce mal. Escríbelos como se escriben. Se aplican desde la siguiente frase, también con una conversación en marcha.")
                 }
 
                 if !store.terms.isEmpty {

@@ -93,12 +93,12 @@ enum PipelineStage: String, CaseIterable, Hashable {
 extension PipelineStage {
     var label: String {
         switch self {
-        case .capture: "Duración de la frase"
-        case .speechRecognition: "Pausa hasta cerrar frase"
-        case .translation: "Traducción"
-        case .speechSynthesis: "Síntesis de voz"
-        case .voiceHold: "Espera a que se deje de hablar"
-        case .audioOutput: "Cola + salida de audio"
+        case .capture: String(localized: "Duración de la frase")
+        case .speechRecognition: String(localized: "Pausa hasta cerrar frase")
+        case .translation: String(localized: "Traducción")
+        case .speechSynthesis: String(localized: "Síntesis de voz")
+        case .voiceHold: String(localized: "Espera a que se deje de hablar")
+        case .audioOutput: String(localized: "Cola + salida de audio")
         }
     }
 }
@@ -117,11 +117,11 @@ extension TranslationEngineError {
     var message: String {
         switch self {
         case .notConfigured:
-            "El motor de traducción no está configurado todavía."
+            String(localized: "El motor de traducción no está configurado todavía.")
         case .recognitionFailed(let reason), .translationFailed(let reason), .synthesisFailed(let reason):
             reason
         case .connectionLost:
-            "Se perdió la conexión con el servidor de traducción."
+            String(localized: "Se perdió la conexión con el servidor de traducción.")
         }
     }
 }

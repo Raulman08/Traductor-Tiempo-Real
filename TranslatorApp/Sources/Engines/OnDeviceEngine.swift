@@ -99,7 +99,7 @@ final class OnDeviceEngine: TranslationEngine {
         let authStatus = await requestAuthorization()
         guard authStatus == .authorized else {
             throw TranslationEngineError.recognitionFailed(
-                "Permiso de reconocimiento de voz denegado. Actívalo en Ajustes → Privacidad."
+                String(localized: "Permiso de reconocimiento de voz denegado. Actívalo en Ajustes → Privacidad.")
             )
         }
         // Fuera del hilo principal: crear el reconocedor carga el modelo de idioma y puede
@@ -107,7 +107,7 @@ final class OnDeviceEngine: TranslationEngine {
         let recognizer = await Self.makeRecognizer(locale: direction.recognitionLocale)
         guard let recognizer, recognizer.isAvailable else {
             throw TranslationEngineError.recognitionFailed(
-                "El reconocimiento de voz en \(direction.sourceLanguage.name) no está disponible en este dispositivo."
+                String(localized: "El reconocimiento de voz en \(direction.sourceLanguage.name) no está disponible en este dispositivo.")
             )
         }
         self.recognizer = recognizer

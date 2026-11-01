@@ -35,14 +35,14 @@ struct TwoPhoneView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(isConnected ? "Terminar" : "Salir") {
+                    Button(isConnected ? String(localized: "Terminar") : String(localized: "Salir")) {
                         session.end()
                         dismiss()
                     }
                 }
             }
             .alert(
-                "\(session.link.pendingInvitationFrom ?? "Otro iPhone") quiere conectarse",
+                String(localized: "\(session.link.pendingInvitationFrom ?? String(localized: "Otro iPhone")) quiere conectarse"),
                 isPresented: invitationBinding
             ) {
                 Button("Aceptar") { session.link.answerInvitation(accept: true) }
@@ -51,7 +51,7 @@ struct TwoPhoneView: View {
                 Text("Para conversar traduciendo entre los dos iPhones.")
             }
             .confirmationDialog(
-                "Ya hay una conversación en pantalla",
+                String(localized: "Ya hay una conversación en pantalla"),
                 isPresented: continueOrNewBinding,
                 titleVisibility: .visible
             ) {
@@ -184,9 +184,9 @@ struct TwoPhoneView: View {
 
     private var searchingText: String {
         if case .connecting(let name) = session.link.status {
-            return "Conectando con \(name)…"
+            return String(localized: "Conectando con \(name)…")
         }
-        return "Buscando iPhones cercanos…"
+        return String(localized: "Buscando iPhones cercanos…")
     }
 
     // MARK: - 3. Conversación
@@ -332,15 +332,15 @@ struct TwoPhoneView: View {
             micCircle(active: session.isMicOn, icon: session.isMicOn ? "mic.fill" : "mic.slash.fill")
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: session.isMicOn)
-        .accessibilityLabel(session.isMicOn ? "Silenciar micrófono" : "Activar micrófono")
+        .accessibilityLabel(session.isMicOn ? String(localized: "Silenciar micrófono") : String(localized: "Activar micrófono"))
     }
 
     private var micLabel: String {
-        if session.isTranslating { return "Traduciendo…" }
+        if session.isTranslating { return String(localized: "Traduciendo…") }
         if session.holdToTalk {
-            return session.isHolding ? "Te escucho… suelta al terminar" : "Mantén pulsado mientras hablas"
+            return session.isHolding ? String(localized: "Te escucho… suelta al terminar") : String(localized: "Mantén pulsado mientras hablas")
         }
-        return session.isMicOn ? "Te escucho" : "Micro silenciado (sigues oyendo al otro)"
+        return session.isMicOn ? String(localized: "Te escucho") : String(localized: "Micro silenciado (sigues oyendo al otro)")
     }
 
     static func languageName(_ direction: TranslationDirection) -> String {

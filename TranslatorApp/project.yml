@@ -2,6 +2,9 @@ name: TranslatorApp
 
 options:
   bundleIdPrefix: com.example.traductor
+  # Los textos del código están en español: es el idioma de origen del catálogo de traducciones
+  # (`Sources/Shared/Localizable.xcstrings`). La interfaz sigue el idioma del iPhone (01/11/2026).
+  developmentLanguage: es
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
@@ -11,6 +14,9 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    # Xcode saca los textos del código al catálogo de traducciones en cada compilación.
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     TARGETED_DEVICE_FAMILY: "1"
 
 targets:
@@ -20,6 +26,8 @@ targets:
     deploymentTarget: "18.0"
     sources:
       - path: Sources
+      # Traducciones de los avisos de permisos y del nombre de la app.
+      - path: Resources/InfoPlist.xcstrings
     # La extensión de widgets va dentro de la app (XcodeGen la incrusta sola).
     dependencies:
       - target: TranslatorWidgets
@@ -46,10 +54,10 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Resources/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Traductor
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "La app necesita el micrófono para escuchar a la persona que habla en inglés y traducirla al español."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "La app necesita el micrófono para escuchar la conversación y traducirla."
         # Modo de dos iPhones. `NSBonjourServices` (lista) solo puede ir en Resources/Info.plist.
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Para conectar con el iPhone de la otra persona y traducir la conversación entre los dos, sin internet."
-        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "La app usa reconocimiento de voz para transcribir el inglés que capta el micrófono antes de traducirlo."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "La app usa el reconocimiento de voz para transcribir lo que se dice antes de traducirlo."
         # Sin `UILaunchScreen` iOS ejecuta la app en modo de compatibilidad (pantalla de
         # iPhone antiguo con bandas negras arriba y abajo): esa era la "pantalla cortada".
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

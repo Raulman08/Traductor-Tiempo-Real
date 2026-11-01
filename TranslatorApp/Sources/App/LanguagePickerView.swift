@@ -117,7 +117,7 @@ struct LanguagePickerView: View {
                 .searchable(text: $query, prompt: "Buscar idioma")
             }
         }
-        .navigationTitle(role == .mine ? "Idioma principal" : "Idioma de la otra persona")
+        .navigationTitle(role == .mine ? String(localized: "Idioma principal") : String(localized: "Idioma de la otra persona"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $settingUp) { language in
             LanguageSetupView(language: language, partner: partner) { dismiss() }

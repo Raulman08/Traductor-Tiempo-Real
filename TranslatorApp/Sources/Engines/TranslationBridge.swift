@@ -205,9 +205,9 @@ nonisolated enum TranslationBridgeError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .timedOut:
-            "La traducción no ha respondido a tiempo. Si se repite, cierra la app y vuelve a abrirla."
+            String(localized: "La traducción no ha respondido a tiempo. Si se repite, cierra la app y vuelve a abrirla.")
         case .otherLanguage(let name):
-            "Para traducir del \(name), elígelo como idioma de la otra persona."
+            String(localized: "Para traducir del \(name), elígelo como idioma de la otra persona.")
         }
     }
 }

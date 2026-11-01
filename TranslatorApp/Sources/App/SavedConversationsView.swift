@@ -79,7 +79,7 @@ struct SavedConversationsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if !store.conversations.isEmpty {
-                        Button(isSelecting ? "Cancelar" : "Seleccionar") {
+                        Button(isSelecting ? String(localized: "Cancelar") : String(localized: "Seleccionar")) {
                             withAnimation {
                                 editMode = isSelecting ? .inactive : .active
                                 selection.removeAll()
@@ -92,7 +92,7 @@ struct SavedConversationsView: View {
                 }
                 if isSelecting {
                     ToolbarItemGroup(placement: .bottomBar) {
-                        Button(allSelected ? "Deseleccionar todo" : "Seleccionar todo") {
+                        Button(allSelected ? String(localized: "Deseleccionar todo") : String(localized: "Seleccionar todo")) {
                             // Con una búsqueda activa, "todo" son los resultados visibles.
                             selection = allSelected ? [] : Set(visibleConversations.map(\.id))
                         }
@@ -100,7 +100,7 @@ struct SavedConversationsView: View {
                         Button(role: .destructive) {
                             confirmingBulkDelete = true
                         } label: {
-                            Text(selection.isEmpty ? "Eliminar" : "Eliminar (\(selection.count))")
+                            Text(selection.isEmpty ? String(localized: "Eliminar") : String(localized: "Eliminar (\(selection.count))"))
                         }
                         .disabled(selection.isEmpty)
                     }
@@ -139,8 +139,8 @@ struct SavedConversationsView: View {
 
     private var bulkDeleteTitle: String {
         selection.count == 1
-            ? "¿Eliminar 1 conversación?"
-            : "¿Eliminar \(selection.count) conversaciones?"
+            ? String(localized: "¿Eliminar 1 conversación?")
+            : String(localized: "¿Eliminar \(selection.count) conversaciones?")
     }
 
     private var isRenaming: Binding<Bool> {
@@ -157,8 +157,10 @@ struct SavedConversationsView: View {
             Text(conversation.name)
                 .font(.system(size: 16, weight: .semibold))
             Text(
-                "\(conversation.exchanges.count) frase\(conversation.exchanges.count == 1 ? "" : "s") · "
-                    + conversation.createdAt.formatted(date: .abbreviated, time: .shortened)
+                (conversation.exchanges.count == 1
+                    ? String(localized: "1 frase")
+                    : String(localized: "\(conversation.exchanges.count) frases"))
+                    + " · " + conversation.createdAt.formatted(date: .abbreviated, time: .shortened)
             )
             .font(.system(size: 13))
             .foregroundStyle(.secondary)

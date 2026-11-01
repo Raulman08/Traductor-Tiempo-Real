@@ -65,13 +65,13 @@ enum ConversationExport {
             "",
         ]
         if let summary = conversation.summary {
-            lines += ["Resumen:", summary, ""]
+            lines += [String(localized: "Resumen:"), summary, ""]
         }
         for exchange in conversation.exchanges {
             lines.append("\(speakerName(exchange)): \(exchange.original)")
             lines.append("   → \(exchange.translation)")
         }
-        lines += ["", "Traducido con Traductor"]
+        lines += ["", String(localized: "Traducido con Traductor")]
         return lines.joined(separator: "\n")
     }
 
@@ -110,7 +110,7 @@ enum ConversationExport {
         \(conversation.exchanges.count) frases</p>
         """
         if let summary = conversation.summary {
-            body += "<div class=\"summary\"><h2>Resumen</h2><p>\(escape(summary).replacingOccurrences(of: "\n", with: "<br>"))</p></div>"
+            body += "<div class=\"summary\"><h2>\(String(localized: "Resumen"))</h2><p>\(escape(summary).replacingOccurrences(of: "\n", with: "<br>"))</p></div>"
         }
         for exchange in conversation.exchanges {
             let side = exchange.speaker == .me ? "me" : "other"
@@ -139,7 +139,7 @@ enum ConversationExport {
     }
 
     private static func speakerName(_ exchange: ConversationExchange) -> String {
-        exchange.speaker == .me ? "Yo" : "Otra persona"
+        exchange.speaker == .me ? String(localized: "Yo") : String(localized: "Otra persona")
     }
 
     private static func escape(_ text: String) -> String {
@@ -154,7 +154,7 @@ enum ConversationExport {
         let invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>")
         let cleaned = name.components(separatedBy: invalid).joined(separator: "-")
             .trimmingCharacters(in: .whitespaces)
-        return cleaned.isEmpty ? "Conversación" : "Conversación \(cleaned)"
+        return cleaned.isEmpty ? String(localized: "Conversación") : String(localized: "Conversación \(cleaned)")
     }
 }
 

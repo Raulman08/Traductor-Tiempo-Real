@@ -60,8 +60,8 @@ private extension TranslationActivityAttributes.ContentState.Status {
 
     var title: String {
         switch self {
-        case .listening: "Escuchando"
-        case .paused: "En pausa"
+        case .listening: String(localized: "Escuchando")
+        case .paused: String(localized: "En pausa")
         }
     }
 }
@@ -108,7 +108,7 @@ private struct LastPhraseView: View {
                 .foregroundStyle(.secondary)
         } else {
             VStack(alignment: .leading, spacing: 2) {
-                Text(state.isMine ? "Tú: \(state.original)" : state.original)
+                Text(state.isMine ? String(localized: "Tú: \(state.original)") : state.original)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

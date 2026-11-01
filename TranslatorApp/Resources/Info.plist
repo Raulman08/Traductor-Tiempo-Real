@@ -23,9 +23,9 @@
 
 	<!-- Permisos: ambos se piden la primera vez que el usuario pulsa "Iniciar". -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>La app necesita el micrófono para escuchar a la persona que habla en inglés y traducirla al español.</string>
+	<string>La app necesita el micrófono para escuchar la conversación y traducirla.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>La app usa reconocimiento de voz para transcribir el inglés que capta el micrófono antes de traducirlo.</string>
+	<string>La app usa el reconocimiento de voz para transcribir lo que se dice antes de traducirlo.</string>
 
 	<!-- Modo de dos iPhones (MultipeerConnectivity): permiso de red local y el servicio con el
 	     que se encuentran los dos iPhones (tiene que coincidir con PeerLink.serviceType). -->

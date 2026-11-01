@@ -44,7 +44,7 @@ struct EditExchangeView: View {
                 } header: {
                     Text("Lo que se dijo (\(originalLanguage))")
                 } footer: {
-                    Text(exchange.speaker == .me ? "Lo que dijiste tú." : "Lo que dijo la otra persona.")
+                    Text(exchange.speaker == .me ? String(localized: "Lo que dijiste tú.") : String(localized: "Lo que dijo la otra persona."))
                 }
 
                 Section {
@@ -100,7 +100,7 @@ struct EditExchangeView: View {
         do {
             translation = try await TranslationBridge.translate(trimmedOriginal, direction: exchange.direction, language: exchange.language)
         } catch {
-            errorMessage = "No se pudo traducir: \(error.localizedDescription)"
+            errorMessage = String(localized: "No se pudo traducir: \(error.localizedDescription)")
         }
     }
 }

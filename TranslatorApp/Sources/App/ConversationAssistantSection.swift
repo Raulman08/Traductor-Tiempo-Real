@@ -52,7 +52,7 @@ struct ConversationAssistantSection: View {
                     Text("Resumiendo…")
                 }
             } else {
-                Label(summary == nil ? "Resumir conversación" : "Volver a resumir", systemImage: "sparkles")
+                Label(summary == nil ? String(localized: "Resumir conversación") : String(localized: "Volver a resumir"), systemImage: String(localized: "sparkles"))
             }
         }
         .disabled(isSummarizing)
@@ -92,7 +92,7 @@ struct ConversationAssistantSection: View {
             let summary = try await ConversationAssistant.summarize(conversation)
             store.setSummary(summary, for: conversation.id)
         } catch {
-            errorMessage = "No se pudo generar el resumen: \(error.localizedDescription)"
+            errorMessage = String(localized: "No se pudo generar el resumen: \(error.localizedDescription)")
         }
     }
 
@@ -105,7 +105,7 @@ struct ConversationAssistantSection: View {
         do {
             answer = try await ConversationAssistant.ask(trimmed, about: conversation)
         } catch {
-            errorMessage = "No se pudo responder: \(error.localizedDescription)"
+            errorMessage = String(localized: "No se pudo responder: \(error.localizedDescription)")
         }
     }
 }

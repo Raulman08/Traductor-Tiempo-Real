@@ -44,7 +44,7 @@ final class ConversationStore {
         guard !exchanges.isEmpty else { return }
         let date = Self.defaultName(for: .now)
         let conversation = SavedConversation(
-            name: title.map { "\($0) · \(date)" } ?? date,
+            name: title.map { "\($0) · \(date)" } ?? date,  // "Con Raúl · fecha" (el título ya viene traducido)
             createdAt: .now,
             exchanges: exchanges
         )
@@ -105,7 +105,8 @@ final class ConversationStore {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        formatter.locale = Locale(identifier: "es_ES")
+        // En el idioma del iPhone (antes fijo en español).
+        formatter.locale = .current
         return formatter.string(from: date)
     }
 }

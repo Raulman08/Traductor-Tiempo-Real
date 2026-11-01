@@ -327,8 +327,8 @@ struct ContentView: View {
                 // y parecía algo de la conversación (01/11/2026).
                 menuRow(
                     icon: "person.crop.circle.badge.checkmark",
-                    title: "Idioma principal",
-                    subtitle: "\(myLanguage.displayName): te traduce, explica y enseña en él"
+                    title: String(localized: "Idioma principal"),
+                    subtitle: String(localized: "\(myLanguage.displayName): te traduce, explica y enseña en él")
                 ) {
                     openFromMenu {
                         if viewModel.isInSession {
@@ -340,14 +340,14 @@ struct ContentView: View {
                 }
                 menuRow(
                     icon: "clock.arrow.circlepath",
-                    title: "Conversaciones guardadas",
+                    title: String(localized: "Conversaciones guardadas"),
                     subtitle: conversationsSubtitle
                 ) {
                     openFromMenu { showSavedConversations = true }
                 }
                 menuRow(
                     icon: "graduationcap",
-                    title: "Repaso",
+                    title: String(localized: "Repaso"),
                     subtitle: studySubtitle,
                     badge: studyStore.dueCount == 0 ? nil : "\(studyStore.dueCount)"
                 ) {
@@ -355,8 +355,8 @@ struct ContentView: View {
                 }
                 menuRow(
                     icon: "iphone.radiowaves.left.and.right",
-                    title: "Dos iPhones",
-                    subtitle: "Conversación con otro iPhone cercano"
+                    title: String(localized: "Dos iPhones"),
+                    subtitle: String(localized: "Conversación con otro iPhone cercano")
                 ) {
                     openFromMenu { openTwoPhone() }
                 }
@@ -364,10 +364,10 @@ struct ContentView: View {
                     // Interruptor: no cierra el menú, solo cambia el texto.
                     menuRow(
                         icon: "globe",
-                        title: "Detectar idioma",
+                        title: String(localized: "Detectar idioma"),
                         subtitle: autoDetectLanguage
-                            ? "Activado: habla en \(myLanguage.name) sin pulsar nada"
-                            : "Desactivado: para responder, mantén Responder",
+                            ? String(localized: "Activado: habla en \(myLanguage.name) sin pulsar nada")
+                            : String(localized: "Desactivado: para responder, mantén Responder"),
                         badge: autoDetectLanguage ? "ON" : nil
                     ) {
                         autoDetectLanguage.toggle()
@@ -379,20 +379,20 @@ struct ContentView: View {
                 // Interruptor, como "Detectar idioma", pero se aplica al momento.
                 menuRow(
                     icon: "captions.bubble",
-                    title: "Solo subtítulos",
+                    title: String(localized: "Solo subtítulos"),
                     subtitle: subtitlesOnly
-                        ? "Activado: solo texto, sin voz (Responder sí suena)"
-                        : "Desactivado: la traducción se oye",
+                        ? String(localized: "Activado: solo texto, sin voz (Responder sí suena)")
+                        : String(localized: "Desactivado: la traducción se oye"),
                     badge: subtitlesOnly ? "ON" : nil
                 ) {
                     subtitlesOnly.toggle()
                 }
                 menuRow(
                     icon: "character.book.closed",
-                    title: "Glosario",
+                    title: String(localized: "Glosario"),
                     subtitle: glossaryStore.terms.isEmpty
-                        ? "Nombres y palabras difíciles"
-                        : "\(glossaryStore.terms.count) palabras"
+                        ? String(localized: "Nombres y palabras difíciles")
+                        : String(localized: "\(glossaryStore.terms.count) palabras")
                 ) {
                     openFromMenu { showGlossary = true }
                 }
@@ -453,16 +453,16 @@ struct ContentView: View {
 
     private var conversationsSubtitle: String {
         switch conversationStore.conversations.count {
-        case 0: "Todavía no hay ninguna"
-        case 1: "1 conversación"
-        case let count: "\(count) conversaciones"
+        case 0: String(localized: "Todavía no hay ninguna")
+        case 1: String(localized: "1 conversación")
+        case let count: String(localized: "\(count) conversaciones")
         }
     }
 
     private var studySubtitle: String {
         let due = studyStore.dueCount
-        if studyStore.cards.isEmpty { return "Aprende idiomas con tus frases" }
-        return due == 0 ? "\(studyStore.cards.count) frases · nada para hoy" : "\(due) para repasar hoy"
+        if studyStore.cards.isEmpty { return String(localized: "Aprende idiomas con tus frases") }
+        return due == 0 ? String(localized: "\(studyStore.cards.count) frases · nada para hoy") : String(localized: "\(due) para repasar hoy")
     }
 
     /// El modo de dos iPhones usa su propio micrófono y audio: si hay una conversación normal en
@@ -524,10 +524,10 @@ struct ContentView: View {
 
     private var statusText: String {
         switch viewModel.state {
-        case .idle: "Detenido"
-        case .listening: viewModel.isTranslating ? "Traduciendo…" : "Escuchando…"
-        case .paused: "En pausa"
-        case .error: "Necesita atención"
+        case .idle: String(localized: "Detenido")
+        case .listening: viewModel.isTranslating ? String(localized: "Traduciendo…") : String(localized: "Escuchando…")
+        case .paused: String(localized: "En pausa")
+        case .error: String(localized: "Necesita atención")
         }
     }
 
@@ -628,9 +628,9 @@ struct ContentView: View {
 
     private var replyButtonLabel: String {
         switch viewModel.replyPhase {
-        case .idle: "Mantén para responder"
-        case .speaking: "Suelta para traducir"
-        case .translating: "Traduciendo tu respuesta…"
+        case .idle: String(localized: "Mantén para responder")
+        case .speaking: String(localized: "Suelta para traducir")
+        case .translating: String(localized: "Traduciendo tu respuesta…")
         }
     }
 
@@ -651,8 +651,8 @@ struct ContentView: View {
         }
         .buttonStyle(PressableButtonStyle())
         .sensoryFeedback(.impact(weight: .light), trigger: isPaused)
-        .accessibilityLabel(isPaused ? "Reanudar" : "Pausar")
-        .accessibilityHint(isPaused ? "Sigue escuchando la misma conversación" : "Deja de escuchar sin terminar la conversación")
+        .accessibilityLabel(isPaused ? String(localized: "Reanudar") : String(localized: "Pausar"))
+        .accessibilityHint(isPaused ? String(localized: "Sigue escuchando la misma conversación") : String(localized: "Deja de escuchar sin terminar la conversación"))
     }
 
     private var micButton: some View {
@@ -678,16 +678,16 @@ struct ContentView: View {
         .buttonStyle(PressableButtonStyle())
         .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.state)
         .animation(.spring(response: 0.3, dampingFraction: 1.0), value: viewModel.state)
-        .accessibilityLabel(viewModel.isInSession ? "Detener" : "Iniciar traducción")
+        .accessibilityLabel(viewModel.isInSession ? String(localized: "Detener") : String(localized: "Iniciar traducción"))
         .accessibilityHint(
             viewModel.isInSession
-                ? "Detiene la escucha y la traducción"
-                : "Empieza a escuchar y traducir en voz alta"
+                ? String(localized: "Detiene la escucha y la traducción")
+                : String(localized: "Empieza a escuchar y traducir en voz alta")
         )
     }
 
     private var micLabel: String {
-        viewModel.isInSession ? "Detener" : "Iniciar"
+        viewModel.isInSession ? String(localized: "Detener") : String(localized: "Iniciar")
     }
 
     private var micLabelColor: Color {
@@ -714,9 +714,9 @@ struct ContentView: View {
     private var latencyDisclosure: some View {
         DisclosureGroup(isExpanded: $showLatencyDetail) {
             VStack(alignment: .leading, spacing: 4) {
-                latencyRow("Retraso (última frase)", viewModel.latency.lastPerceivedDelay)
-                latencyRow("Retraso medio", viewModel.latency.averagePerceivedDelay)
-                latencyRow("Peor retraso", viewModel.latency.worstPerceivedDelay)
+                latencyRow(String(localized: "Retraso (última frase)"), viewModel.latency.lastPerceivedDelay)
+                latencyRow(String(localized: "Retraso medio"), viewModel.latency.averagePerceivedDelay)
+                latencyRow(String(localized: "Peor retraso"), viewModel.latency.worstPerceivedDelay)
                 Divider().padding(.vertical, 4)
                 ForEach(PipelineStage.allCases, id: \.self) { stage in
                     latencyRow(stage.label, viewModel.latency.lastDurations[stage])
@@ -735,8 +735,8 @@ struct ContentView: View {
     }
 
     private var latencyLabel: String {
-        guard let delay = viewModel.latency.lastPerceivedDelay else { return "Detalles técnicos" }
-        return "Detalles técnicos · retraso \(Self.formatSeconds(delay))"
+        guard let delay = viewModel.latency.lastPerceivedDelay else { return String(localized: "Detalles técnicos") }
+        return String(localized: "Detalles técnicos · retraso \(Self.formatSeconds(delay))")
     }
 
     private func latencyRow(_ title: String, _ duration: Duration?) -> some View {

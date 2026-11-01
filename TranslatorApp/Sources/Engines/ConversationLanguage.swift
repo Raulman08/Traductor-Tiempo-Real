@@ -56,15 +56,16 @@ nonisolated struct ConversationLanguage: Hashable, Sendable, Identifiable {
 
     var isEnglish: Bool { languageCode == "en" }
 
-    /// "Inglés (Estados Unidos)", "Chino (China continental)"… en español.
+    /// "Inglés (Estados Unidos)", "Chino (China continental)"… en el idioma de la interfaz (el del
+    /// iPhone; antes siempre en español).
     var displayName: String {
-        let name = Locale(identifier: "es-ES").localizedString(forIdentifier: identifier) ?? identifier
+        let name = Locale.current.localizedString(forIdentifier: identifier) ?? identifier
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
     /// Solo el idioma, sin región, en minúsculas para frases: "inglés", "chino".
     var name: String {
-        Locale(identifier: "es-ES").localizedString(forLanguageCode: languageCode) ?? languageCode
+        Locale.current.localizedString(forLanguageCode: languageCode) ?? languageCode
     }
 
     /// Para la cabecera: "EN", "ZH".
@@ -153,7 +154,7 @@ nonisolated struct ConversationLanguage: Hashable, Sendable, Identifiable {
     static let translationDownloaded = Notification.Name("ConversationLanguage.translationDownloaded")
 
     /// Dónde descargar la traducción a mano, si el aviso del sistema no sale o no termina.
-    static let translationSettingsPath = "Ajustes → Apps → Traducir → Idiomas descargados"
+    static let translationSettingsPath = String(localized: "Ajustes → Apps → Traducir → Idiomas descargados")
 
     /// Si la traducción con `partner` (por defecto, el idioma del usuario) ya está descargada.
     ///

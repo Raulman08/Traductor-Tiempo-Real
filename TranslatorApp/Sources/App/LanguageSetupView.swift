@@ -58,7 +58,7 @@ struct LanguageSetupView: View {
             }
 
             Section {
-                Button(isReady ? "Listo" : "Usar aunque no esté descargado", action: onDone)
+                Button(isReady ? String(localized: "Listo") : String(localized: "Usar aunque no esté descargado"), action: onDone)
                     .font(.system(size: 17, weight: .semibold))
             } footer: {
                 if !isReady {
@@ -75,7 +75,7 @@ struct LanguageSetupView: View {
                 // Cancelado o sin aviso: que no se quede "Descargando…" para siempre.
                 print("[Traductor] Descarga de la traducción (\(language.identifier)): \(error)")
                 if !(await language.isTranslationInstalled(with: partner)) {
-                    translation = .failed("No se ha podido descargar desde aquí. Descárgala en Ajustes (abajo).")
+                    translation = .failed(String(localized: "No se ha podido descargar desde aquí. Descárgala en Ajustes (abajo)."))
                 }
             }
         }
@@ -156,7 +156,7 @@ struct LanguageSetupView: View {
         speech = .downloading
         do {
             guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: language.locale) else {
-                speech = .failed("Este iPhone no reconoce el \(language.name).")
+                speech = .failed(String(localized: "Este iPhone no reconoce el \(language.name)."))
                 return
             }
             await ConversationLanguage.makeRoomForSpeechModels(keeping: [locale, partner.locale])
@@ -174,7 +174,7 @@ struct LanguageSetupView: View {
             speech = .installed
         } catch {
             speechProgress = nil
-            speech = .failed("No se pudo descargar: \(error.localizedDescription)")
+            speech = .failed(String(localized: "No se pudo descargar: \(error.localizedDescription)"))
         }
     }
 }

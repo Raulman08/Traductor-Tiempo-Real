@@ -3188,3 +3188,29 @@ Mientras, "Pasando tus frases al …". Prueba en `StudyTests`.
 que "hola" se tomaba por chino. Ahora por defecto en el idioma principal.
 
 **Pendiente:** que la **interfaz** también siga al idioma principal (traducir la app).
+
+## Interfaz traducible: sigue el idioma del iPhone (01/11/2026)
+
+**Decisión del usuario:** la interfaz va en el idioma del iPhone (o el que se elija para la app en
+Ajustes → Apps → Traductor → Idioma), no en el idioma principal: así, quien pone chino de
+principal para probar no deja de entender la app. El idioma principal sigue mandando en
+traducciones, Repaso e IA.
+
+**Paso 1 (hecho):**
+- `project.yml`: `developmentLanguage: es` (los textos del código están en español),
+  `SWIFT_EMIT_LOC_STRINGS` y `LOCALIZATION_PREFERS_STRING_CATALOGS`.
+- Catálogo `Sources/Shared/Localizable.xcstrings` (vacío; en los dos objetivos, app y widgets) y
+  `Resources/InfoPlist.xcstrings` (permisos y nombre, ya con inglés). Los permisos ya no dicen
+  "inglés"/"español".
+- **Textos que no se traducían solos**, marcados con `String(localized:)` (~130): los que van en
+  un "si no" (`cond ? "a" : "b"`), los que se pasan a funciones propias (filas del menú), los de
+  error, estados, etiquetas de "Detalles técnicos", Live Activity… Los plurales hechos con
+  `"frase\(n == 1 ? "" : "s")"` pasan a dos textos completos. El aviso del Glosario era una
+  concatenación (no se traducía): un solo texto. Fechas de conversaciones y nombres de idiomas,
+  en el idioma del iPhone (`Locale.current`).
+- Fuera a propósito: registros de consola, instrucciones a la IA (en español, piden responder en
+  el idioma principal), frases de Siri (`AppShortcuts`, irían en `AppShortcuts.xcstrings`).
+
+**Paso 2 (usuario):** regenerar el proyecto y compilar una vez: Xcode rellena
+`Localizable.xcstrings` con todos los textos; subirlo a GitHub.
+**Paso 3:** traducir el catálogo al inglés. **Paso 4:** probar con el iPhone (o la app) en inglés.

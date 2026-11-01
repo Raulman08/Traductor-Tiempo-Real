@@ -165,7 +165,7 @@ final class TwoPhoneSession {
         ConversationLanguage.set(language, mine: false)
         Task {
             if !(await language.isReady()) {
-                lastError = "Para traducir al \(language.name), descárgalo: sal de este modo y toca \(language.shortName) → \(ConversationLanguage.mine.shortName) en la pantalla principal (o \(ConversationLanguage.translationSettingsPath)). Mientras, traduce el otro iPhone."
+                lastError = String(localized: "Para traducir al \(language.name), descárgalo: sal de este modo y toca \(language.shortName) → \(ConversationLanguage.mine.shortName) en la pantalla principal (o \(ConversationLanguage.translationSettingsPath)). Mientras, traduce el otro iPhone.")
             }
         }
     }
@@ -177,7 +177,7 @@ final class TwoPhoneSession {
     /// La de antes se guarda en el historial (como al terminar) y el chat empieza vacío.
     func startNewConversation() {
         isAskingContinueOrNew = false
-        conversationStore.save(exchanges, title: (conversationPeerName ?? peerName).map { "Con \($0)" })
+        conversationStore.save(exchanges, title: (conversationPeerName ?? peerName).map { String(localized: "Con \($0)") })
         exchanges = []
         conversationPeerName = peerName
     }
@@ -201,13 +201,13 @@ final class TwoPhoneSession {
             } catch {
                 exchanges.append(ConversationExchange(
                     original: original,
-                    translation: "(sin traducir)",
+                    translation: String(localized: "(sin traducir)"),
                     direction: direction,
                     speaker: .other
                 ))
                 // Para que el otro no se quede en "Traduciendo…".
-                link.send(PeerMessage(kind: .translated, speakerDirection: direction, original: original, translation: "(sin traducir)"))
-                lastError = "Ninguno de los dos iPhones puede traducir entre el \(ConversationLanguage.current.name) y el \(ConversationLanguage.mine.name). Descargadlos tocando \(ConversationLanguage.current.shortName) → \(ConversationLanguage.mine.shortName) en la pantalla principal."
+                link.send(PeerMessage(kind: .translated, speakerDirection: direction, original: original, translation: String(localized: "(sin traducir)")))
+                lastError = String(localized: "Ninguno de los dos iPhones puede traducir entre el \(ConversationLanguage.current.name) y el \(ConversationLanguage.mine.name). Descargadlos tocando \(ConversationLanguage.current.shortName) → \(ConversationLanguage.mine.shortName) en la pantalla principal.")
             }
         }
     }
@@ -397,7 +397,7 @@ final class TwoPhoneSession {
             if case .translationFailed = error, case .connected = link.status, let text = lastFinalText {
                 lastFinalText = nil
                 print("[Traductor] Dos iPhones: no se pudo traducir aquí, se pide al otro iPhone")
-                lastError = "Tu iPhone no tiene descargado el \(ConversationLanguage.current.name): lo traduce el otro iPhone."
+                lastError = String(localized: "Tu iPhone no tiene descargado el \(ConversationLanguage.current.name): lo traduce el otro iPhone.")
                 link.send(PeerMessage(kind: .phrase, speakerDirection: myDirection, original: text, translation: nil))
                 transcript = ""
                 return
@@ -460,7 +460,7 @@ final class TwoPhoneSession {
         link.stop()
         AudioSessionConfigurator.deactivate()
         UIApplication.shared.isIdleTimerDisabled = false
-        conversationStore.save(exchanges, title: (conversationPeerName ?? peerName).map { "Con \($0)" })
+        conversationStore.save(exchanges, title: (conversationPeerName ?? peerName).map { String(localized: "Con \($0)") })
         exchanges = []
         peerLanguage = nil
         peerName = nil
