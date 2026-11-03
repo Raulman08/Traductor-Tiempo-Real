@@ -32,7 +32,7 @@ con añadir lanes (con 3 o más, más CPU: limitar a los idiomas de la conversac
 > **Más idiomas: hecho el 23-24/10/2026** (el de la otra persona a elegir, Repaso por idiomas,
 > descarga desde la app). Ver docs/MEJORAS.md.
 
-## Traducir llamadas en tiempo real — app de Mac (SIGUIENTE PROYECTO, decidido 25/10/2026)
+## Traducir llamadas en tiempo real — app de Mac (después de Android; decidido 25/10/2026, orden 03/11/2026)
 
 > **Decisión del usuario (25/10/2026):** en cuanto la app del iPhone esté terminada, el siguiente
 > proyecto es la **app de Mac para traducir llamadas de Discord** (sección de abajo). Las llamadas
@@ -72,9 +72,9 @@ traducida se oye en sus auriculares además del texto.
 
 ## App para Android (decidido 03/11/2026: en cuanto la app de Apple esté terminada)
 
-**Decisión del usuario:** cuando la app de Apple esté terminada, se hace la de Android. (Orden
-respecto a la app de Mac para Discord, también decidida para "después del iPhone": pendiente de
-confirmar con el usuario.)
+**Decisión del usuario:** cuando la app del iPhone esté terminada, se hace la de Android, **antes
+que la app de Mac** para Discord (confirmado 03/11/2026: Android duplica el mercado para venderla).
+Orden: iPhone → Android → Mac.
 
 **Cómo:** reescribir en **Kotlin + Jetpack Compose** (el código Swift no sirve: usa piezas que
 solo existen en Apple). Se reaprovecha lo aprendido: `docs/MEJORAS.md` es la especificación

@@ -21,8 +21,8 @@ para el detalle commit a commit.
   (`AudioRecordingIntent`; en iOS 26 traduce sin pantalla).
 - "Detalles técnicos" mide los dos idiomas y la espera a que se deje de hablar.
 
-**Siguiente proyecto, decidido (25/10/2026):** al terminar la app del iPhone, la **app de Mac para
-traducir llamadas de Discord** en los dos sentidos (micrófono virtual). Ver docs/ROADMAP.md.
+**Siguientes proyectos (orden decidido el 03/11/2026):** al terminar la app del iPhone, la **app de
+Android**, y después la **app de Mac para traducir llamadas de Discord**. Ver docs/ROADMAP.md.
 
 Pendiente: "okay perfect" en Detectar idioma, primera frase lenta (~2,6 s), voz más lenta con
 el iPhone bloqueado, primera palabra perdida a veces (todo pendiente de la consola de la app).

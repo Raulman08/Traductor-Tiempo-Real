@@ -3220,3 +3220,8 @@ se han traducido todos al inglés (con los huecos `%1$@`… en el orden del ingl
 comprobado que cada traducción tiene los mismos huecos que el original). Al añadir textos nuevos
 en el código, Xcode los añade al compilar como "New": hay que traducirlos (se traducen en el propio
 catálogo).
+
+## Orden de los siguientes proyectos (03/11/2026)
+
+Al terminar la app del iPhone: **1) app de Android**, **2) app de Mac** (llamadas de Discord).
+Planes en docs/ROADMAP.md.
