@@ -20,6 +20,8 @@ struct ContentView: View {
     @State private var showStudy = false
     /// Modo conversación con dos iPhones (pantalla aparte, `TwoPhoneView`).
     @State private var showTwoPhone = false
+    /// "Traducir con la cámara" (pantalla aparte, `CameraTranslateView`).
+    @State private var showCamera = false
     /// El dedo está sobre el botón "Responder" (para no llamar a `beginReply()` en cada
     /// movimiento del gesto).
     @State private var isHoldingReply = false
@@ -130,6 +132,9 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $showTwoPhone) {
             TwoPhoneView(conversationStore: conversationStore)
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraTranslateView()
         }
         .sheet(item: $partialStudyExchange) { exchange in
             PartialStudySaveView(exchange: exchange, store: studyStore)
@@ -354,6 +359,13 @@ struct ContentView: View {
                     openFromMenu { openStudy() }
                 }
                 menuRow(
+                    icon: "camera.viewfinder",
+                    title: String(localized: "Traducir con la cámara"),
+                    subtitle: String(localized: "Carteles, menús, etiquetas: la traducción encima del texto")
+                ) {
+                    openFromMenu { openCamera() }
+                }
+                menuRow(
                     icon: "iphone.radiowaves.left.and.right",
                     title: String(localized: "Dos iPhones"),
                     subtitle: String(localized: "Conversación con otro iPhone cercano")
@@ -476,6 +488,15 @@ struct ContentView: View {
 
     /// El repaso usa el micrófono para escuchar cómo dices cada frase: si hay una sesión de
     /// traducción en marcha se detiene antes (y se guarda, como al pulsar Detener).
+    /// La cámara no usa el micrófono, pero la conversación se para (como al abrir el Repaso):
+    /// mientras se apunta al cartel no tiene sentido seguir traduciendo voz.
+    private func openCamera() {
+        if viewModel.state == .listening {
+            viewModel.toggle()
+        }
+        showCamera = true
+    }
+
     private func openStudy() {
         if viewModel.state == .listening {
             viewModel.toggle()

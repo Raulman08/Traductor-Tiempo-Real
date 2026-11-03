@@ -69,6 +69,23 @@
           }
         }
       }
+    },
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para leer con la cámara los textos que quieres traducir (carteles, menús…). Las fotos no se guardan."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To read with the camera the text you want to translate (signs, menus…). Photos aren’t saved."
+          }
+        }
+      }
     }
   }
 }

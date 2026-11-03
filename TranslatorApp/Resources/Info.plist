@@ -24,6 +24,8 @@
 	<!-- Permisos: ambos se piden la primera vez que el usuario pulsa "Iniciar". -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>La app necesita el micrófono para escuchar la conversación y traducirla.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Para leer con la cámara los textos que quieres traducir (carteles, menús…). Las fotos no se guardan.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>La app usa el reconocimiento de voz para transcribir lo que se dice antes de traducirlo.</string>
 

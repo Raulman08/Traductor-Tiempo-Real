@@ -189,6 +189,16 @@
         }
       }
     },
+    "A %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To %@"
+          }
+        }
+      }
+    },
     "Abre el traductor.": {
       "localizations": {
         "en": {
@@ -301,6 +311,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Learn languages with your phrases"
+          }
+        }
+      }
+    },
+    "Apunta a un texto: la traducción sale encima. Captura para verla quieta.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point at some text: the translation appears on top. Capture to see it still."
           }
         }
       }
@@ -451,6 +471,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Capturar y traducir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture and translate"
+          }
+        }
+      }
+    },
+    "Carteles, menús, etiquetas: la traducción encima del texto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signs, menus, labels: the translation over the text"
           }
         }
       }
@@ -661,6 +701,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Correct in %@ (optional)"
+          }
+        }
+      }
+    },
+    "Da permiso a la cámara en Ajustes → Apps → Traductor, o este iPhone no puede leer texto con la cámara.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow camera access in Settings → Apps → Translator, or this iPhone can’t read text with the camera."
           }
         }
       }
@@ -1453,6 +1503,16 @@
         }
       }
     },
+    "La cámara no está disponible": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera isn’t available"
+          }
+        }
+      }
+    },
     "La otra persona habla": {
       "localizations": {
         "en": {
@@ -1629,6 +1689,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hold to try again"
+          }
+        }
+      }
+    },
+    "Mantén pulsado para ver el original": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to see the original"
           }
         }
       }
@@ -1903,6 +1973,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Names and tricky words"
+          }
+        }
+      }
+    },
+    "Original": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
           }
         }
       }
@@ -2763,6 +2843,16 @@
         }
       }
     },
+    "Traducir con la cámara": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate with the camera"
+          }
+        }
+      }
+    },
     "Traductor · %@ ⇄ %@ en el iPhone, sin conexión": {
       "localizations": {
         "en": {
@@ -2891,6 +2981,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Explain again"
+          }
+        }
+      }
+    },
+    "Volver a la cámara": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the camera"
           }
         }
       }

@@ -3225,3 +3225,30 @@ catálogo).
 
 Al terminar la app del iPhone: **1) app de Android**, **2) app de Mac** (llamadas de Discord).
 Planes en docs/ROADMAP.md.
+
+## Traducir con la cámara, estilo Google Lens (03/11/2026)
+
+**Petición:** apartado de cámara que traduzca el texto que se ve y ponga la traducción encima.
+**Hecho** (carpeta `Sources/Camera/`, menú lateral → "Traducir con la cámara"), todo en el iPhone:
+- **En vivo** (`LiveTextScannerView`): `DataScannerViewController` (VisionKit, lo de "Texto en
+  vivo") encuentra los bloques de texto y su posición; encima de cada uno, una etiqueta con la
+  traducción (`TranslationOverlayLabel`, fondo claro que tapa el original), que se mueve con él.
+  Pellizcar para zoom.
+- **Foto** (botón de captura → `CapturedPhotoTranslationView`): imagen congelada, texto leído con
+  Vision (`VNRecognizeTextRequest`, preciso), traducciones encima; mantener pulsado para ver el
+  original.
+- **Traducción** (`CameraTextTranslator`): detecta el idioma de cada bloque
+  (`NLLanguageRecognizer`), lo traduce al **idioma principal** con una sesión por par de idiomas
+  (`installedSource`: nunca saca avisos; sesiones creadas fuera del hilo principal y del bloqueo) y
+  guarda lo ya traducido (la cámara repite el mismo texto en cada fotograma). Si ya está en el
+  idioma principal, no se tapa. Solo iOS 26 (en iOS 18 no hay sesión sin pantalla).
+- Al abrirla se para la conversación (como el Repaso). Permiso de cámara (`NSCameraUsageDescription`,
+  en los dos Info.plist y en `InfoPlist.xcstrings` con inglés). Textos nuevos ya traducidos al
+  inglés en el catálogo.
+
+**Límites / pendiente:** idiomas del cartel sin descargar no se traducen y aún no se avisa
+(`CameraTextTranslator.missingLanguages` lo sabe: falta enseñarlo). Necesita iPhone con A12 o más
+nuevo. Textos muy pequeños o inclinados pueden salir mal colocados.
+
+**Cómo probarlo:** regenerar el proyecto (carpeta nueva). Menú → Traducir con la cámara → apuntar a
+un texto en otro idioma (un envase, un cartel, la pantalla del ordenador con una web en inglés).
