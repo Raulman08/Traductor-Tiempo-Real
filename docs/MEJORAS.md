@@ -3252,3 +3252,31 @@ nuevo. Textos muy pequeños o inclinados pueden salir mal colocados.
 
 **Cómo probarlo:** regenerar el proyecto (carpeta nueva). Menú → Traducir con la cámara → apuntar a
 un texto en otro idioma (un envase, un cartel, la pantalla del ordenador con una web en inglés).
+
+### 1ª prueba de la cámara (03/11/2026): horizontal, zoom en la foto y recuadro
+
+**Problemas del usuario:**
+1. En horizontal no se veía bien: el texto llegaba de lado y no se traducía.
+2. En la foto no se podía hacer zoom.
+3. Quería un recuadro para elegir qué traducir.
+
+**Causas y arreglos:**
+1. **La app estaba bloqueada en vertical** (Info.plist solo `Portrait`): con el móvil girado, la
+   cámara seguía en vertical y le llegaba el texto girado 90°. Ahora el Info.plist declara vertical
+   + horizontal, y **`OrientationLock`** (con `AppDelegate`, `@UIApplicationDelegateAdaptor`)
+   deja solo vertical en toda la app salvo en la cámara (`.allButUpsideDown` al aparecer; al salir,
+   vuelve a vertical y gira ya con `requestGeometryUpdate`). La foto se lee con su orientación.
+2. **Zoom en la foto** (`CapturedPhotoTranslationView`): pellizcar (hasta x6), arrastrar con zoom,
+   doble toque para ampliar/volver. Las traducciones se amplían con la foto.
+3. **Recuadro:**
+   - **Foto → "Seleccionar"**: se dibuja un recuadro con el dedo (se deshace el zoom para
+     compararlo con las cajas de texto); abajo, la traducción de todo lo de dentro, en orden de
+     lectura y **traducida de una vez** (más contexto que bloque a bloque), con el original y
+     "Copiar traducción". "Ver todo" vuelve.
+   - **En vivo → "Recuadro"**: recuadro centrado (más ancho en vertical, más alto en horizontal);
+     `DataScannerViewController.regionOfInterest` hace que solo se lea lo de dentro. Se recalcula
+     al girar.
+- Textos nuevos ya en inglés en el catálogo.
+
+**Cómo probarlo:** regenerar el proyecto (archivo nuevo `OrientationLock.swift`). Cámara → girar el
+móvil; "Recuadro"; capturar → pellizcar, doble toque, "Seleccionar" y dibujar.

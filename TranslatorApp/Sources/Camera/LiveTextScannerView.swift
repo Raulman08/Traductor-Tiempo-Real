@@ -112,6 +112,12 @@ final class LiveScannerController {
     func capturePhoto() async -> UIImage? {
         try? await scanner?.capturePhoto()
     }
+
+    /// Solo se lee lo que cae dentro de este rectángulo (en coordenadas de la vista de la cámara);
+    /// `nil`, toda la imagen. Para el recuadro de la cámara en vivo.
+    func setRegion(_ rect: CGRect?) {
+        scanner?.regionOfInterest = rect
+    }
 }
 
 /// La traducción encima del texto original: fondo claro casi opaco (tapa el original), texto

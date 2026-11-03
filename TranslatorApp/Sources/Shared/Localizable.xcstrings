@@ -895,6 +895,16 @@
         }
       }
     },
+    "Dibuja un recuadro con el dedo sobre lo que quieres traducir.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draw a box with your finger over what you want to translate."
+          }
+        }
+      }
+    },
     "Dilo en %@": {
       "localizations": {
         "en": {
@@ -2123,6 +2133,16 @@
         }
       }
     },
+    "Pellizca para ampliar · mantén pulsado para ver el original": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pinch to zoom · hold to see the original"
+          }
+        }
+      }
+    },
     "Peor retraso": {
       "localizations": {
         "en": {
@@ -2159,6 +2179,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hint"
+          }
+        }
+      }
+    },
+    "Pon el texto dentro del recuadro. Captura para verlo quieto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put the text inside the frame. Capture to see it still."
           }
         }
       }
@@ -2269,6 +2299,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speech recognition"
+          }
+        }
+      }
+    },
+    "Recuadro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame"
           }
         }
       }
@@ -2763,6 +2803,16 @@
         }
       }
     },
+    "Toda la imagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole image"
+          }
+        }
+      }
+    },
     "Todas (%lld)": {
       "localizations": {
         "en": {
@@ -2971,6 +3021,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You’ll save"
+          }
+        }
+      }
+    },
+    "Ver todo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all"
           }
         }
       }

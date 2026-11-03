@@ -62,7 +62,8 @@ targets:
         # Sin `UILaunchScreen` iOS ejecuta la app en modo de compatibilidad (pantalla de
         # iPhone antiguo con bandas negras arriba y abajo): esa era la "pantalla cortada".
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        # Vertical, y horizontal solo para la cámara (lo restringe `OrientationLock` en el código).
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         # Live Activity (pantalla de bloqueo y Dynamic Island).
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
 
