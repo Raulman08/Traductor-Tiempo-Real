@@ -69,3 +69,48 @@ para uso propio. **Esfuerzo:** proyecto nuevo grande (app de Mac + audio virtual
 después de terminar la app del iPhone (decidido). Antes de empezar: decidir con el usuario si es
 repo aparte o un objetivo macOS en este mismo proyecto (compartiendo `Engines/`), y si la voz
 traducida se oye en sus auriculares además del texto.
+
+## App para Android (decidido 03/11/2026: en cuanto la app de Apple esté terminada)
+
+**Decisión del usuario:** cuando la app de Apple esté terminada, se hace la de Android. (Orden
+respecto a la app de Mac para Discord, también decidida para "después del iPhone": pendiente de
+confirmar con el usuario.)
+
+**Cómo:** reescribir en **Kotlin + Jetpack Compose** (el código Swift no sirve: usa piezas que
+solo existen en Apple). Se reaprovecha lo aprendido: `docs/MEJORAS.md` es la especificación
+(cada función, cada fallo y su arreglo).
+
+| iPhone | Android (todo en el móvil, gratis) |
+|---|---|
+| `SpeechAnalyzer` / `SFSpeechRecognizer` | `SpeechRecognizer` sin conexión (Android 13+) o Whisper |
+| Translation (Apple) | Google **ML Kit Translation** (~60 idiomas, sin conexión) |
+| `AVSpeechSynthesizer` | `TextToSpeech` |
+| `NLLanguageRecognizer` (Detectar idioma) | ML Kit Language ID |
+| Live Activity | Notificación de servicio en primer plano con botones |
+| Control del Centro de Control / atajos | Botón de ajustes rápidos (Quick Settings tile) |
+| MultipeerConnectivity (dos iPhones) | Google Nearby Connections (Android ↔ Android) |
+| Apple Intelligence (Repaso, resumen) | Gemini Nano (solo móviles recientes); en el resto, IA en la nube (de pago) |
+
+**Ojo:** iPhone ↔ Android en el modo "dos móviles" no sale con la conexión directa de cada uno:
+haría falta servidor o un protocolo propio por wifi.
+
+**Costes:** arranque 25 $ (Google Play, una vez) + un Android de pruebas si no hay (~150-200 € de
+segunda mano; el emulador no sirve para el micro). Recurrentes 0 € (todo en el móvil). Google se
+queda un 15 % (primer millón).
+
+## Idiomas que Apple no tiene, p. ej. tagalo (idea del 03/11/2026)
+
+Apple (iOS 26) no parece tener tagalo en traducción ni voz (comprobar en el iPhone: Apple amplía
+las listas). Plan: piezas de terceros solo para esos idiomas, Apple para el resto:
+- **Traducción:** Google **ML Kit** (también en iPhone, gratis, sin conexión, incluye tagalo; la
+  misma pieza servirá en Android).
+- **Reconocimiento:** **WhisperKit** (Whisper de OpenAI en el iPhone, código abierto): 150-500 MB y
+  más batería.
+- **Voz:** lo difícil. Las voces abiertas buenas en tagalo (Meta MMS) son **no comerciales**; las
+  de la nube (Google Cloud TTS) cuestan por uso y piden internet. Para empezar: tagalo **solo con
+  subtítulos**.
+- **En la app:** piezas alternativas por cada etapa (reconocer, traducir, hablar) detrás de las
+  que hay; la lista de idiomas suma Apple + extra, marcando los extra ("sin voz", "descarga
+  grande").
+- **Negocio:** nicho de la comunidad filipina en el extranjero (también en España: cuidados,
+  servicio doméstico, sanidad). Validar gratis antes de construir (preguntar en sus grupos).
