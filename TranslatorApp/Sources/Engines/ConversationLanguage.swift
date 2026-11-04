@@ -56,6 +56,12 @@ nonisolated struct ConversationLanguage: Hashable, Sendable, Identifiable {
 
     var isEnglish: Bool { languageCode == "en" }
 
+    /// El código para ML Kit y Whisper. iOS convierte "tl" (tagalo) en "fil" (filipino), y ellos
+    /// solo conocen "tl": sin esto, "este traductor no admite el filipino" (04/11/2026).
+    var modelLanguageCode: String {
+        languageCode == "fil" ? "tl" : languageCode
+    }
+
     /// Idiomas que Apple no tiene: reconocimiento con Whisper (`WhisperEngine`), traducción con ML
     /// Kit (`ExternalTranslation`) y sin voz (04/11/2026). Al añadir otro, comprobar que ML Kit y
     /// Whisper lo admiten.
@@ -72,17 +78,20 @@ nonisolated struct ConversationLanguage: Hashable, Sendable, Identifiable {
     /// "Inglés (Estados Unidos)", "Chino (China continental)"… en el idioma de la interfaz (el del
     /// iPhone; antes siempre en español).
     var displayName: String {
+        if modelLanguageCode == "tl" { return String(localized: "Tagalo (Filipinas)") }
         let name = Locale.current.localizedString(forIdentifier: identifier) ?? identifier
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
     /// Solo el idioma, sin región, en minúsculas para frases: "inglés", "chino".
     var name: String {
-        Locale.current.localizedString(forLanguageCode: languageCode) ?? languageCode
+        // iOS lo llamaría "filipino", y en el selector no se encontraría buscando "tagalo".
+        if modelLanguageCode == "tl" { return String(localized: "tagalo") }
+        return Locale.current.localizedString(forLanguageCode: languageCode) ?? languageCode
     }
 
     /// Para la cabecera: "EN", "ZH".
-    var shortName: String { languageCode.uppercased() }
+    var shortName: String { modelLanguageCode.uppercased() }
 
     /// Escritura del chino: tradicional en Taiwán, Hong Kong y Macao; simplificada en el resto.
     private var chineseScript: String {

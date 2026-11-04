@@ -281,7 +281,7 @@ final class WhisperEngine: TranslationEngine {
         do {
             text = Self.cleaned(try await WhisperModelStore.shared.transcribe(
                 phrase.samples,
-                languageCode: direction.sourceLanguage.languageCode
+                languageCode: direction.sourceLanguage.modelLanguageCode
             ))
         } catch {
             continuation.yield(.partialTranscript(""))

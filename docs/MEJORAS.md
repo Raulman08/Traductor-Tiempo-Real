@@ -3371,3 +3371,9 @@ Calidad y retraso de Whisper en tagalo; batería; que `Translator` de ML Kit res
 principal (se da por hecho, y el ejemplo de Google lo usa así); que un corte de Whisper a media
 frase (20 s) no parta mal las frases largas; si el detector de idioma reconoce tagalo en la cámara
 (si no, solo se traduce con tagalo como idioma de la otra persona).
+
+### 1ª prueba del tagalo (04/11/2026): compila; "este traductor no admite el filipino"
+
+Compila y arranca con ML Kit y Whisper, y el modelo de Whisper se descarga con su barra. iOS convierte
+`tl` en `fil`, y ML Kit y Whisper solo conocen `tl`: `modelLanguageCode` hace la conversión (sin ella,
+Whisper tampoco habría recibido el idioma). En pantalla, "Tagalo (Filipinas)" y "TL".

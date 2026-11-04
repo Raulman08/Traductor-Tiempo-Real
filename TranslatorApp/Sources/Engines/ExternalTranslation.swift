@@ -35,7 +35,7 @@ final class ExternalTranslation {
     private var translators: [String: Translator] = [:]
 
     private func mlKitLanguage(_ language: ConversationLanguage) throws -> TranslateLanguage {
-        guard let match = TranslateLanguage.allLanguages().first(where: { $0.rawValue == language.languageCode }) else {
+        guard let match = TranslateLanguage.allLanguages().first(where: { $0.rawValue == language.modelLanguageCode }) else {
             throw Failure.unsupported(language.name)
         }
         return match

@@ -198,7 +198,10 @@ struct ExternalLanguageTests {
     func tagalogIsExternal() {
         #expect(tagalog.isExternal)
         #expect(!tagalog.hasVoice)
-        #expect(tagalog.languageCode == "tl")
+        // iOS lo convierte en "fil"; ML Kit y Whisper necesitan "tl".
+        #expect(tagalog.modelLanguageCode == "tl")
+        #expect(tagalog.shortName == "TL")
+        #expect(ConversationLanguage(identifier: "tl").isExternal)
         #expect(ConversationLanguage.externalLanguages.contains(tagalog))
     }
 
