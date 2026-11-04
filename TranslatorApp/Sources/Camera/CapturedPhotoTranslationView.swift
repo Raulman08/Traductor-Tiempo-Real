@@ -6,8 +6,8 @@ import Vision
 /// cómodo que en vivo para leer un menú o un cartel largo. El texto se lee con Vision
 /// (`VNRecognizeTextRequest`, en el iPhone, sin conexión).
 ///
-/// - **Zoom** (03/11/2026, petición del usuario): pellizcar para ampliar, arrastrar para moverse,
-///   doble toque para volver.
+/// - **Zoom** (`ZoomableScrollView`): pellizcar para ampliar, arrastrar con los dedos para moverse,
+///   doble toque para ampliar o volver.
 /// - **Recuadro** ("Seleccionar"): se dibuja con el dedo; abajo sale la traducción de todo lo que
 ///   queda dentro, junto y en orden de lectura (traducido de una vez, con más contexto que bloque a
 ///   bloque), para leerla y copiarla.
@@ -30,11 +30,7 @@ struct CapturedPhotoTranslationView: View {
     @State private var isReading = true
     @State private var showOriginal = false
 
-    // Zoom: escala y desplazamiento confirmados, y los del gesto en curso.
-    @State private var scale: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @GestureState private var pinch: CGFloat = 1
-    @GestureState private var pan: CGSize = .zero
+    @State private var zoomState = PhotoZoomState()
 
     // Recuadro: en coordenadas de la pantalla mientras se dibuja.
     @State private var selectionStart: CGPoint?
@@ -46,19 +42,20 @@ struct CapturedPhotoTranslationView: View {
 
     private static let photoSpace = "photo"
 
-    private var currentScale: CGFloat { max(1, min(6, scale * pinch)) }
-    private var currentOffset: CGSize {
-        CGSize(width: offset.width + pan.width, height: offset.height + pan.height)
-    }
-
     var body: some View {
         GeometryReader { geometry in
             let frame = Self.fittedRect(for: image.size, in: geometry.size)
             ZStack(alignment: .topLeading) {
                 Color.black
-                photoWithTranslations(frame: frame)
-                    .scaleEffect(currentScale)
-                    .offset(currentOffset)
+                ZoomableScrollView(
+                    size: geometry.size,
+                    zoomState: zoomState,
+                    isEnabled: !isSelecting,
+                    onPressingChanged: { showOriginal = $0 }
+                ) {
+                    photoWithTranslations(frame: frame)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                }
                 if let rect = selectionRect {
                     Rectangle()
                         .strokeBorder(Color.yellow, lineWidth: 2)
@@ -77,25 +74,10 @@ struct CapturedPhotoTranslationView: View {
                 if isSelecting {
                     Color.clear
                         .contentShape(Rectangle())
-                        .gesture(selectionGesture(frame: frame, size: geometry.size))
+                        .gesture(selectionGesture(frame: frame))
                 }
             }
             .coordinateSpace(name: Self.photoSpace)
-            .contentShape(Rectangle())
-            .gesture(zoomGesture)
-            .onTapGesture(count: 2) {
-                withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
-                    if scale > 1 {
-                        scale = 1
-                        offset = .zero
-                    } else {
-                        scale = 2.5
-                    }
-                }
-            }
-            .onLongPressGesture(minimumDuration: 0.3, perform: {}, onPressingChanged: { pressing in
-                showOriginal = pressing && !isSelecting
-            })
         }
         .ignoresSafeArea()
         .overlay(alignment: .bottom) { bottomPanel }
@@ -142,36 +124,14 @@ struct CapturedPhotoTranslationView: View {
 
     // MARK: Gestos
 
-    private var zoomGesture: some Gesture {
-        let magnify = MagnifyGesture()
-            .updating($pinch) { value, state, _ in
-                state = value.magnification
-            }
-            .onEnded { value in
-                scale = max(1, min(6, scale * value.magnification))
-                if scale == 1 { offset = .zero }
-            }
-        // Moverse solo con zoom (sin zoom no hay nada que mover).
-        let drag = DragGesture(minimumDistance: 10)
-            .updating($pan) { value, state, _ in
-                if scale > 1 { state = value.translation }
-            }
-            .onEnded { value in
-                guard scale > 1 else { return }
-                offset.width += value.translation.width
-                offset.height += value.translation.height
-            }
-        return SimultaneousGesture(magnify, drag)
-    }
-
-    private func selectionGesture(frame: CGRect, size: CGSize) -> some Gesture {
+    private func selectionGesture(frame: CGRect) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.photoSpace))
             .onChanged { value in
                 selectionStart = value.startLocation
                 selectionEnd = value.location
             }
             .onEnded { _ in
-                selectBlocks(frame: frame, size: size)
+                selectBlocks(frame: frame)
             }
     }
 
@@ -186,13 +146,11 @@ struct CapturedPhotoTranslationView: View {
     /// Los textos dentro del recuadro, en orden de lectura, y su traducción de una vez. El
     /// recuadro está en coordenadas de la pantalla: se deshace el zoom para compararlo con las
     /// cajas de los textos.
-    private func selectBlocks(frame: CGRect, size: CGSize) {
+    private func selectBlocks(frame: CGRect) {
         guard let rect = selectionRect, rect.width > 8, rect.height > 8 else { return }
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
         func toImage(_ point: CGPoint) -> CGPoint {
-            let x = center.x + (point.x - center.x - currentOffset.width) / currentScale
-            let y = center.y + (point.y - center.y - currentOffset.height) / currentScale
-            return CGPoint(x: (x - frame.minX) / frame.width, y: (y - frame.minY) / frame.height)
+            let content = zoomState.contentPoint(for: point)
+            return CGPoint(x: (content.x - frame.minX) / frame.width, y: (content.y - frame.minY) / frame.height)
         }
         let a = toImage(rect.origin)
         let b = toImage(CGPoint(x: rect.maxX, y: rect.maxY))

@@ -3322,3 +3322,10 @@ traducción. Consola: `Cámara: recuadro con N de M textos`.
 - Traducciones a la vez sobre la misma sesión: ahora de una en una (`serialized`).
 - Consola: `Cámara: no se pudo traducir desde <idioma>: <error> — "<texto>"`.
 - Las líneas de un recuadro en chino se unen sin espacios (`joinLines`). Pruebas en `StudyTests`.
+
+### 4ª prueba de la cámara (04/11/2026): para mover la foto había que apretar antes
+
+Mantener pulsado (ver el original) competía con arrastrar. **Arreglo:** zoom y desplazamiento nativos
+(`ZoomableScrollView`, `UIScrollView`): pellizcar, arrastrar con uno o dos dedos y doble toque, como
+en Fotos; mantener pulsado sin moverse sigue enseñando el original. El zoom se guarda en
+`PhotoZoomState` (no redibuja en cada fotograma) y el recuadro lo usa para convertir coordenadas.
