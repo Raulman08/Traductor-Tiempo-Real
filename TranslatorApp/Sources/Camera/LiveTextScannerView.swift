@@ -70,8 +70,13 @@ struct LiveTextScannerView: UIViewControllerRepresentable {
         private func place(_ item: RecognizedItem, in scanner: DataScannerViewController) {
             guard case .text(let text) = item else { return }
             let label = labels[item.id] ?? makeLabel(in: scanner.overlayContainerView, id: item.id)
-            label.frame = Self.rect(of: item.bounds).insetBy(dx: -2, dy: -2)
-            label.font = .systemFont(ofSize: max(11, label.frame.height * 0.6), weight: .semibold)
+            // Con el tamaño y el ángulo del texto (`bounds`/`center`/`transform`: con un giro, `frame`
+            // no vale). Si el móvil está de lado con el giro bloqueado, el texto llega tumbado.
+            let placement = Self.quad(of: item.bounds).placement(characterCount: text.transcript.count)
+            label.bounds = CGRect(x: 0, y: 0, width: placement.width + 4, height: placement.height + 4)
+            label.center = placement.center
+            label.transform = CGAffineTransform(rotationAngle: placement.angle)
+            label.font = .systemFont(ofSize: max(11, placement.height * 0.75), weight: .semibold)
             let transcript = text.transcript
             guard texts[item.id] != transcript else { return }
             texts[item.id] = transcript
@@ -93,13 +98,13 @@ struct LiveTextScannerView: UIViewControllerRepresentable {
             return label
         }
 
-        /// El rectángulo que contiene las cuatro esquinas del texto (puede venir inclinado).
-        private static func rect(of bounds: RecognizedItem.Bounds) -> CGRect {
-            let points = [bounds.topLeft, bounds.topRight, bounds.bottomLeft, bounds.bottomRight]
-            let xs = points.map(\.x)
-            let ys = points.map(\.y)
-            guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return .zero }
-            return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        private static func quad(of bounds: RecognizedItem.Bounds) -> TextQuad {
+            TextQuad(
+                topLeft: bounds.topLeft,
+                topRight: bounds.topRight,
+                bottomLeft: bounds.bottomLeft,
+                bottomRight: bounds.bottomRight
+            )
         }
     }
 }
@@ -110,7 +115,31 @@ final class LiveScannerController {
     weak var scanner: DataScannerViewController?
 
     func capturePhoto() async -> UIImage? {
-        try? await scanner?.capturePhoto()
+        guard let image = try? await scanner?.capturePhoto() else { return nil }
+        return Self.upright(image)
+    }
+
+    /// Con la pantalla en horizontal, la foto puede llegar en vertical y verse tumbada: se endereza
+    /// según la orientación de la pantalla. Si ya viene apaisada, o la pantalla está en vertical
+    /// (también con el giro bloqueado), se deja como está.
+    private static func upright(_ image: UIImage) -> UIImage {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        guard let orientation = scene?.effectiveGeometry.interfaceOrientation,
+              orientation.isLandscape, image.size.height > image.size.width else { return image }
+        let size = CGSize(width: image.size.height, height: image.size.width)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let cg = context.cgContext
+            cg.translateBy(x: size.width / 2, y: size.height / 2)
+            cg.rotate(by: orientation == .landscapeLeft ? .pi / 2 : -.pi / 2)
+            image.draw(in: CGRect(
+                x: -image.size.width / 2,
+                y: -image.size.height / 2,
+                width: image.size.width,
+                height: image.size.height
+            ))
+        }
     }
 
     /// Solo se lee lo que cae dentro de este rectángulo (en coordenadas de la vista de la cámara);
@@ -121,14 +150,14 @@ final class LiveScannerController {
 }
 
 /// La traducción encima del texto original: fondo claro casi opaco (tapa el original), texto
-/// oscuro que se encoge para caber en el hueco del original.
+/// oscuro en una línea que se encoge para caber en el hueco del original.
 final class TranslationOverlayLabel: UILabel {
     override init(frame: CGRect) {
         super.init(frame: frame)
         textColor = .black
         backgroundColor = UIColor.white.withAlphaComponent(0.92)
         textAlignment = .center
-        numberOfLines = 0
+        numberOfLines = 1
         adjustsFontSizeToFitWidth = true
         minimumScaleFactor = 0.3
         layer.cornerRadius = 4

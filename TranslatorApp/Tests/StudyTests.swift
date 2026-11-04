@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import TranslatorApp
@@ -105,5 +106,71 @@ struct StudyLocalizationTests {
         #expect(card.meaning == "Hola")
         #expect(card.explanation == "Explicación en español")
         #expect(card.savedMeaning(in: .english) == "Hello")
+    }
+}
+
+@Suite("Traducción sobre el texto de la cámara")
+struct TextQuadTests {
+    @Test("Texto recto: etiqueta sin girar, con su ancho y su alto")
+    func straight() {
+        let quad = TextQuad(
+            topLeft: CGPoint(x: 10, y: 10), topRight: CGPoint(x: 110, y: 10),
+            bottomLeft: CGPoint(x: 10, y: 30), bottomRight: CGPoint(x: 110, y: 30)
+        )
+        let placement = quad.placement(characterCount: 10)
+        #expect(placement.width == 100)
+        #expect(placement.height == 20)
+        #expect(placement.angle == 0)
+        #expect(placement.center == CGPoint(x: 60, y: 20))
+    }
+
+    @Test("Texto de lado con las esquinas giradas: etiqueta girada 90°, larga y baja")
+    func rotatedCorners() {
+        let quad = TextQuad(
+            topLeft: CGPoint(x: 30, y: 10), topRight: CGPoint(x: 30, y: 110),
+            bottomLeft: CGPoint(x: 10, y: 10), bottomRight: CGPoint(x: 10, y: 110)
+        )
+        let placement = quad.placement(characterCount: 10)
+        #expect(placement.width == 100)
+        #expect(placement.height == 20)
+        #expect(abs(placement.angle - .pi / 2) < 0.001)
+    }
+
+    @Test("Línea de lado con las esquinas rectas: se gira igual (el fallo de la captura)")
+    func tallStrip() {
+        let quad = TextQuad(
+            topLeft: CGPoint(x: 10, y: 10), topRight: CGPoint(x: 30, y: 10),
+            bottomLeft: CGPoint(x: 10, y: 110), bottomRight: CGPoint(x: 30, y: 110)
+        )
+        let placement = quad.placement(characterCount: 20)
+        #expect(placement.width == 100)
+        #expect(placement.height == 20)
+        #expect(abs(placement.angle - .pi / 2) < 0.001)
+    }
+
+    @Test("Una letra suelta alta no se gira")
+    func singleCharacter() {
+        let quad = TextQuad(
+            topLeft: CGPoint(x: 10, y: 10), topRight: CGPoint(x: 20, y: 10),
+            bottomLeft: CGPoint(x: 10, y: 40), bottomRight: CGPoint(x: 20, y: 40)
+        )
+        #expect(quad.placement(characterCount: 1).angle == 0)
+    }
+
+    @Test("Orden de lectura: por líneas y de izquierda a derecha, también con el texto de lado")
+    func readingOrder() {
+        let upright: [TextQuad.Placement] = [
+            .init(center: CGPoint(x: 50, y: 100), width: 80, height: 20, angle: 0),
+            .init(center: CGPoint(x: 150, y: 20), width: 80, height: 20, angle: 0),
+            .init(center: CGPoint(x: 50, y: 20), width: 80, height: 20, angle: 0),
+        ]
+        #expect(TextQuad.readingOrder(of: upright) == [2, 1, 0])
+        // Girado 90°: la 1ª línea es la de la derecha, y cada línea se lee de arriba abajo.
+        let sideways: [TextQuad.Placement] = [
+            .init(center: CGPoint(x: 20, y: 50), width: 80, height: 20, angle: .pi / 2),
+            .init(center: CGPoint(x: 100, y: 150), width: 80, height: 20, angle: .pi / 2),
+            .init(center: CGPoint(x: 100, y: 50), width: 80, height: 20, angle: .pi / 2),
+        ]
+        #expect(TextQuad.readingOrder(of: sideways) == [2, 1, 0])
     }
 }

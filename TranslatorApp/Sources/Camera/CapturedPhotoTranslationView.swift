@@ -18,11 +18,11 @@ struct CapturedPhotoTranslationView: View {
     /// Modo recuadro: el dedo dibuja un rectángulo en vez de mover la imagen.
     @Binding var isSelecting: Bool
 
-    /// Un texto de la foto: dónde está (0-1, origen arriba a la izquierda) y su traducción.
+    /// Un texto de la foto: sus esquinas (0-1, origen arriba a la izquierda) y su traducción.
     private struct Block: Identifiable {
         let id = UUID()
         let original: String
-        let box: CGRect
+        let quad: TextQuad
         var translation: String?
     }
 
@@ -109,21 +109,18 @@ struct CapturedPhotoTranslationView: View {
             if !showOriginal {
                 ForEach(blocks) { block in
                     if let translation = block.translation {
-                        let rect = CGRect(
-                            x: frame.minX + block.box.minX * frame.width,
-                            y: frame.minY + block.box.minY * frame.height,
-                            width: block.box.width * frame.width,
-                            height: block.box.height * frame.height
-                        )
+                        // Con el tamaño y el ángulo del texto que tapa (una línea que se encoge).
+                        let placement = block.quad.scaled(to: frame).placement(characterCount: block.original.count)
                         Text(translation)
-                            .font(.system(size: max(9, rect.height * 0.6), weight: .semibold))
-                            .minimumScaleFactor(0.3)
-                            .lineLimit(3)
-                            .multilineTextAlignment(.center)
+                            .font(.system(size: max(8, placement.height * 0.75), weight: .semibold))
+                            .minimumScaleFactor(0.25)
+                            .lineLimit(1)
                             .foregroundStyle(.black)
-                            .frame(width: rect.width + 4, height: rect.height + 4)
+                            .padding(.horizontal, 2)
+                            .frame(width: placement.width + 4, height: placement.height + 4)
                             .background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 3))
-                            .position(x: rect.midX, y: rect.midY)
+                            .rotationEffect(.radians(placement.angle))
+                            .position(placement.center)
                     }
                 }
             }
@@ -187,14 +184,10 @@ struct CapturedPhotoTranslationView: View {
         let a = toImage(rect.origin)
         let b = toImage(CGPoint(x: rect.maxX, y: rect.maxY))
         let area = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y))
-        let chosen = blocks
-            .filter { $0.box.intersects(area) }
-            .sorted { lhs, rhs in
-                // Misma línea (centros a menos de media altura): de izquierda a derecha.
-                abs(lhs.box.midY - rhs.box.midY) < min(lhs.box.height, rhs.box.height) / 2
-                    ? lhs.box.minX < rhs.box.minX
-                    : lhs.box.midY < rhs.box.midY
-            }
+        let inside = blocks.filter { $0.quad.boundingBox.intersects(area) }
+        let imageRect = CGRect(origin: .zero, size: image.size)
+        let placements = inside.map { $0.quad.scaled(to: imageRect).placement(characterCount: $0.original.count) }
+        let chosen = TextQuad.readingOrder(of: placements).map { inside[$0] }
         selectedOriginal = chosen.map(\.original).joined(separator: "\n")
         selectedTranslation = nil
         guard !selectedOriginal.isEmpty else { return }
@@ -264,7 +257,7 @@ struct CapturedPhotoTranslationView: View {
 
     private func read() async {
         let found = await Self.recognizeText(in: image)
-        blocks = found.map { Block(original: $0.text, box: $0.box) }
+        blocks = found.map { Block(original: $0.text, quad: $0.quad) }
         isReading = false
         for index in blocks.indices {
             let translation = await translator.translate(blocks[index].original)
@@ -285,11 +278,11 @@ struct CapturedPhotoTranslationView: View {
         )
     }
 
-    /// Los textos de la foto con su caja, fuera del hilo principal. Vision da las cajas de 0 a 1
-    /// con el origen abajo a la izquierda: se pasan a origen arriba (como SwiftUI). Con la
-    /// orientación de la foto: girada en horizontal también se lee bien.
+    /// Los textos de la foto con sus esquinas, fuera del hilo principal. Vision las da de 0 a 1 con
+    /// el origen abajo a la izquierda: se pasan a origen arriba (como SwiftUI). Con la orientación
+    /// de la foto: girada en horizontal también se lee bien.
     @concurrent
-    nonisolated private static func recognizeText(in image: UIImage) async -> [(text: String, box: CGRect)] {
+    nonisolated private static func recognizeText(in image: UIImage) async -> [(text: String, quad: TextQuad)] {
         guard let cgImage = image.cgImage else { return [] }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
@@ -303,8 +296,13 @@ struct CapturedPhotoTranslationView: View {
         }
         return (request.results ?? []).compactMap { observation in
             guard let text = observation.topCandidates(1).first?.string else { return nil }
-            let box = observation.boundingBox
-            return (text, CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height))
+            func flipped(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x, y: 1 - point.y) }
+            return (text, TextQuad(
+                topLeft: flipped(observation.topLeft),
+                topRight: flipped(observation.topRight),
+                bottomLeft: flipped(observation.bottomLeft),
+                bottomRight: flipped(observation.bottomRight)
+            ))
         }
     }
 

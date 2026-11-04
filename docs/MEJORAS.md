@@ -3280,3 +3280,27 @@ un texto en otro idioma (un envase, un cartel, la pantalla del ordenador con una
 
 **Cómo probarlo:** regenerar el proyecto (archivo nuevo `OrientationLock.swift`). Cámara → girar el
 móvil; "Recuadro"; capturar → pellizcar, doble toque, "Seleccionar" y dibujar.
+
+### 2ª prueba de la cámara (04/11/2026): en vivo bien, en la foto la traducción sale rota
+
+**Síntoma (captura):** foto con el texto de lado respecto a la pantalla; encima, tiras altas y
+estrechas con letras enormes ("V e r", "M i n s"). El texto sí se leía y traducía.
+
+**Causa:** las etiquetas se colocaban con el rectángulo recto que contiene el texto y sin girar: con
+el texto de lado, el rectángulo es alto y estrecho, y la letra salía de su altura.
+
+**Arreglo:**
+- **`TextQuad`** (`Sources/Camera/TextQuad.swift`): las cuatro esquinas del texto dan centro, ancho,
+  alto y **ángulo**. Foto y vivo pintan la traducción con ese ángulo, en una línea que se encoge.
+  Si Vision da esquinas rectas en una línea de lado (más alta que ancha, 4+ letras), se gira +90°.
+- **Foto:** si la pantalla está en horizontal y la foto llega en vertical, se endereza al capturar
+  (`LiveScannerController.upright`).
+- **Recuadro:** orden de lectura según el ángulo del texto (`TextQuad.readingOrder`).
+- Pruebas en `Tests/StudyTests.swift` (`TextQuadTests`).
+
+**Sin comprobar en el iPhone:** el sentido del giro al enderezar, y si Vision da esquinas giradas o
+rectas. Si las da rectas y el móvil está de lado hacia el otro sentido, la traducción saldría boca
+abajo: entonces hay que elegir el sentido según la orientación real al capturar.
+
+**Bloqueo de giro:** con él activado, iOS no gira la pantalla (no depende de la app); el texto se ve
+de lado respecto a la interfaz, y las traducciones siguen su ángulo.
