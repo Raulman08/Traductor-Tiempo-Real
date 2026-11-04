@@ -3304,3 +3304,21 @@ abajo: entonces hay que elegir el sentido según la orientación real al captura
 
 **Bloqueo de giro:** con él activado, iOS no gira la pantalla (no depende de la app); el texto se ve
 de lado respecto a la interfaz, y las traducciones siguen su ángulo.
+
+### 3ª prueba de la cámara (04/11/2026): "Seleccionar" no funciona y el chino solo se traduce a medias
+
+**Recuadro** (causa deducida del código, no vista): arrastrar compartía vista con doble toque y
+mantener pulsado, que podían quedarse el dedo. Ahora, en modo Seleccionar, una capa hija propia solo
+atiende al recuadro. Si no se traduce, lo dice en vez de enseñar el original como si fuera la
+traducción. Consola: `Cámara: recuadro con N de M textos`.
+
+**Chino** (`CameraTextTranslator`; causas posibles, ninguna confirmada aún):
+- El detector de idioma dudaba en líneas cortas y podía elegir una variante sin descargar. Ahora
+  primero mira la **escritura** (kana → japonés, hangul → coreano, caracteres chinos → chino) y
+  prueba varios idiomas en orden; simplificado y tradicional, los dos.
+- Los textos de un solo carácter (水) se descartaban: en estas escrituras ya valen.
+- `DataScannerViewController` sin idiomas indicados: ahora se le pasan todos los que sabe leer, con
+  los de la conversación primero. Vigilar si leer tantos empeora el reconocimiento.
+- Traducciones a la vez sobre la misma sesión: ahora de una en una (`serialized`).
+- Consola: `Cámara: no se pudo traducir desde <idioma>: <error> — "<texto>"`.
+- Las líneas de un recuadro en chino se unen sin espacios (`joinLines`). Pruebas en `StudyTests`.

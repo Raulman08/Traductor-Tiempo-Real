@@ -174,3 +174,49 @@ struct TextQuadTests {
         #expect(TextQuad.readingOrder(of: sideways) == [2, 1, 0])
     }
 }
+
+@Suite("Idioma de los textos de la cámara")
+struct CameraLanguageTests {
+    private let spanish = ConversationLanguage.spanish
+    private let english = ConversationLanguage.english
+
+    private func codes(_ text: String, target: ConversationLanguage, conversation: ConversationLanguage) -> [String] {
+        CameraTextTranslator.sourceCandidates(for: text, target: target, conversation: conversation)
+            .compactMap { $0.languageCode?.identifier }
+    }
+
+    @Test("Los caracteres chinos se traducen como chino, aunque la línea sea muy corta")
+    func chinese() {
+        #expect(codes("出口", target: spanish, conversation: english).first == "zh")
+        #expect(CameraTextTranslator.isWorthTranslating("水"))
+    }
+
+    @Test("Con kana es japonés y con hangul, coreano")
+    func japaneseAndKorean() {
+        #expect(codes("こんにちは", target: spanish, conversation: english) == ["ja"])
+        #expect(codes("안녕하세요", target: spanish, conversation: english) == ["ko"])
+    }
+
+    @Test("Si el idioma principal es chino, el texto chino no se traduce")
+    func alreadyInTarget() {
+        let chinese = ConversationLanguage(identifier: "zh-CN")
+        #expect(codes("出口", target: chinese, conversation: english).isEmpty)
+    }
+
+    @Test("Una palabra latina dudosa prueba al menos el idioma de la conversación")
+    func latinFallback() {
+        #expect(codes("Menu", target: spanish, conversation: english).contains("en"))
+    }
+
+    @Test("Una letra suelta o solo números no se traducen")
+    func notWorthTranslating() {
+        #expect(!CameraTextTranslator.isWorthTranslating("A"))
+        #expect(!CameraTextTranslator.isWorthTranslating("123"))
+    }
+
+    @Test("Las líneas en chino se unen sin espacios, y en inglés con espacios")
+    func joining() {
+        #expect(CameraTextTranslator.joinLines("今天\n很好") == "今天很好")
+        #expect(CameraTextTranslator.joinLines("Hello\nworld") == "Hello world")
+    }
+}

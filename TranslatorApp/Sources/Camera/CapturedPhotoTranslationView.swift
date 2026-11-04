@@ -42,6 +42,9 @@ struct CapturedPhotoTranslationView: View {
     @State private var selectedOriginal = ""
     @State private var selectedTranslation: String?
     @State private var isTranslatingSelection = false
+    @State private var selectionFailed = false
+
+    private static let photoSpace = "photo"
 
     private var currentScale: CGFloat { max(1, min(6, scale * pinch)) }
     private var currentOffset: CGSize {
@@ -68,9 +71,18 @@ struct CapturedPhotoTranslationView: View {
                         .tint(.white)
                         .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
                 }
+                // Capa propia para el recuadro: un gesto de una vista hija va antes que los de la
+                // madre. Con todos en la misma vista, mantener pulsado o el doble toque se quedaban
+                // el dedo y no se dibujaba nada (04/11/2026).
+                if isSelecting {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .gesture(selectionGesture(frame: frame, size: geometry.size))
+                }
             }
+            .coordinateSpace(name: Self.photoSpace)
             .contentShape(Rectangle())
-            .gesture(isSelecting ? AnyGesture(selectionGesture(frame: frame, size: geometry.size).map { _ in }) : AnyGesture(zoomGesture.map { _ in }))
+            .gesture(zoomGesture)
             .onTapGesture(count: 2) {
                 withAnimation(.spring(response: 0.3, dampingFraction: 1)) {
                     if scale > 1 {
@@ -82,7 +94,7 @@ struct CapturedPhotoTranslationView: View {
                 }
             }
             .onLongPressGesture(minimumDuration: 0.3, perform: {}, onPressingChanged: { pressing in
-                showOriginal = pressing
+                showOriginal = pressing && !isSelecting
             })
         }
         .ignoresSafeArea()
@@ -92,6 +104,7 @@ struct CapturedPhotoTranslationView: View {
             selectionEnd = nil
             selectedTranslation = nil
             selectedOriginal = ""
+            selectionFailed = false
         }
         .task {
             await read()
@@ -152,7 +165,7 @@ struct CapturedPhotoTranslationView: View {
     }
 
     private func selectionGesture(frame: CGRect, size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 4)
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.photoSpace))
             .onChanged { value in
                 selectionStart = value.startLocation
                 selectionEnd = value.location
@@ -188,15 +201,18 @@ struct CapturedPhotoTranslationView: View {
         let imageRect = CGRect(origin: .zero, size: image.size)
         let placements = inside.map { $0.quad.scaled(to: imageRect).placement(characterCount: $0.original.count) }
         let chosen = TextQuad.readingOrder(of: placements).map { inside[$0] }
+        print("[Traductor] Cámara: recuadro con \(chosen.count) de \(blocks.count) textos")
         selectedOriginal = chosen.map(\.original).joined(separator: "\n")
         selectedTranslation = nil
+        selectionFailed = false
         guard !selectedOriginal.isEmpty else { return }
         let text = selectedOriginal
         isTranslatingSelection = true
         Task {
-            let translation = await translator.translate(text.replacingOccurrences(of: "\n", with: " "))
+            let translation = await translator.translate(CameraTextTranslator.joinLines(text))
             guard text == selectedOriginal else { return }
-            selectedTranslation = translation ?? text
+            selectedTranslation = translation
+            selectionFailed = translation == nil
             isTranslatingSelection = false
         }
     }
@@ -219,6 +235,10 @@ struct CapturedPhotoTranslationView: View {
                                 Text(selectedTranslation)
                                     .font(.system(size: 17, weight: .semibold))
                                     .textSelection(.enabled)
+                            } else if selectionFailed {
+                                Text("No se ha traducido: puede que ya esté en tu idioma o que el suyo no esté descargado.")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.orange)
                             }
                             Text(selectedOriginal)
                                 .font(.footnote)

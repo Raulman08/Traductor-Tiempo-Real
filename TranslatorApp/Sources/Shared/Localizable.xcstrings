@@ -1841,6 +1841,16 @@
         }
       }
     },
+    "No se ha traducido: puede que ya esté en tu idioma o que el suyo no esté descargado.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not translated: it may already be in your language, or its language may not be downloaded."
+          }
+        }
+      }
+    },
     "No se pudo arrancar %@%@: %@ [%@]": {
       "localizations": {
         "en": {

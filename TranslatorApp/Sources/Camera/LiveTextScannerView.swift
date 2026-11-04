@@ -13,7 +13,7 @@ struct LiveTextScannerView: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(
-            recognizedDataTypes: [.text()],
+            recognizedDataTypes: [.text(languages: Self.recognitionLanguages)],
             qualityLevel: .balanced,
             recognizesMultipleItems: true,
             isHighFrameRateTrackingEnabled: true,
@@ -24,6 +24,17 @@ struct LiveTextScannerView: UIViewControllerRepresentable {
         scanner.delegate = context.coordinator
         controller.scanner = scanner
         return scanner
+    }
+
+    /// Todos los que sabe leer, con los dos de la conversación primero. Sin indicarlo, puede leer
+    /// solo los idiomas del iPhone, y el chino se quedaba a medias (04/11/2026).
+    private static var recognitionLanguages: [String] {
+        let preferred = [ConversationLanguage.current.languageCode, ConversationLanguage.mine.languageCode]
+        let supported = DataScannerViewController.supportedTextRecognitionLanguages
+        func matches(_ identifier: String) -> Bool {
+            preferred.contains(Locale(identifier: identifier).language.languageCode?.identifier ?? "")
+        }
+        return supported.filter(matches) + supported.filter { !matches($0) }
     }
 
     func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
