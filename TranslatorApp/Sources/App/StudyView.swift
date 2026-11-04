@@ -684,6 +684,13 @@ struct PronounceButton: View {
     let language: ConversationLanguage
 
     var body: some View {
+        // Sin voz en ese idioma (tagalo), sin botones.
+        if language.hasVoice {
+            buttons
+        }
+    }
+
+    private var buttons: some View {
         HStack(spacing: 18) {
             Button {
                 Pronunciation.shared.speak(text, language: language)
@@ -716,6 +723,7 @@ final class Pronunciation {
     /// las voces instaladas es lento).
     /// `slow`: a la mitad de velocidad, para oír bien cada sonido de una palabra difícil.
     func speak(_ text: String, language: ConversationLanguage, slow: Bool = false) {
+        guard language.hasVoice else { return }
         synthesizer.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = OnDeviceEngine.cachedVoice(identifier: language.identifier)

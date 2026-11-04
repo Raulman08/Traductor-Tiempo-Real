@@ -56,6 +56,19 @@ nonisolated struct ConversationLanguage: Hashable, Sendable, Identifiable {
 
     var isEnglish: Bool { languageCode == "en" }
 
+    /// Idiomas que Apple no tiene: reconocimiento con Whisper (`WhisperEngine`), traducción con ML
+    /// Kit (`ExternalTranslation`) y sin voz (04/11/2026). Al añadir otro, comprobar que ML Kit y
+    /// Whisper lo admiten.
+    static let externalLanguages = [ConversationLanguage(identifier: "tl-PH")]
+
+    var isExternal: Bool {
+        Self.externalLanguages.contains { $0.languageCode == languageCode }
+    }
+
+    /// Si hay voz para decirlo. Sin ella, solo texto: la voz por defecto lo leería con el acento de
+    /// otro idioma.
+    var hasVoice: Bool { !isExternal }
+
     /// "Inglés (Estados Unidos)", "Chino (China continental)"… en el idioma de la interfaz (el del
     /// iPhone; antes siempre en español).
     var displayName: String {
@@ -139,10 +152,14 @@ nonisolated struct ConversationLanguage: Hashable, Sendable, Identifiable {
             guard language.languageCode != partner.languageCode,
                   seen.insert(language.identifier).inserted,
                   voiceCodes.contains(language.languageCode) else { continue }
-            let status = await availability.status(from: language.translationLanguage, to: partner.translationLanguage)
-            guard status != .unsupported else { continue }
+            // Con un idioma externo al otro lado traduce ML Kit: lo que diga Apple no cuenta.
+            if !partner.isExternal {
+                let status = await availability.status(from: language.translationLanguage, to: partner.translationLanguage)
+                guard status != .unsupported else { continue }
+            }
             result.append(language)
         }
+        result += externalLanguages.filter { $0.languageCode != partner.languageCode }
         return result.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
     }
 
@@ -163,6 +180,11 @@ nonisolated struct ConversationLanguage: Hashable, Sendable, Identifiable {
     /// (27/10/2026). En iOS 26, si dice que no, se comprueba de verdad: una sesión con lo
     /// instalado (`installedSource`, que nunca saca avisos) traduce una palabra; si puede, está.
     func isTranslationInstalled(with partner: ConversationLanguage = .mine) async -> Bool {
+        if isExternal || partner.isExternal {
+            let own = await ExternalTranslation.shared.isDownloaded(self)
+            let other = await ExternalTranslation.shared.isDownloaded(partner)
+            return own && other
+        }
         let target = partner.translationLanguage
         if await LanguageAvailability().status(from: translationLanguage, to: target) == .installed {
             return true
@@ -182,6 +204,7 @@ nonisolated struct ConversationLanguage: Hashable, Sendable, Identifiable {
     /// nada que descargar (la lista solo tiene los que funcionan sin conexión).
     @MainActor
     func isSpeechModelInstalled() async -> Bool {
+        if isExternal { return WhisperModelStore.isDownloaded }
         guard EngineConfiguration.preferSpeechAnalyzer, #available(iOS 26.0, *) else { return true }
         // Con el nombre tal como lo entiende el reconocedor: comparar el texto "zh-CN" con la
         // lista de instalados fallaba si allí venía escrito de otra forma (27/10/2026).

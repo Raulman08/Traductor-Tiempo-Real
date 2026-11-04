@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import NaturalLanguage
 import Testing
@@ -186,5 +187,54 @@ struct FreeLanguagesTests {
         #expect(decoded.myLanguage.identifier == "de-DE")
         #expect(decoded.originalLanguageName == ConversationLanguage(identifier: "fr-FR").name)
         #expect(decoded.translationLanguageName == ConversationLanguage(identifier: "de-DE").name)
+    }
+}
+
+@Suite("Idiomas que Apple no tiene")
+struct ExternalLanguageTests {
+    private let tagalog = ConversationLanguage(identifier: "tl-PH")
+
+    @Test("El tagalo va por las piezas externas y no tiene voz")
+    func tagalogIsExternal() {
+        #expect(tagalog.isExternal)
+        #expect(!tagalog.hasVoice)
+        #expect(tagalog.languageCode == "tl")
+        #expect(ConversationLanguage.externalLanguages.contains(tagalog))
+    }
+
+    @Test("Los idiomas de Apple no cambian")
+    func appleLanguagesUnchanged() {
+        #expect(!ConversationLanguage.english.isExternal)
+        #expect(ConversationLanguage.spanish.hasVoice)
+        #expect(!ConversationLanguage(identifier: "zh-CN").isExternal)
+    }
+}
+
+@Suite("Frases de Whisper")
+struct PhraseAudioCollectorTests {
+    /// 1600 muestras por trozo = 0,1 s a 16 kHz.
+    private static let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+
+    private static func chunk(amplitude: Float) -> AVAudioPCMBuffer {
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1600)!
+        buffer.frameLength = 1600
+        for index in 0..<1600 {
+            buffer.floatChannelData![0][index] = amplitude * sin(Float(index) * 0.1)
+        }
+        return buffer
+    }
+
+    @Test("Tras voz y luego silencio entrega una frase; el silencio solo, ninguna")
+    func closesAfterSilence() async {
+        let phrases = await withCheckedContinuation { (continuation: CheckedContinuation<[PhraseAudioCollector.Phrase], Never>) in
+            let collector = PhraseAudioCollector { phrase in
+                continuation.resume(returning: [phrase])
+            }
+            for _ in 0..<10 { collector.submit(Self.chunk(amplitude: 0)) }
+            for _ in 0..<10 { collector.submit(Self.chunk(amplitude: 0.3)) }
+            for _ in 0..<12 { collector.submit(Self.chunk(amplitude: 0)) }
+        }
+        #expect(phrases.count == 1)
+        #expect(phrases[0].samples.count > 16_000)
     }
 }

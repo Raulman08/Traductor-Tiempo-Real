@@ -282,7 +282,7 @@ final class SpeechAnalyzerEngine: TranslationEngine {
     }
 
     nonisolated private func warmUpSynthesizer() {
-        for direction in directions {
+        for direction in directions where direction.targetLanguage.hasVoice {
             let utterance = AVSpeechUtterance(string: direction.synthesisWarmUpText)
             utterance.voice = voices[direction]
             synthesizer.write(utterance) { _ in }
@@ -693,7 +693,8 @@ final class SpeechAnalyzerEngine: TranslationEngine {
 
     /// Igual que en `OnDeviceEngine`: el cierre lo invoca el sintetizador desde su propio hilo.
     nonisolated private func synthesize(_ text: String, direction: TranslationDirection, phraseEndedAt: ContinuousClock.Instant) {
-        guard !text.isEmpty else { return }
+        // Sin voz en ese idioma (tagalo), solo texto: la voz por defecto lo leería con otro acento.
+        guard !text.isEmpty, direction.targetLanguage.hasVoice else { return }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voices[direction]
         let continuation = continuation

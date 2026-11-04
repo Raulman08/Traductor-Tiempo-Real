@@ -16,6 +16,10 @@ enum EngineConfiguration {
 
     /// "Detectar idioma" necesita `SpeechAnalyzerEngine` (varios reconocedores a la vez).
     static var isAutoDetectAvailable: Bool {
+        // Whisper no da texto mientras se habla: no puede competir frase a frase con el otro.
+        if ConversationLanguage.current.isExternal || ConversationLanguage.mine.isExternal {
+            return false
+        }
         if preferSpeechAnalyzer, #available(iOS 26.0, *) {
             return true
         }
@@ -26,6 +30,7 @@ enum EngineConfiguration {
     /// seguro. `nil` si no está disponible.
     @MainActor
     static func makeAutoDetectEngine() -> (any TranslationEngine)? {
+        guard isAutoDetectAvailable else { return nil }
         if preferSpeechAnalyzer, #available(iOS 26.0, *) {
             return SpeechAnalyzerEngine(directions: [.otherToMine, .mineToOther])
         }
@@ -43,6 +48,9 @@ enum EngineConfiguration {
     /// `speaksTranslation: false` para el modo de dos iPhones (la voz la pone el otro iPhone).
     @MainActor
     static func makeEngine(direction: TranslationDirection, speaksTranslation: Bool = true) -> any TranslationEngine {
+        if direction.sourceLanguage.isExternal {
+            return WhisperEngine(direction: direction, speaksTranslation: speaksTranslation)
+        }
         if preferSpeechAnalyzer, #available(iOS 26.0, *) {
             return SpeechAnalyzerEngine(direction: direction, speaksTranslation: speaksTranslation)
         }

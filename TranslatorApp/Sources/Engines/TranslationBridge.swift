@@ -87,6 +87,13 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     /// Control o la Live Activity, sin pantalla), en iOS 26 traduce directamente con su propia
     /// sesión. En iOS 18 eso no existe: la frase espera a que se abra la app.
     func translate(_ text: String) async throws -> String {
+        if direction.sourceLanguage.isExternal || direction.targetLanguage.isExternal {
+            return try await ExternalTranslation.shared.translate(
+                text,
+                from: direction.sourceLanguage,
+                to: direction.targetLanguage
+            )
+        }
         if #available(iOS 26.0, *), consumer.withLock({ $0.continuation == nil }) {
             return try await translateDirectly(text)
         }
@@ -121,6 +128,13 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
         language: ConversationLanguage,
         mine: ConversationLanguage = .mine
     ) async throws -> String {
+        if language.isExternal || mine.isExternal {
+            return try await ExternalTranslation.shared.translate(
+                text,
+                from: direction == .otherToMine ? language : mine,
+                to: direction == .otherToMine ? mine : language
+            )
+        }
         if language.translationLanguage == ConversationLanguage.current.translationLanguage,
            mine.translationLanguage == ConversationLanguage.mine.translationLanguage {
             return try await bridge(for: direction).translate(text)
@@ -138,7 +152,8 @@ nonisolated final class TranslationBridge: @unchecked Sendable {
     /// Nunca saca avisos: si el idioma no está descargado, falla en silencio.
     static func prewarm() {
         guard #available(iOS 26.0, *) else { return }
-        for direction in TranslationDirection.allCases {
+        for direction in TranslationDirection.allCases
+        where !direction.sourceLanguage.isExternal && !direction.targetLanguage.isExternal {
             let target = Self.bridge(for: direction)
             Task.detached(priority: .utility) {
                 _ = try? await target.translateDirectly(direction.translationWarmUpText)

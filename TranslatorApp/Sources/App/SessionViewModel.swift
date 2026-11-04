@@ -836,6 +836,8 @@ final class SessionViewModel {
             guard noMoreText, replyPendingTranslations == 0 else { continue }
             guard replyTranslated else { return "no se dijo nada" }
             guard let endsAt = replyAudioEndsAt else {
+                // Sin voz en ese idioma (tagalo): no va a llegar audio, no hay nada que esperar.
+                if !TranslationDirection.mineToOther.targetLanguage.hasVoice { return "sin voz" }
                 // Traducida, pero la voz aún no ha empezado a llegar.
                 if sinceRelease > .seconds(6) { return "sin audio" }
                 continue

@@ -33,6 +33,9 @@ struct LanguageSetupView: View {
 
     private var isReady: Bool { speech == .installed && translation == .installed }
 
+    /// Si la traducción va con ML Kit (un idioma que Apple no tiene): se descarga aquí, sin avisos.
+    private var usesExternalTranslation: Bool { language.isExternal || partner.isExternal }
+
     var body: some View {
         List {
             Section {
@@ -43,7 +46,9 @@ struct LanguageSetupView: View {
             } header: {
                 Text("Reconocimiento de voz")
             } footer: {
-                Text("Para entender lo que se dice en \(language.name).")
+                Text(language.isExternal
+                     ? String(localized: "Para entender lo que se dice en \(language.name). Es una descarga grande: mejor con wifi.")
+                     : String(localized: "Para entender lo que se dice en \(language.name)."))
             }
 
             Section {
@@ -54,7 +59,11 @@ struct LanguageSetupView: View {
             } header: {
                 Text("Traducción")
             } footer: {
-                Text("Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en \(ConversationLanguage.translationSettingsPath) → \(language.name.prefix(1).uppercased() + language.name.dropFirst()), y vuelve aquí.")
+                if usesExternalTranslation {
+                    Text("Se descarga aquí, unos 30 MB por idioma. Después funciona sin conexión.")
+                } else {
+                    Text("Al descargar, el iPhone te pide permiso con un aviso. Si no sale o no termina, descárgalo tú en \(ConversationLanguage.translationSettingsPath) → \(language.name.prefix(1).uppercased() + language.name.dropFirst()), y vuelve aquí.")
+                }
             }
 
             Section {
@@ -137,6 +146,17 @@ struct LanguageSetupView: View {
 
     private func requestTranslationDownload() {
         translation = .downloading
+        if usesExternalTranslation {
+            Task {
+                do {
+                    try await ExternalTranslation.shared.download(language, partner)
+                    translation = .installed
+                } catch {
+                    translation = .failed(String(localized: "No se pudo descargar: \(error.localizedDescription)"))
+                }
+            }
+            return
+        }
         if translationRequest == nil {
             translationRequest = TranslationSession.Configuration(
                 source: language.translationLanguage,
@@ -149,6 +169,20 @@ struct LanguageSetupView: View {
     }
 
     private func downloadSpeech() async {
+        if language.isExternal {
+            speech = .downloading
+            do {
+                try await WhisperModelStore.shared.download { progress in
+                    Task { @MainActor in speechProgress = progress }
+                }
+                speechProgress = nil
+                speech = .installed
+            } catch {
+                speechProgress = nil
+                speech = .failed(String(localized: "No se pudo descargar: \(error.localizedDescription)"))
+            }
+            return
+        }
         guard #available(iOS 26.0, *) else {
             speech = .installed
             return

@@ -152,6 +152,11 @@ struct LanguagePickerView: View {
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
+                    if !language.hasVoice {
+                        Text("Sin voz: lo que se traduzca a este idioma solo se lee")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 if language == selected {

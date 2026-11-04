@@ -418,6 +418,8 @@ final class TwoPhoneSession {
             // Sin audio en marcha (p. ej. tras un error): se lee igualmente en el chat.
             return
         }
+        // Sin voz en mi idioma (tagalo), se lee en el chat.
+        guard peerDirection.targetLanguage.hasVoice else { return }
         // La voz del idioma de destino de la frase del otro = mi idioma.
         let voice = OnDeviceEngine.cachedVoice(for: peerDirection)
         Self.synthesize(text, voice: voice, with: synthesizer, into: audio)

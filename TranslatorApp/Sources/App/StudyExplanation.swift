@@ -77,14 +77,16 @@ struct StudyExplanationView: View {
                             .font(.system(size: 15))
                             .foregroundStyle(.tint)
                         Spacer(minLength: 0)
-                        Button {
-                            Pronunciation.shared.speak(item.text, language: language)
-                        } label: {
-                            Image(systemName: "speaker.wave.2.fill")
-                                .font(.system(size: 15))
+                        if language.hasVoice {
+                            Button {
+                                Pronunciation.shared.speak(item.text, language: language)
+                            } label: {
+                                Image(systemName: "speaker.wave.2.fill")
+                                    .font(.system(size: 15))
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Escuchar «\(item.text)»")
                         }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Escuchar «\(item.text)»")
                     }
                     let reading = [item.romanization, item.sounds]
                         .compactMap { $0?.trimmingCharacters(in: .whitespaces) }

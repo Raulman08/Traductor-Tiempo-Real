@@ -98,10 +98,9 @@ haría falta servidor o un protocolo propio por wifi.
 segunda mano; el emulador no sirve para el micro). Recurrentes 0 € (todo en el móvil). Google se
 queda un 15 % (primer millón).
 
-## Tagalo en el iPhone (plan revisado el 04/11/2026; se empieza cuando la cámara esté probada)
+## Tagalo en el iPhone (implementado el 04/11/2026, sin compilar: ver docs/MEJORAS.md)
 
-**Decisión del usuario:** primero compilar y probar lo pendiente de la cámara; si va bien, añadir
-tagalo sobre una base que se sabe que funciona.
+**Decisión del usuario:** añadirlo una vez probada la cámara.
 
 **Comprobado (04/11/2026):**
 - Apple no lo tiene en Traducir: iOS 27 añade 9 idiomas y tagalo no está (lista de la beta; falta

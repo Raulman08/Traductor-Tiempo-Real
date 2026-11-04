@@ -54,7 +54,13 @@ nonisolated final class CameraTextTranslator: @unchecked Sendable {
             }
             for source in candidates {
                 do {
-                    let result = try await session(from: source, to: target).translate(trimmed).targetText
+                    let origin = ConversationLanguage(identifier: source.minimalIdentifier)
+                    let result: String
+                    if origin.isExternal || target.isExternal {
+                        result = try await ExternalTranslation.shared.translate(trimmed, from: origin, to: target)
+                    } else {
+                        result = try await session(from: source, to: target).translate(trimmed).targetText
+                    }
                     state.withLockUnchecked { $0.cache[trimmed] = result }
                     return result
                 } catch {

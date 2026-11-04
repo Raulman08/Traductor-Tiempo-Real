@@ -427,7 +427,7 @@ final class OnDeviceEngine: TranslationEngine {
     /// actor (la misma lección que `requestAuthorization()`): ese cierre lo invoca
     /// `AVSpeechSynthesizer` desde un hilo interno propio, no desde el main actor.
     nonisolated private func synthesize(_ text: String, phraseEndedAt: ContinuousClock.Instant) {
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, direction.targetLanguage.hasVoice else { return }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         let continuation = continuation

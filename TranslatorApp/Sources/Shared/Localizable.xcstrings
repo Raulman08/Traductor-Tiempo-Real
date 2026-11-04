@@ -981,6 +981,16 @@
         }
       }
     },
+    "El modelo de voz se ha descargado en un sitio inesperado.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The speech model was downloaded to an unexpected location."
+          }
+        }
+      }
+    },
     "El motor de traducción no está configurado todavía.": {
       "localizations": {
         "en": {
@@ -1007,6 +1017,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The meaning is translated automatically; you can correct it. The full sentence is saved too, to remember where you heard it (and for “Explain with AI”)."
+          }
+        }
+      }
+    },
+    "El traductor para este idioma no está disponible en esta compilación.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The translator for this language isn’t available in this build."
           }
         }
       }
@@ -1247,6 +1267,16 @@
         }
       }
     },
+    "Este traductor no admite el %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This translator doesn’t support %@."
+          }
+        }
+      }
+    },
     "Explicación": {
       "localizations": {
         "en": {
@@ -1283,6 +1313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Export conversation"
+          }
+        }
+      }
+    },
+    "Falta descargar el %@. Toca los idiomas arriba para descargarlo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ still needs downloading. Tap the languages at the top to download it."
           }
         }
       }
@@ -1831,6 +1871,16 @@
         }
       }
     },
+    "No se encuentra el modelo de voz.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The speech model can’t be found."
+          }
+        }
+      }
+    },
     "No se ha podido descargar desde aquí. Descárgala en Ajustes (abajo).": {
       "localizations": {
         "en": {
@@ -2063,6 +2113,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "To understand what’s said in %@."
+          }
+        }
+      }
+    },
+    "Para entender lo que se dice en %@. Es una descarga grande: mejor con wifi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To understand what’s said in %@. It’s a large download: Wi‑Fi is best."
           }
         }
       }
@@ -2503,6 +2563,16 @@
         }
       }
     },
+    "Se descarga aquí, unos 30 MB por idioma. Después funciona sin conexión.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It downloads here, about 30 MB per language. After that it works offline."
+          }
+        }
+      }
+    },
     "Se perdió la conexión con el servidor de traducción.": {
       "localizations": {
         "en": {
@@ -2679,6 +2749,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No phrases to review"
+          }
+        }
+      }
+    },
+    "Sin voz: lo que se traduzca a este idioma solo se lee": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No voice: anything translated into this language can only be read"
           }
         }
       }

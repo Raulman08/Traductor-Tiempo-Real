@@ -3329,3 +3329,45 @@ Mantener pulsado (ver el original) competía con arrastrar. **Arreglo:** zoom y 
 (`ZoomableScrollView`, `UIScrollView`): pellizcar, arrastrar con uno o dos dedos y doble toque, como
 en Fotos; mantener pulsado sin moverse sigue enseñando el original. El zoom se guarda en
 `PhotoZoomState` (no redibuja en cada fotograma) y el recuadro lo usa para convertir coordenadas.
+
+## Tagalo: el primer idioma que Apple no tiene (04/11/2026)
+
+**Sin compilar ni probar.** Datos comprobados y motivos en docs/ROADMAP.md, "Tagalo en el iPhone".
+
+### Qué se ha hecho
+- **`ConversationLanguage`:** `externalLanguages` (`tl-PH`), `isExternal`, `hasVoice`. La lista de
+  idiomas suma los externos a los de Apple, con el aviso "Sin voz".
+- **Traducción:** `ExternalTranslation` (Google ML Kit, por CocoaPods). Solo si uno de los dos
+  idiomas es externo; lo eligen `TranslationBridge` (los dos `translate`) y `CameraTextTranslator`.
+  Nunca descarga por su cuenta.
+- **Reconocimiento:** `WhisperEngine` + `WhisperModelStore` (WhisperKit 1.1.1, paquete SPM, modelo
+  `openai_whisper-small`) + `PhraseAudioCollector` (16 kHz mono; corta tras 0,8 s de silencio o
+  20 s). `EngineConfiguration.makeEngine` lo elige si el idioma hablado es externo. **No da texto
+  mientras se habla**: la frase sale entera al callarse.
+- **Sin voz:** ningún camino lee un idioma externo con la voz por defecto (motores, dos iPhones,
+  altavoces del Repaso). Responder no espera un audio que no va a llegar.
+- **`LanguageSetupView`:** descarga Whisper con barra y ML Kit sin avisos.
+- **Detectar idioma:** desactivado con un idioma externo elegido.
+- **Repaso:** guardar, leer y explicar sí; practicar hablando en tagalo da error (el reconocedor del
+  Repaso es el de Apple).
+
+### Cambia cómo se abre el proyecto
+- `brew install cocoapods`; `xcodegen generate` ejecuta `pod install` (`postGenCommand`).
+- **Se abre `TranslatorApp.xcworkspace`, no el `.xcodeproj`.** Si no, no compila.
+- **Cmd+U con el iPhone como destino:** ML Kit parece no incluir simulador para Mac con Apple
+  Silicon (fuentes antiguas, sin confirmar).
+- `Pods/`, `*.xcworkspace` y `Podfile.lock` no se suben (los genera cada Mac).
+
+### Antes de publicar
+- **Privacidad:** ML Kit envía a Google métricas de uso y rendimiento (no el texto) y sus condiciones
+  piden informar a los usuarios. La etiqueta de la App Store no puede decir "no se recoge ningún
+  dato", como se propuso antes.
+- **Uso comercial:** las condiciones de ML Kit remiten a las de las API de Google y no lo aclaran:
+  leerlas antes de cobrar.
+- **Tamaños:** la descarga de Whisper "small" no está medida.
+
+### Por probar
+Calidad y retraso de Whisper en tagalo; batería; que `Translator` de ML Kit responda en el hilo
+principal (se da por hecho, y el ejemplo de Google lo usa así); que un corte de Whisper a media
+frase (20 s) no parta mal las frases largas; si el detector de idioma reconoce tagalo en la cámara
+(si no, solo se traduce con tagalo como idioma de la otra persona).

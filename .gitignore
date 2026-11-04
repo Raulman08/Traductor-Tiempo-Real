@@ -4,3 +4,7 @@
 DerivedData/
 xcuserdata/
 .swiftpm/
+# Los genera `xcodegen generate` + `pod install` en el Mac.
+Pods/
+*.xcworkspace/
+Podfile.lock
