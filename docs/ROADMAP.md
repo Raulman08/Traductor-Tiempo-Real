@@ -98,19 +98,35 @@ haría falta servidor o un protocolo propio por wifi.
 segunda mano; el emulador no sirve para el micro). Recurrentes 0 € (todo en el móvil). Google se
 queda un 15 % (primer millón).
 
-## Idiomas que Apple no tiene, p. ej. tagalo (idea del 03/11/2026)
+## Tagalo en el iPhone (plan revisado el 04/11/2026; se empieza cuando la cámara esté probada)
 
-Apple (iOS 26) no parece tener tagalo en traducción ni voz (comprobar en el iPhone: Apple amplía
-las listas). Plan: piezas de terceros solo para esos idiomas, Apple para el resto:
-- **Traducción:** Google **ML Kit** (también en iPhone, gratis, sin conexión, incluye tagalo; la
-  misma pieza servirá en Android).
-- **Reconocimiento:** **WhisperKit** (Whisper de OpenAI en el iPhone, código abierto): 150-500 MB y
-  más batería.
-- **Voz:** lo difícil. Las voces abiertas buenas en tagalo (Meta MMS) son **no comerciales**; las
-  de la nube (Google Cloud TTS) cuestan por uso y piden internet. Para empezar: tagalo **solo con
-  subtítulos**.
-- **En la app:** piezas alternativas por cada etapa (reconocer, traducir, hablar) detrás de las
-  que hay; la lista de idiomas suma Apple + extra, marcando los extra ("sin voz", "descarga
-  grande").
-- **Negocio:** nicho de la comunidad filipina en el extranjero (también en España: cuidados,
-  servicio doméstico, sanidad). Validar gratis antes de construir (preguntar en sus grupos).
+**Decisión del usuario:** primero compilar y probar lo pendiente de la cámara; si va bien, añadir
+tagalo sobre una base que se sabe que funciona.
+
+**Comprobado (04/11/2026):**
+- Apple no lo tiene en Traducir: iOS 27 añade 9 idiomas y tagalo no está (lista de la beta; falta
+  comprobar en un iPhone la del framework Translation y `SpeechTranscriber.supportedLocales`). Texto
+  en vivo sí parece leer filipino.
+- ML Kit Translation incluye tagalo (`tl`), ~30 MB por idioma, 30-150 MB de memoria en uso.
+- ML Kit solo se ofrece oficialmente por **CocoaPods** (`pod 'GoogleMLKit/Translate'`): cambia el
+  flujo de trabajo (`pod install`, abrir `.xcworkspace`, encajarlo con XcodeGen). El envoltorio SPM
+  (d-date/google-mlkit-swiftpm) no es oficial y avisa de rechazos en App Store Connect con alguna
+  versión.
+- ML Kit parece no incluir arm64 para simulador (fuentes antiguas, confirmar): Cmd+U probablemente
+  solo en el iPhone.
+- WhisperKit: paquete SPM, licencia MIT. La página solo da el tamaño del modelo mayor (626 MB).
+
+**Sin verificar:** calidad de Whisper en tagalo y su retraso en el iPhone; condiciones comerciales
+de ML Kit (leerlas antes de vender); tamaños de los modelos pequeños de Whisper.
+
+**Alcance de la 1ª versión:**
+- Conversación: Whisper por frase (no en directo, más retraso) + ML Kit. Lo dicho al tagalo, **solo
+  en texto** (sin voz comercial gratuita: Meta MMS no es comercial; Google Cloud TTS cuesta por uso
+  y pide internet).
+- Sin "Detectar idioma" ni Repaso hablado en tagalo; guardar frases y leerlas sí. Cámara: si
+  `NLLanguageRecognizer` detecta bien el tagalo.
+- En la app: alternativas por etapa (reconocer, traducir, hablar); la lista de idiomas suma Apple +
+  extra, marcando "sin voz" y "descarga grande".
+
+**Negocio:** nicho de la comunidad filipina en el extranjero (también en España). Validar gratis
+antes de construirlo (preguntar en sus grupos).
