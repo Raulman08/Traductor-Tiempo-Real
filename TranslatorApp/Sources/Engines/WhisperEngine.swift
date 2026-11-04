@@ -13,6 +13,10 @@ actor WhisperModelStore {
     private static let folderKey = "whisper.modelFolder"
 
     private var kit: WhisperKit?
+    /// La carga en curso: la comparten el arranque y las frases que lleguen mientras tanto.
+    private var loading: Task<Void, Error>?
+
+    var isLoaded: Bool { kit != nil }
 
     /// La carpeta se guarda relativa a Documents: su ruta completa cambia al reinstalar la app.
     private nonisolated static var documents: URL {
@@ -51,20 +55,41 @@ actor WhisperModelStore {
         return results.map { $0.text }.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func loadedKit() async throws -> WhisperKit {
-        if let kit { return kit }
+    /// Carga el modelo si hace falta. La primera vez, el iPhone lo prepara para su chip y puede
+    /// tardar bastante.
+    func prepare() async throws {
+        if kit != nil { return }
+        let task = loading ?? Task { try await self.load() }
+        loading = task
+        do {
+            try await task.value
+        } catch {
+            loading = nil
+            throw error
+        }
+    }
+
+    private func load() async throws {
         try await download()
         guard let folder = Self.folder else {
             throw TranslationEngineError.recognitionFailed(String(localized: "No se encuentra el modelo de voz."))
         }
-        let loaded = try await WhisperKit(WhisperKitConfig(
+        let start = ContinuousClock.now
+        kit = try await WhisperKit(WhisperKitConfig(
             modelFolder: folder.path,
             verbose: false,
             load: true,
             download: false
         ))
-        kit = loaded
-        return loaded
+        print("[Traductor] Whisper: modelo cargado en \(start.duration(to: .now))")
+    }
+
+    private func loadedKit() async throws -> WhisperKit {
+        try await prepare()
+        guard let kit else {
+            throw TranslationEngineError.recognitionFailed(String(localized: "No se encuentra el modelo de voz."))
+        }
+        return kit
     }
 }
 
@@ -83,6 +108,10 @@ nonisolated final class PhraseAudioCollector: @unchecked Sendable {
     private static let maxPhraseSeconds = 20.0
     private static let preRollSeconds = 0.3
     private static let minimumPhraseSeconds = 0.3
+    /// Durante una frase, es silencio lo que queda tanto por debajo de lo más alto de esa frase.
+    /// Sin esto, con ruido de fondo por encima del umbral inicial no se cerraba hasta los 20 s:
+    /// el ruido de fondo solo se aprende fuera de las frases, y solo si ya queda bajo el umbral.
+    private static let dropFromPeakDB: Float = 20
 
     private let queue = DispatchQueue(label: "com.example.traductor.whisper-audio", qos: .userInitiated)
     private let format = AVAudioFormat(
@@ -102,6 +131,8 @@ nonisolated final class PhraseAudioCollector: @unchecked Sendable {
     private var loudChunks = 0
     private var silentSamples = 0
     private var noiseFloorDB: Float = -60
+    /// Lo más alto de la frase en curso.
+    private var peakDB: Float = -160
 
     init(onPhrase: @escaping @Sendable (Phrase) -> Void) {
         self.onPhrase = onPhrase
@@ -145,6 +176,7 @@ nonisolated final class PhraseAudioCollector: @unchecked Sendable {
             }
             if loudChunks >= 2 {
                 isSpeaking = true
+                peakDB = level
                 samples = preRoll + chunk
                 preRoll = []
                 silentSamples = 0
@@ -158,7 +190,9 @@ nonisolated final class PhraseAudioCollector: @unchecked Sendable {
             return
         }
         samples += chunk
-        silentSamples = isLoud ? 0 : silentSamples + chunk.count
+        peakDB = max(peakDB, level)
+        let isVoice = isLoud && level > peakDB - Self.dropFromPeakDB
+        silentSamples = isVoice ? 0 : silentSamples + chunk.count
         let silence = Double(silentSamples) / Self.sampleRate
         if silence >= Self.silenceToClose || Double(samples.count) / Self.sampleRate >= Self.maxPhraseSeconds {
             closePhrase(trailingSilence: silence)
@@ -171,6 +205,7 @@ nonisolated final class PhraseAudioCollector: @unchecked Sendable {
             isSpeaking = false
             loudChunks = 0
             silentSamples = 0
+            peakDB = -160
         }
         let seconds = Double(samples.count) / Self.sampleRate
         guard isSpeaking, seconds >= Self.minimumPhraseSeconds else { return }
@@ -242,6 +277,22 @@ final class WhisperEngine: TranslationEngine {
         } catch {
             throw TranslationEngineError.recognitionFailed(error.localizedDescription)
         }
+        // Sin esperarla aquí: mientras carga ya se puede hablar, y las frases se ponen a la cola.
+        lastPhrase = Task { await prepareModel() }
+    }
+
+    /// Lo avisa en pantalla: sin esto, la primera frase parecía no hacer nada.
+    private func prepareModel() async {
+        guard !(await WhisperModelStore.shared.isLoaded) else { return }
+        continuation.yield(.partialTranscript(String(localized: "Preparando el modelo de voz… la primera vez puede tardar unos minutos")))
+        do {
+            try await WhisperModelStore.shared.prepare()
+            continuation.yield(.partialTranscript(""))
+        } catch {
+            print("[Traductor] Whisper: no se pudo cargar el modelo: \(error)")
+            continuation.yield(.partialTranscript(""))
+            continuation.yield(.failure(.recognitionFailed(error.localizedDescription)))
+        }
     }
 
     func stop() async {
@@ -278,12 +329,14 @@ final class WhisperEngine: TranslationEngine {
         continuation.yield(.stageLatency(.capture, phrase.duration))
         continuation.yield(.partialTranscript("…"))
         let text: String
+        let languageCode = direction.sourceLanguage.modelLanguageCode
+        let transcribeStart = ContinuousClock.now
         do {
-            text = Self.cleaned(try await WhisperModelStore.shared.transcribe(
-                phrase.samples,
-                languageCode: direction.sourceLanguage.modelLanguageCode
-            ))
+            let heard = try await WhisperModelStore.shared.transcribe(phrase.samples, languageCode: languageCode)
+            print("[Traductor] Whisper \(languageCode): \(phrase.duration) de audio, \(transcribeStart.duration(to: .now)) → \"\(heard)\"")
+            text = Self.cleaned(heard)
         } catch {
+            print("[Traductor] Whisper \(languageCode): error: \(error)")
             continuation.yield(.partialTranscript(""))
             continuation.yield(.failure(.recognitionFailed(error.localizedDescription)))
             return
@@ -304,6 +357,7 @@ final class WhisperEngine: TranslationEngine {
                 synthesize(translated, voice: voice, phraseEndedAt: phraseEndedAt)
             }
         } catch {
+            print("[Traductor] Whisper: no se pudo traducir: \(error)")
             continuation.yield(.failure(.translationFailed(error.localizedDescription)))
         }
     }

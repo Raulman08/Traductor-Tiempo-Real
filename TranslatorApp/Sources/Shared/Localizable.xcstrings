@@ -2263,6 +2263,16 @@
         }
       }
     },
+    "Preparando el modelo de voz… la primera vez puede tardar unos minutos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the speech model… the first time can take a few minutes"
+          }
+        }
+      }
+    },
     "Pregunta algo (p. ej. ¿qué precio dijo?)": {
       "localizations": {
         "en": {

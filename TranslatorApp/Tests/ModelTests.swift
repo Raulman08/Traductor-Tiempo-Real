@@ -240,4 +240,18 @@ struct PhraseAudioCollectorTests {
         #expect(phrases.count == 1)
         #expect(phrases[0].samples.count > 16_000)
     }
+
+    @Test("Con ruido de fondo por encima del umbral inicial, la frase también se cierra al callarse")
+    func closesOverBackgroundNoise() async {
+        let phrases = await withCheckedContinuation { (continuation: CheckedContinuation<[PhraseAudioCollector.Phrase], Never>) in
+            let collector = PhraseAudioCollector { phrase in
+                continuation.resume(returning: [phrase])
+            }
+            // Ruido: unos -43 dB, por encima del umbral inicial (-48 dB). Voz: unos -13 dB.
+            for _ in 0..<10 { collector.submit(Self.chunk(amplitude: 0.3)) }
+            for _ in 0..<12 { collector.submit(Self.chunk(amplitude: 0.01)) }
+        }
+        #expect(phrases.count == 1)
+        #expect(phrases[0].samples.count < 16_000 * 5)
+    }
 }

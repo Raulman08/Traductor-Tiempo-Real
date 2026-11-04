@@ -3377,3 +3377,18 @@ frase (20 s) no parta mal las frases largas; si el detector de idioma reconoce t
 Compila y arranca con ML Kit y Whisper, y el modelo de Whisper se descarga con su barra. iOS convierte
 `tl` en `fil`, y ML Kit y Whisper solo conocen `tl`: `modelLanguageCode` hace la conversión (sin ella,
 Whisper tampoco habría recibido el idioma). En pantalla, "Tagalo (Filipinas)" y "TL".
+
+### 2ª prueba del tagalo (04/11/2026): al hablar no pasa nada
+
+Causa sin confirmar (`WhisperEngine` no escribía nada en la consola). Lo que se ha visto en el código:
+
+- El modelo se cargaba con la primera frase, sin aviso en pantalla, y la primera carga en el iPhone
+  puede ser larga: ahora se carga al pulsar Iniciar, con el aviso "Preparando el modelo de voz…"
+  (`WhisperModelStore.prepare`, una sola carga aunque la pidan dos a la vez).
+- `PhraseAudioCollector` solo aprendía el ruido de fondo si ya quedaba bajo el umbral: con ruido por
+  encima, la frase no se cerraba hasta los 20 s. Ahora también es silencio lo que cae 20 dB por debajo
+  de lo más alto de la frase.
+- La consola dice ahora lo que oye Whisper y cuánto tarda (`[Traductor] Whisper`). Si sale vacío,
+  Whisper está descartando el audio y hay que revisar sus umbrales (`DecodingOptions`).
+
+"Sin voz" al elegir tagalo es lo previsto: lo que se traduce a tagalo solo se lee.
