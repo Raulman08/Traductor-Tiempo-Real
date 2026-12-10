@@ -33,7 +33,7 @@ hasta que se confirme en el Mac/iPhone.**
 | 11 | Marcar palabras dudosas (confianza del reconocedor) | Funcionalidad | **Compila y no rompe nada; todavía no ha salido ninguna palabra en naranja** (22/10/2026). El usuario avisará si sale |
 | 12 | Aprender inglés: tarjetas de repaso desde el historial | Funcionalidad | **Hecho — funciona en el iPhone (22/10/2026)**, incluido el repaso hablado |
 | — | Cabecera: menú ⋯ en vez de iconos sueltos | Interfaz (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
-| — | Menú lateral a pantalla completa en vez del flotante | Interfaz (pedida por el usuario) | **Hecho — el usuario se queda con este (22/10/2026)**. Backup del flotante: carpeta `backup-menu-flotante-2026-10-22/` y rama `backup/menu-flotante-2026-10-22` |
+| — | Menú lateral a pantalla completa en vez del flotante | Interfaz (pedida por el usuario) | **Hecho — el usuario se queda con este (22/10/2026)**. Backup del flotante: rama y etiqueta `backup/menu-flotante-2026-10-22` (la carpeta copia se borró el 10/12/2026) |
 | — | Editar frases a mano (en vivo y en el historial) | Funcionalidad (pedida por el usuario) | **Hecho — funciona (22/10/2026)** |
 | — | Botón de pausa (pausar sin terminar la conversación) | Funcionalidad (pedida por el usuario) | **Hecho — funciona, incluidos los arreglos (22/10/2026)** |
 | — | Rendimiento: animaciones, redibujado del chat, desplazamiento, PDF, guardado en disco | Rendimiento | **Hecho (22/10/2026)** |
@@ -1309,9 +1309,8 @@ abra con el ⋯ **o deslizando el dedo desde el borde de la pantalla**.
 
 ### Backup antes del cambio
 
-- Carpeta **`backup-menu-flotante-2026-10-22/`** en la raíz del repo: copia de `TranslatorApp/`
-  (sin `.xcodeproj`) con un README de cómo restaurarla. No se compila (el proyecto solo usa
-  `TranslatorApp/Sources`).
+- La carpeta copia `backup-menu-flotante-2026-10-22/` se borró el 10/12/2026: la rama y la etiqueta
+  guardan lo mismo.
 - Rama **`backup/menu-flotante-2026-10-22`** y etiqueta **`backup-menu-flotante-2026-10-22`**:
   `git checkout backup/menu-flotante-2026-10-22` para probar esa versión, `git checkout main`
   para volver.
@@ -1699,7 +1698,7 @@ va bien.
 
 ## Backup antes del modo de dos iPhones (22/10/2026)
 
-Carpeta **`backup-antes-dos-iphones-2026-10-22/`** (con README), rama
+Rama (la carpeta copia se borró el 10/12/2026)
 **`backup/antes-dos-iphones-2026-10-22`** y etiqueta del mismo nombre: la app completa y probada
 justo antes de empezar el modo de dos iPhones. Los backups anteriores se mantienen.
 
