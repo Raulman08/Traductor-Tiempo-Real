@@ -101,7 +101,7 @@ The documentation in `docs/` is written in Spanish.
 
 ## License
 
-License not yet chosen. Until a `LICENSE` file is added, all rights are reserved by the author.
+Released under the [MIT License](LICENSE). You are free to use, modify and distribute it.
 
 ---
 
