@@ -1,79 +1,119 @@
-# Traductor en tiempo real por auriculares
+# Traductor — real-time speech translator for iPhone
 
-App iOS que escucha a otra persona hablando en **inglés** por el micrófono integrado del
-iPhone, traduce al **español** y reproduce la traducción hablada por los auriculares
-conectados, mientras la persona sigue hablando.
+An iOS app that listens to the person in front of you through the iPhone microphone,
+transcribes what they say, translates it and speaks the translation through your headphones
+(or the speaker) while they keep talking. Everything runs on the device: no account, no cloud
+service and no API keys.
 
-Meta a largo plazo (fuera del alcance actual): que la voz reproducida sea una clonación de la
-voz de quien habla.
+> Status: personal project, under active development. It works on real devices, but expect
+> rough edges. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-Repo: [github.com/Raulman08/Traductor-Tiempo-Real](https://github.com/Raulman08/Traductor-Tiempo-Real).
+## Features
 
-## Estado
+- **Live conversation translation**: speech recognition → translation → speech synthesis,
+  segmented by sentence, with per-stage latency measurements.
+- **Any headphones or none**: Bluetooth of any brand, wired, or the built-in speaker (it waits
+  for a pause so it does not talk over people).
+- **Automatic language detection** between the two conversation languages, so you can answer
+  without pressing anything.
+- **Free choice of languages**: both your language and the other person's are selectable among
+  the ones supported by Apple's frameworks; Tagalog is added through Whisper (WhisperKit) and
+  Google ML Kit.
+- **Chat view of the whole conversation**: edit sentences, reply by speaking or typing, save and
+  export conversations.
+- **Personal glossary** to fix names and words the recognizer gets wrong.
+- **On-device summaries and questions** about the conversation with Apple Intelligence (when
+  available).
+- **Study mode**: save sentences and practise pronouncing them.
+- **Camera translation**: live text overlay or a frozen photo, detecting each text's language.
+- **Two-iPhone mode**: two nearby phones connect directly (MultipeerConnectivity, no internet)
+  and each one hears the other side in its own language.
+- **Lock screen and Dynamic Island** (Live Activity), a **Control Center** button and
+  **Shortcuts/Siri** actions.
+- Interface localized (follows the system language).
 
-**23/10/2026:** en iOS 26 reconoce con `SpeechAnalyzer` (el motor del Traducir de Apple), con
-"Detectar idioma" (inglés y español sin pulsar nada), Live Activity en la pantalla de bloqueo y
-botón en el Centro de Control que empieza sin abrir la app. Detalle en
-[PROJECT_STATUS.md](PROJECT_STATUS.md) §0. Lo de abajo es la base (Fase 1).
+## Requirements
 
-**Fase 1 (Opción B) — hecho y probado en dispositivo real.** Captura de audio → reconocimiento
-de voz en inglés (`SFSpeechRecognizer`) → traducción al español (framework Translation) →
-síntesis de voz (`AVSpeechSynthesizer`) → reproducción por los auriculares, con latencia real
-medida por etapa. La segmentación es por frase (pausa de 250 ms tras `?`/`!`, 400 ms tras un punto, 700 ms si no), no palabra a palabra — ver
-[docs/LIMITATIONS.md](docs/LIMITATIONS.md). `HomeServerEngine` (Fase 2, servidor en casa) sigue
-siendo un stub sin implementar. Detalle completo del estado, arquitectura y backlog priorizado
-en [PROJECT_STATUS.md](PROJECT_STATUS.md). Ver [docs/ROADMAP.md](docs/ROADMAP.md) para las fases
-siguientes.
+- A Mac with **Xcode 26** or later (the project uses the iOS 26 SDK and Swift 6 strict
+  concurrency).
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) and [CocoaPods](https://cocoapods.org):
+  `brew install xcodegen cocoapods`. The `.xcodeproj` is not versioned; it is generated from
+  `TranslatorApp/project.yml`.
+- An iPhone with **iOS 18** or later (iOS 26 recommended: it enables the faster
+  `SpeechAnalyzer` recognizer).
+- A free Apple ID is enough to install on your own iPhone (the app expires after 7 days).
+- No API keys or paid services are needed.
 
-## Requisitos
-
-- Un Mac con Xcode 16 o posterior.
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) — este repo no
-  versiona el `.xcodeproj`, se genera a partir de `TranslatorApp/project.yml`. Ver el porqué en
-  [docs/DECISIONS.md](docs/DECISIONS.md).
-- Un iPhone con iOS 18 o posterior (destino mínimo fijado en `project.yml`; motivo en
-  [docs/DECISIONS.md](docs/DECISIONS.md)).
-- Cuenta Apple gratuita para instalar en tu propio iPhone desde Xcode (caduca cada 7 días —
-  detalle en [docs/SETUP.md](docs/SETUP.md)). Cuenta de desarrollador (99 $/año) solo hará falta
-  para TestFlight en la Fase 4.
-
-## Compilar y ejecutar
+## Build and run
 
 ```bash
 git clone https://github.com/Raulman08/Traductor-Tiempo-Real.git
-cd Traductor-Tiempo-Real/TranslatorApp
-xcodegen generate
-open TranslatorApp.xcodeproj
+cd Traductor-Tiempo-Real
+
+# Local signing settings (git-ignored): set your own bundle identifier and, optionally, Team ID.
+cp TranslatorApp/Config/Local.example.xcconfig TranslatorApp/Config/Local.xcconfig
+
+cd TranslatorApp
+xcodegen generate      # also runs `pod install`
+open TranslatorApp.xcworkspace
 ```
 
-Si ya tienes el repo clonado de antes, basta con `git pull` en vez de clonar de nuevo (y
-`xcodegen generate` otra vez solo si cambió `project.yml` o la lista de archivos).
+In Xcode select your iPhone, choose your **Team** under *Signing & Capabilities* for the
+`TranslatorApp` and `TranslatorWidgets` targets (unless you set `DEVELOPMENT_TEAM` in
+`Local.xcconfig`) and press Run. Without `Local.xcconfig` the bundle identifier defaults to
+`com.example.traductor`. Step-by-step guide (in Spanish): [docs/SETUP.md](docs/SETUP.md).
 
-En Xcode: selecciona tu iPhone como destino, cambia el *Team* de firma en **Signing &
-Capabilities** por tu Apple ID personal, y pulsa Run. Pasos detallados (primera vez, confianza
-del certificado en el iPhone, etc.) en [docs/SETUP.md](docs/SETUP.md).
+Unit tests (Swift Testing): `Cmd+U`, preferably with an iOS 26 simulator.
 
-## Documentación
+## Project structure
 
-- [PROJECT_STATUS.md](PROJECT_STATUS.md) — estado actual, arquitectura, deuda técnica y backlog
-  priorizado (el más completo y al día).
-- [docs/MEJORAS.md](docs/MEJORAS.md) — plan de mejoras en curso: qué está hecho, qué falta y
-  cómo probar cada paso. **Empieza aquí para continuar el trabajo.**
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — módulos, flujo de audio, diagrama del pipeline.
-- [docs/ENGINES.md](docs/ENGINES.md) — contrato `TranslationEngine` y cómo añadir un motor nuevo.
-- [docs/DECISIONS.md](docs/DECISIONS.md) — decisiones de diseño, con fuentes verificadas.
-- [docs/LIMITATIONS.md](docs/LIMITATIONS.md) — limitaciones conocidas.
-- [docs/ROADMAP.md](docs/ROADMAP.md) — fases del proyecto y su estado.
-- [docs/SETUP.md](docs/SETUP.md) — preparar el Mac, firmar la app, instalarla en el iPhone.
+```
+TranslatorApp/
+  project.yml          XcodeGen project definition
+  Podfile              Google ML Kit (Tagalog translation)
+  Config/              Base.xcconfig + Local.example.xcconfig (signing placeholders)
+  Resources/           Info.plist and localized permission strings
+  Sources/
+    App/               SwiftUI screens, session view model, storage, glossary, study mode
+    Audio/             AVAudioEngine capture, audio session, routing, voice activity gate
+    Camera/            Live Text scanner and photo translation
+    Engines/           TranslationEngine protocol and engines (on-device, SpeechAnalyzer, Whisper)
+    Metrics/           Latency recorder
+    Shared/            Code shared with the widget extension (Live Activity, App Intents)
+    TwoPhone/          Peer-to-peer two-iPhone mode
+  Widgets/             Live Activity and Control Center button
+  Tests/               Unit tests
+docs/                  Architecture, engines, decisions, limitations, roadmap, development log
+```
 
-## Qué la diferencia
+The documentation in `docs/` is written in Spanish.
 
-Funciona con **cualquier auricular** (Bluetooth de cualquier marca o con cable) **o sin
-auriculares**, por el altavoz — no exige AirPods como la Traducción en directo de Apple. Todo
-corre en el iPhone, sin conexión ni coste. Además: chat con toda la conversación, responder
-hablando, resumen y preguntas con IA, aprender inglés con tus frases. Ver
-[docs/MEJORAS.md](docs/MEJORAS.md).
+## Privacy
 
-## Restricciones del proyecto
+- Audio, transcripts and translations are processed on the device with Apple's Speech,
+  Translation and Foundation Models frameworks. Nothing is sent to a server operated by this
+  project.
+- Network access is only used to download language resources: Apple translation languages,
+  the Whisper model (Tagalog recognition) and ML Kit translation models.
+- Saved conversations and study cards stay in the app's local storage.
+- The repository contains no personal data, credentials or keys. Personal signing settings go
+  in `TranslatorApp/Config/Local.xcconfig`, which is git-ignored.
 
-Cero dependencias de pago, ninguna API en la nube de pago. Sin clonación de voz todavía.
+## License
+
+License not yet chosen. Until a `LICENSE` file is added, all rights are reserved by the author.
+
+---
+
+## En español
+
+App de iOS que escucha a la otra persona por el micrófono del iPhone, transcribe, traduce y
+reproduce la traducción hablada por los auriculares (o el altavoz) mientras sigue hablando.
+Todo funciona en el propio iPhone, sin cuentas, sin servicios en la nube y sin claves de API.
+
+Para compilar hace falta un Mac con Xcode 26, XcodeGen y CocoaPods. Copia
+`TranslatorApp/Config/Local.example.xcconfig` a `Local.xcconfig` (no se sube a git) con tu
+identificador de app y tu Team ID, ejecuta `xcodegen generate` dentro de `TranslatorApp/` y abre
+`TranslatorApp.xcworkspace`. Guía completa en [docs/SETUP.md](docs/SETUP.md); arquitectura en
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y estado detallado en
+[PROJECT_STATUS.md](PROJECT_STATUS.md) y [docs/MEJORAS.md](docs/MEJORAS.md).

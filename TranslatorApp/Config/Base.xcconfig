@@ -1,0 +1,4 @@
+// Valores por defecto (públicos). Para firmar con tu cuenta, copia Local.example.xcconfig a
+// Local.xcconfig (ignorado por git) y pon ahí tu identificador y tu Team ID.
+BUNDLE_ID_PREFIX = com.example.traductor
+#include? "Local.xcconfig"

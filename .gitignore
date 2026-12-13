@@ -8,3 +8,5 @@ xcuserdata/
 Pods/
 *.xcworkspace/
 Podfile.lock
+# Configuración local de firma (identificador y Team ID propios).
+TranslatorApp/Config/Local.xcconfig

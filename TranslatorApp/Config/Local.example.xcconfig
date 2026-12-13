@@ -1,0 +1,4 @@
+// Copia este archivo como Local.xcconfig (no se sube a git) y cambia los valores.
+// Default bundle identifier and signing team. Copy to Local.xcconfig (git-ignored).
+BUNDLE_ID_PREFIX = com.yourname.traductor
+// DEVELOPMENT_TEAM = ABCDE12345

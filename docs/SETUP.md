@@ -13,11 +13,23 @@ cd Traductor-Tiempo-Real
 Si ya lo tenías clonado, `git pull` en vez de clonar de nuevo — los cambios hechos en el
 servidor se suben a este mismo repo.
 
-## 2. Instalar XcodeGen
+## 2. Instalar XcodeGen y CocoaPods
 
 ```bash
-brew install xcodegen
+brew install xcodegen cocoapods
 ```
+
+Google ML Kit (traducción de tagalo) solo se distribuye por CocoaPods; `xcodegen generate`
+ejecuta `pod install` al terminar (`postGenCommand` en `project.yml`).
+
+Antes de generar, crea tu configuración local de firma (no se sube a git):
+
+```bash
+cp TranslatorApp/Config/Local.example.xcconfig TranslatorApp/Config/Local.xcconfig
+```
+
+y pon en ella tu identificador (`BUNDLE_ID_PREFIX`) y, si quieres, tu `DEVELOPMENT_TEAM`.
+Sin ese archivo se usa `com.example.traductor`.
 
 El `.xcodeproj` no se versiona (ver [DECISIONS.md](DECISIONS.md)) — se regenera cada vez que
 cambia `TranslatorApp/project.yml` o se añaden/quitan ficheros de `Sources/`:
@@ -30,7 +42,7 @@ xcodegen generate
 ## 3. Abrir el proyecto
 
 ```bash
-open TranslatorApp.xcodeproj
+open TranslatorApp.xcworkspace
 ```
 
 ## 4. Firmar con una cuenta Apple gratuita
