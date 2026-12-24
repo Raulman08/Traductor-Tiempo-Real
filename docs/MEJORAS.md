@@ -54,10 +54,10 @@ Objetivo a futuro (ver `docs/ROADMAP.md`): dos iPhones conectados, cada persona 
 idioma y la traducción suena en el otro, con chat compartido.
 
 **Realidad que marca el orden:** para ese modo la otra persona tiene que tener la app. Con la
-cuenta gratuita solo se instala en iPhones conectados al Mac del usuario (y caduca a los 7
+cuenta gratuita solo se instala en iPhones conectados al Mac que compila (y caduca a los 7
 días); para desconocidos hace falta TestFlight/App Store (cuenta de pago, fase 4). Así que
 durante bastante tiempo el uso real será **un solo iPhone**: priorizar lo que sirve en los dos
-modos. Para probar el modo de dos iPhones: **el iPhone de la pareja del usuario**, más adelante.
+modos. El modo de dos iPhones necesita un segundo iPhone para probarse.
 
 Revisión de lo pendiente:
 
@@ -517,7 +517,7 @@ congelando: con la app congelada, pausa (⏸) en Xcode y captura del **Thread 1*
 > Si se retoma algún día: hacerlo en una rama aparte, y antes diagnosticar el bloqueo con la
 > captura del hilo principal (ver abajo).
 
-iPhone del usuario: **iOS 27.0.1** (confirmado el 21/10/2026), así que la API está disponible.
+La API requiere iOS 26 o posterior.
 
 ### Problema
 
@@ -588,7 +588,7 @@ Error Domain=TranslationErrorDomain Code=18 "(null)" UserInfo={sourceLocale=…}
 ```
 
 - **Causa:** `TranslationSessionHost` (al final de `ContentView.swift`) pedía traducir de
-  `Locale.Language(identifier: "en")`, sin región, y el framework Translation de iOS 27.0.1 lo
+  `Locale.Language(identifier: "en")`, sin región, y el framework Translation lo
   rechaza como idioma de origen no válido. Antes funcionaba con "en"; no está claro qué lo cambió
   (quizá la descarga del modelo de `SpeechAnalyzer` vía `AssetInventory` en la prueba del motor
   nuevo, o un cambio de iOS). No es culpa del motor de reconocimiento.
@@ -726,7 +726,7 @@ Con eso se cierra el bloque de rendimiento y se pasa a funcionalidades.
 
 ## 7. Resumen y preguntas sobre la conversación
 
-iPhone del usuario: 16 Pro Max con Apple Intelligence, iOS 27.0.1.
+Requiere iOS 26 o posterior y un iPhone compatible con Apple Intelligence.
 
 ### Qué se ha hecho
 
@@ -1255,8 +1255,8 @@ explicación con la pronunciación → repasarla diciéndola.
 
 ## 13. Buscar en el historial y exportar (22/10/2026)
 
-Después de este paso: **prototipo del modo de dos iPhones**, cuando el usuario dé el OK (con el
-iPhone de su pareja).
+Después de este paso: **prototipo del modo de dos iPhones**, cuando se dé el OK (hace falta
+un segundo iPhone).
 
 ### Qué se ha hecho
 
@@ -1747,7 +1747,7 @@ en el suyo; los dos ven el mismo chat y cada uno guarda la conversación.
   `project.yml`) y `NSBonjourServices` (`_traductor-chat._tcp` / `_udp`, solo en
   `Resources/Info.plist` porque es una lista).
 
-### Cómo probarlo (con el iPhone de la pareja)
+### Cómo probarlo (con dos iPhones)
 
 **Archivos nuevos y cambios en Info.plist: hay que regenerar el proyecto:**
 
@@ -2630,7 +2630,7 @@ TranslatorWidgets. `SpeechAnalyzerEngine.writtenLanguage` pasa de `private` a in
 
 ## Más idiomas: el de la otra persona a elegir (23/10/2026)
 
-**Decisión del usuario:** él habla siempre **español**; lo que se elige es el idioma de la otra
+**Decisión:** el idioma propio es siempre el **español**; lo que se elige es el idioma de la otra
 persona, entre **todos los que soporte el iPhone**. Los dos idiomas libres (p. ej. inglés ↔ chino)
 quizá en el futuro: ver "Idiomas libres (futuro)" más abajo, con el prompt preparado.
 

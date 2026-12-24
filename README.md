@@ -2,8 +2,8 @@
 
 An iOS app that listens to the person in front of you through the iPhone microphone,
 transcribes what they say, translates it and speaks the translation through your headphones
-(or the speaker) while they keep talking. Everything runs on the device: no account, no cloud
-service and no API keys.
+(or the speaker) while they keep talking. Speech recognition, translation and speech synthesis
+run on the device, with no account or API keys (see [Privacy](#privacy) for the exceptions).
 
 > Status: personal project, under active development. It works on real devices, but expect
 > rough edges. See [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -68,11 +68,20 @@ Unit tests (Swift Testing): `Cmd+U`, preferably with an iOS 26 simulator.
 ## Privacy
 
 - Audio, transcripts and translations are processed on the device with Apple's Speech,
-  Translation and Foundation Models frameworks. Nothing is sent to a server operated by this
-  project.
-- Network access is only used to download language resources: Apple translation languages,
-  the Whisper model (Tagalog recognition) and ML Kit translation models.
-- Saved conversations and study cards stay in the app's local storage.
+  Translation and Foundation Models frameworks (Tagalog: WhisperKit and ML Kit). Nothing is sent
+  to a server operated by this project.
+- Exceptions:
+  - Google's ML Kit (Tagalog translation) sends usage and performance metrics to Google, not the
+    text.
+  - In Study mode, pronunciation practice and dictation send the audio to Apple's servers if the
+    language has no on-device recognition.
+- Language resources are downloaded over the network: speech and translation languages from
+  Apple, the Whisper model (Tagalog recognition) from Hugging Face and translation models from
+  Google (ML Kit).
+- Two-iPhone mode sends the recognized and translated sentences to the other phone over a direct,
+  encrypted connection.
+- Saved conversations and study cards are stored in the app's `Documents` folder, which is not
+  excluded from the device's iCloud or computer backups.
 - The repository contains no personal data, credentials or keys. Personal signing settings go
   in `TranslatorApp/Config/Local.xcconfig`, which is git-ignored.
 
@@ -288,7 +297,13 @@ differ from the current code. The documentation in `docs/` is written in Spanish
 
 App de iOS que escucha a la otra persona por el micrófono del iPhone, transcribe, traduce y
 reproduce la traducción hablada por los auriculares (o el altavoz) mientras sigue hablando.
-Todo funciona en el propio iPhone, sin cuentas, sin servicios en la nube y sin claves de API.
+El reconocimiento de voz, la traducción y la voz se ejecutan en el propio iPhone, sin cuentas ni
+claves de API. Excepciones: ML Kit (traducción del tagalo) envía a Google métricas de uso y
+rendimiento, no el texto; en el modo Estudio, la pronunciación y el dictado envían el audio a los
+servidores de Apple si el idioma no tiene reconocimiento en el dispositivo; y los idiomas y modelos
+se descargan por internet (de Apple, Hugging Face y Google). El modo de dos iPhones envía las
+frases al otro teléfono por una conexión directa y cifrada. Las conversaciones guardadas pueden
+incluirse en las copias de seguridad del iPhone (iCloud u ordenador).
 
 Para compilar hace falta un Mac con Xcode 26, XcodeGen y CocoaPods. Copia
 `TranslatorApp/Config/Local.example.xcconfig` a `Local.xcconfig` (no se sube a git) con tu

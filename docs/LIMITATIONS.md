@@ -103,11 +103,12 @@ Grabar conversaciones y, más adelante, clonar voces tiene implicaciones de RGPD
 consentimiento del interlocutor. Pendiente de definir cómo se informará a la otra persona de que
 está siendo grabada y traducida — no resuelto en este repo todavía.
 
+## Requisitos de dispositivo
+
+Las APIs de iOS 26 (`SpeechAnalyzer`, Foundation Models) necesitan iOS 26 o posterior. Las funciones
+de Foundation Models necesitan además un iPhone compatible con Apple Intelligence.
+
 ## Datos aún desconocidos
 
 - Especificaciones del servidor de casa (GPU, VRAM, RAM) — necesarias para elegir modelos en la
   Fase 2 (`HomeServerEngine`).
-- ~~Modelo de iPhone y versión de iOS~~: **iPhone 16 Pro Max, iOS 27.0.1, con Apple
-  Intelligence** (confirmado el 21/10/2026). Las APIs de iOS 26 (`SpeechAnalyzer`, Foundation
-  Models) están disponibles.
-- Experiencia previa del usuario en Swift — este proyecto se ha planteado con poca experiencia previa en Swift.

@@ -152,7 +152,7 @@ petición del usuario — ver docs/LIMITATIONS.md §Micrófono).
 - **Sin backend propio todavía.** El "servidor de casa" (Tailscale + GPU) es Fase 2, no
   implementado.
 - **Sin suite de tests.** No hay target de pruebas en `project.yml`; toda la validación hasta
-  ahora ha sido manual, en el dispositivo físico del usuario.
+  ahora ha sido manual, en un dispositivo físico.
 
 ## 3. Deuda técnica y puntos frágiles
 
